@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Treat CSV rows without `Quantity` as watched values: the run gate's valuation check and the allocation hero count only held positions, and the hero lists watched values on their own line.
+
 ## [5.19.0] - 2026-12-19
 
 ### Added

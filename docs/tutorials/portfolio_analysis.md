@@ -239,6 +239,9 @@ répété de la même ligne est ignoré. Des positions compatibles provenant
 de fichiers distincts sont additionnées. Un conflit dans le même fichier ou
 une différence de classe ou de devise exige de clarifier la source.
 Une quantité inconnue rend la position non valorisable.
+Une ligne sans `Quantity` est une valeur surveillée : elle est analysée et
+notée, mais reste hors allocation et hors contrôle de valorisation du run.
+Ne pas saisir de quantité fictive pour la faire compter comme position.
 Pour un fichier à cinq colonnes, la variante à six champs
 `Example,AAA,Yahoo:AAA,USD,true,5` est reconnue uniquement quand le symbole
 supplémentaire répète le titre. Vérifier les colonnes à la source en cas de doute.
