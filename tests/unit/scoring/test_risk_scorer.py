@@ -134,6 +134,13 @@ class TestRiskScorer:
         assert details["beta_score"] == approx(0.2)
         assert details["beta_deviation"] == approx(1.5)
 
+    def test_low_beta_scores_like_market_beta(self, scorer):
+        """A defensive beta below 1 is not risk: it scores like beta 1."""
+        _, low = scorer.calculate_risk_score({"volatility": 0.15, "max_drawdown": -0.10, "beta": 0.46})
+        _, one = scorer.calculate_risk_score({"volatility": 0.15, "max_drawdown": -0.10, "beta": 1.0})
+        assert low["beta_score"] == approx(one["beta_score"]) == approx(1.0)
+        assert low["beta_deviation"] == approx(0.0)
+
     def test_weighted_average_calculation(self, scorer):
         """Test that weighted average is calculated correctly."""
         data = {

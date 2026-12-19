@@ -101,7 +101,7 @@ class RiskScorer:
 
         beta = self._safe_get_float(data, "beta", math.nan)
         if math.isfinite(beta):
-            beta_deviation = abs(beta - 1.0)
+            beta_deviation = max(beta - 1.0, 0.0)  # low beta is defensive, not risk (Black 1972; Frazzini-Pedersen 2014)
 
             beta_score = _band_score(beta_deviation, (t.beta_excellent, t.beta_very_good, t.beta_good, t.beta_acceptable))
 

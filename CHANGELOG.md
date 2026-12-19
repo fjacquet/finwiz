@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Stop penalising beta below 1 in the risk score: defensive stocks and bond ETFs score higher.
+
 ## [5.19.1] - 2026-12-19
 
 ### Fixed

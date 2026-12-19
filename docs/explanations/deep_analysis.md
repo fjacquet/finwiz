@@ -109,7 +109,7 @@ Evaluates volatility, downside risk, and market sensitivity.
 |--------|---------------|----------|---------------|-----------|----------------|
 | **Volatility** | ≤15% | 15-25% | 25-35% | 35-50% | >50% |
 | **Max Drawdown** | ≤10% | 10-20% | 20-35% | 35-50% | >50% |
-| **Beta** (scored on \|beta − 1.0\|) | ≤0.20 | ≤0.40 | ≤0.60 | ≤1.00 | >1.00 |
+| **Beta** (scored on max(beta − 1.0, 0)) | ≤0.20 | ≤0.40 | ≤0.60 | ≤1.00 | >1.00 |
 
 ### Risk Score Calculation
 
@@ -120,7 +120,7 @@ risk_score = 0.50 * volatility_score + 0.30 * drawdown_score + 0.20 * beta_score
 ### Key Adjustments
 
 1. **Cyclical Sectors**: Volatility thresholds raised 5% (semiconductors, industrials naturally more volatile)
-2. **Market Correlation**: beta is scored on *deviation from 1.0*, not on an absolute range — a beta of 0.85 and one of 1.15 score identically
+2. **Market Correlation**: only beta above 1.0 is penalised. A beta below 1 scores as beta 1: a defensive holding is not riskier than the market (low-beta anomaly, Black 1972; Frazzini-Pedersen 2014)
 3. **Volatility leads**: volatility carries strictly more weight (0.50) than max drawdown (0.30)
 
 ## Grading Scale
