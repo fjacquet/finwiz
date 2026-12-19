@@ -203,7 +203,7 @@ def validate_critical_fields(ticker: str, asset_class: Literal["stock", "etf", "
         # loop below, so a normalized value can never trip this. Kept so the field's
         # contract doesn't silently depend on the caller remembering to normalize first.
         "volatility": lambda v: v is None or v < 0.0 or v > 5.0,
-        "beta": lambda v: v is None or v < -5.0 or v > 10.0,
+        "beta": lambda v: v is None or not math.isfinite(v) or v < -5.0 or v > 10.0,
         # ETF metrics
         "expense_ratio": lambda v: v is None or v < 0.0 or v > 0.10,  # 0-10%
         # market_cap, volume_24h and age_years used to have entries here, but they

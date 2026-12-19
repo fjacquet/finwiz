@@ -24,7 +24,7 @@ def _recommendation_for(grade: str, recommended_action: str | None) -> str:
     """``"BUY"`` / ``"HOLD"`` / ``"SELL"`` from the grade, falling back to the action text."""
     if grade in ["A+", "A"]:
         return "BUY"
-    if grade in ["D", "F", "N/A"]:
+    if grade in ["D", "F"]:
         return "SELL"
     if grade in ["B+", "B", "C+", "C"]:
         return "HOLD"
@@ -39,6 +39,8 @@ def _recommendation_for(grade: str, recommended_action: str | None) -> str:
 
 def _get_recommendation_badge(grade: str, recommended_action: str | None) -> str:
     """Get recommendation badge HTML based on grade."""
+    if grade == "N/A":
+        return "—"
     rec = _recommendation_for(grade, recommended_action)
     return f'<span class="badge badge-{rec.lower()}">{rec}</span>'
 
@@ -81,7 +83,8 @@ def _format_target_cell(price_targets: Any, kind: str) -> str:
     sign = "+" if delta_pct >= 0 else "−"  # use Unicode minus for tasteful negatives
     abs_pct = abs(delta_pct)
     # f-string formatted floats — no operator-supplied content, but escape for defense in depth.
-    return f"<td>${value:,.2f}<br><small>{sign}{abs_pct:.1f}%</small></td>"
+    currency = escape(str(price_targets.currency))
+    return f"<td>{value:,.2f} {currency}<br><small>{sign}{abs_pct:.1f}%</small></td>"
 
 
 def _confidence_badge(holding: HoldingDecision) -> str:
@@ -151,8 +154,11 @@ def _render_holding_row(holding: HoldingDecision) -> str:
     fp = getattr(holding, "fact_pack", None)
     fact_pack_footer = _fact_pack_provenance_footer(fp) if fp is not None else ""
     # ADR-011: compact target/sell columns
-    target_cell = _format_target_cell(holding.price_targets, kind="target")
-    sell_cell = _format_target_cell(holding.price_targets, kind="sell")
+    if holding.has_currency_conflict:
+        target_cell, sell_cell = "<td>Devise à vérifier</td>", "<td>—</td>"
+    else:
+        target_cell = _format_target_cell(holding.price_targets, kind="target")
+        sell_cell = _format_target_cell(holding.price_targets, kind="sell")
     return f"""
         <tr>
           <td><strong>{ticker_html}</strong><br><small>{name_safe}</small></td>
@@ -178,10 +184,10 @@ _HOLDINGS_TABLE_HEAD = """
           <th>Poids</th>
           <th>Valeur (€)</th>
           <th>Score</th>
-          <th>Recommendation</th>
+          <th>Signal de note</th>
           <th>Rationale</th>
-          <th>Objectif (3-6 mo)</th>
-          <th>Niveau de vente</th>
+          <th>Objectif technique (3–6 mois)</th>
+          <th>Seuil de protection</th>
         </tr>
       </thead>
       <tbody>"""
@@ -198,11 +204,18 @@ def _holdings_table(holdings: list[HoldingDecision]) -> str:
     return f"{_HOLDINGS_TABLE_HEAD}{rows}{_HOLDINGS_TABLE_TAIL}"
 
 
+def recommendation_counts(holdings: list[HoldingDecision]) -> dict[str, int]:
+    """Count only decisions that appear in the table."""
+    counts = {"SELL": 0, "BUY": 0, "HOLD": 0}
+    for holding in holdings:
+        if holding.grade and holding.grade != "N/A":
+            counts[_recommendation_for(holding.grade, holding.recommended_action)] += 1
+    return counts
+
+
 def _holdings_group(group: AssetGroup) -> str:
     """One closed ``<details class="group">`` per asset class; the summary carries the decision counts."""
-    counts = {"SELL": 0, "BUY": 0, "HOLD": 0}
-    for h in group.items:
-        counts[_recommendation_for(h.grade or "N/A", h.recommended_action)] += 1
+    counts = recommendation_counts(group.items)
     summary = (
         f'<summary><span class="group-label">{escape(group.label)}</span>'
         f'<span class="muted">{plural(len(group.items), "position")}</span>'
@@ -262,30 +275,11 @@ def generate_recommendations(portfolio_stats: dict[str, Any], discovery_results:
     <div class="highlight warning">
       <h3>Priority Actions</h3>
       <ul>
-        <li><strong>Positions to sell:</strong> {portfolio_stats["recommendation_counts"]["SELL"]} positions need immediate attention</li>
-        <li><strong>A+ opportunities (current portfolio):</strong> {portfolio_stats["a_plus_count"]} excellent positions to keep or reinforce</li>
-        <li><strong>New opportunities discovered:</strong> {discovery_count} actionable candidates (grade C or better)</li>
-        <li><strong>Rebalancing:</strong> Consider diversification if excessive concentration</li>
+        <li>{portfolio_stats["recommendation_counts"]["SELL"]} signaux SELL à examiner avec les frais et la thèse initiale.</li>
+        <li>{portfolio_stats["a_plus_count"]} notes A+/A. Vérifier le prix et les expositions avant tout renforcement.</li>
+        <li>{discovery_count} pistes à comparer à un indice de référence.</li>
       </ul>
       {a_plus_list}
-    </div>
-
-    <h3>Suggested Optimizations</h3>
-    <ul>
-      <li><strong>Risk reduction:</strong> Replace D/F positions with A/B alternatives</li>
-      <li><strong>Improve returns:</strong> Increase allocation to A+ positions</li>
-      <li><strong>Diversification:</strong> Balance between stocks, ETFs and crypto by risk profile</li>
-      <li><strong>Costs:</strong> Favor low-fee ETFs for passive exposure</li>
-    </ul>
-
-    <div class="highlight success">
-      <h3>Python Analysis Benefits</h3>
-      <ul>
-        <li><strong>Speed:</strong> Complete analysis in seconds vs minutes with AI</li>
-        <li><strong>Cost:</strong> $0 LLM fees vs $0.05-0.10 per analysis with AI</li>
-        <li><strong>Consistency:</strong> Identical results on every run</li>
-        <li><strong>Transparency:</strong> Auditable scoring algorithms</li>
-      </ul>
     </div>
   </div>
         """

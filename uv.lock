@@ -1077,7 +1077,7 @@ wheels = [
 
 [[package]]
 name = "finwiz"
-version = "5.18.5"
+version = "5.19.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
@@ -1195,7 +1195,7 @@ dev = [
 docs = [
     { name = "mkdocs", specifier = ">=1.6.1" },
     { name = "mkdocs-awesome-pages-plugin", specifier = ">=2.10.1" },
-    { name = "mkdocs-git-revision-date-localized-plugin", specifier = ">=1.6.0" },
+    { name = "mkdocs-git-revision-date-localized-plugin", specifier = ">=1.8.0" },
     { name = "mkdocs-material", specifier = ">=9.8.2" },
     { name = "mkdocs-mermaid2-plugin", specifier = ">=1.2.3" },
     { name = "pre-commit", specifier = ">=4.6.2" },

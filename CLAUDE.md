@@ -2,11 +2,51 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Decision report and delivery rules
+
+Follow [PLAN-ACTION-FINWIZ.md](PLAN-ACTION-FINWIZ.md). The first page should let
+the reader decide where to direct the next contribution, what to review and
+when to wait. A reasoned decision to wait is valid. Work in this order:
+
+1. Reconcile holdings, scores, coverage and thresholds before redesigning the page.
+2. Establish the investor mandate before suggesting amounts or comparing indices.
+3. Validate entry and exit rules against a benchmark using dated, comparable data.
+4. Measure usage throughout. Verify consumers before removing duplicate code.
+
+### Rules for changes
+
+- Think before coding. Trace one concrete failure from source to rendered output,
+  state the expected result and reproduce it in a focused test.
+- Keep changes surgical. Prefer pure functions for calculations, keep file and
+  network access at the edges, and reuse one rule across all consumers.
+  Avoid speculative features, new configuration and single-use wrappers.
+- Use `uv run` for Python, pytest, tooling and hooks. Prefer offline replay with
+  synthetic fixtures during development. Keep personal holdings, logs and exports local.
+- Include documentation and regression tests with every behavior change. Run
+  targeted tests, then the unit suite and project checks. Investigate failures
+  without weakening assertions or bypassing hooks. Report any remaining gaps.
+
+### Report invariants and known limitations
+
+- Compare the summary, asset groups and individual rows from the same run.
+  The legacy loader searches multiple directories. An old stock placeholder
+  once masked a newer ETF result. File timestamps alone cannot prove run identity.
+- Pending holdings remain in total coverage and grade distribution. Exclude them
+  from recommendations and the score mean. A genuine zero remains an observation.
+  Label equal-weight and value-weighted statistics separately.
+- A fallback equal to an observed value is indistinguishable by value alone.
+  Track provenance at ingestion. Test empty risk inputs before trusting a score.
+- Preserve validated price targets through the merge. An upside scenario and a
+  protective threshold do not establish a buy limit or a profit-taking price.
+  A low grade alone does not demonstrate historical underperformance.
+- Treat grade-based badges as legacy output. The planned decision page requires
+  evidence, an alternative and a review condition before recommending an action.
+
 ## Quick Reference
 
 ```bash
 # Run full portfolio analysis
-crewai flow kickoff
+uv run kickoff
 
 # Install dependencies
 uv sync

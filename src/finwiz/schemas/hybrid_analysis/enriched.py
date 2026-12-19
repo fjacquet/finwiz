@@ -51,6 +51,7 @@ class EnrichedAnalysis(BaseModel):
     """
 
     # Identification
+    run_id: str | None = None
     ticker: str = Field(default="", description="Stock ticker symbol")
     company_name: str = Field(default="", description="Company name")
     asset_class: str = Field(default="stock", description="Asset class (stock, etf, crypto)")

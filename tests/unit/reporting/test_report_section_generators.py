@@ -177,11 +177,8 @@ class TestGetRecommendationBadge:
         assert "badge-sell" in badge
         assert "SELL" in badge
 
-    def test_should_return_sell_badge_for_na(self):
-        """Test SELL badge for N/A grade."""
-        badge = _get_recommendation_badge("N/A", None)
-        assert "badge-sell" in badge
-        assert "SELL" in badge
+    def test_pending_grade_has_no_recommendation(self):
+        assert _get_recommendation_badge("N/A", "SELL") == "—"
 
     def test_should_return_hold_badge_for_b(self):
         """Test HOLD badge for B grade."""
@@ -432,7 +429,8 @@ class TestGeneratePerformanceMetrics:
             }
         }
         html = generate_performance_metrics(results)
-        assert "Exceptional Performance" in html
+        assert "Exceptional Performance" not in html
+        assert "Positions per second" in html
         assert "20x" in html  # Speedup
         assert "10.0" in html  # Holdings per second
 

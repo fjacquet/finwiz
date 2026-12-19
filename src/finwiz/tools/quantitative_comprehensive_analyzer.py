@@ -185,7 +185,7 @@ def _create_performance_result(symbol: str, metrics, total_days: int) -> Quantit
         skewness=metrics.skewness,
         kurtosis=metrics.kurtosis,
         alpha=metrics.alpha if metrics.alpha is not None else 0.0,
-        beta=metrics.beta if metrics.beta is not None else 1.0,
+        beta=metrics.beta,
         information_ratio=metrics.information_ratio if metrics.information_ratio is not None else 0.0,
         start_date=datetime.now(),
         end_date=datetime.now(),

@@ -618,3 +618,12 @@ class TestQuantityIngestion:
             holdings = processor._read_csv_holdings(csv, "stock")
 
             assert holdings[0].quantity is None, f"{bad!r} should parse to None"
+
+
+def test_repeated_yahoo_symbol_does_not_shift_quantity_or_active_flag(tmp_path):
+    from finwiz.orchestrators.portfolio_holdings_processor import PortfolioHoldingsProcessor
+
+    csv = tmp_path / "stock.csv"
+    csv.write_text("Name,Ticker,Currency,Active,Quantity\nExample,AAA,Yahoo:AAA,USD,true,5\nInactive,BBB,Yahoo:BBB,GBP,false,8\n")
+    holdings = PortfolioHoldingsProcessor()._read_csv_holdings(csv, "stock")
+    assert [(h.ticker, h.currency, h.quantity) for h in holdings] == [("AAA", "USD", 5.0)]

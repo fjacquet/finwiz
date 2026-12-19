@@ -7,8 +7,10 @@ the only I/O boundaries. AI Minimalism: when Python can compute it, Python does.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from typing import Protocol
 
+from finwiz.schemas.portfolio_processing import RawHolding
 from finwiz.schemas.portfolio_valuation import HoldingValuation, ValuationResult
 
 # price_fn(ticker) -> (price, native_currency) or None when unavailable.
@@ -20,6 +22,26 @@ FxFn = Callable[[str], float | None]
 class _HasTickerQuantity(Protocol):
     ticker: str
     quantity: float | None
+
+
+def consolidate_holdings(rows: Iterable[RawHolding]) -> list[RawHolding]:
+    """Count a source line once. Only combine matching instruments from distinct sources."""
+    lots: dict[str, RawHolding] = {}
+    seen: dict[tuple[str, str], RawHolding] = {}
+    for row in rows:
+        key = (row.ticker, row.source_file)
+        if seen.get(key) == row:
+            continue
+        previous = lots.get(row.ticker)
+        if previous is None:
+            lots[row.ticker] = row
+        else:
+            if key in seen or (previous.asset_class, previous.currency) != (row.asset_class, row.currency):
+                raise ValueError(f"Ambiguous holding {row.ticker}: verify source, asset class and currency")
+            quantity = None if previous.quantity is None or row.quantity is None else previous.quantity + row.quantity
+            lots[row.ticker] = replace(previous, quantity=quantity)
+        seen[key] = row
+    return list(lots.values())
 
 
 def value_holdings(
@@ -37,7 +59,7 @@ def value_holdings(
     base total. Weights are eur_value / total over the holdings that fully resolved.
 
     `fx_fn` is expected to already convert a native amount into `base`; `base` is
-    not threaded into `fx_fn`. Duplicate tickers collapse last-write-wins.
+    not threaded into `fx_fn`. Consolidate source rows before pricing.
     """
     per_ticker: dict[str, HoldingValuation] = {}
 
@@ -45,7 +67,9 @@ def value_holdings(
         ticker = holding.ticker
         quantity = holding.quantity
         hv = HoldingValuation(ticker=ticker, quantity=quantity)
-        per_ticker[ticker] = hv  # duplicate tickers collapse last-write-wins
+        if ticker in per_ticker:
+            raise ValueError(f"Unconsolidated ticker {ticker}")
+        per_ticker[ticker] = hv
 
         if quantity is None:
             continue
@@ -64,9 +88,6 @@ def value_holdings(
 
         hv.eur_value = hv.native_value * rate
 
-    # Derive aggregates from the final per_ticker map (not from a running sum in the
-    # loop), so duplicate tickers — which collapse last-write-wins above — stay
-    # internally consistent: the total never double-counts a repeated ticker.
     resolved = [hv for hv in per_ticker.values() if hv.eur_value is not None]
     total_eur = sum(hv.eur_value or 0.0 for hv in resolved) if resolved else None
     priced = len(resolved)

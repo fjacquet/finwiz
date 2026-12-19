@@ -1,0 +1,187 @@
+"""Standalone French decision brief. All financial inputs come from the caller."""
+
+from html import escape
+
+from finwiz.quantitative.decisions import allocate, compare_history, exposure, fair_values
+from finwiz.reporting.sections.portfolio_summary import _fmt_eur
+from finwiz.schemas.decisions import DecisionInputs
+from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
+from finwiz.scoring.grading_system import REVIEW_GRADES
+
+
+def _allocation(review: PortfolioReview, inputs: DecisionInputs, concentration: float) -> str:
+    mandate = inputs.mandate
+    if not mandate:
+        return "Montant à affecter indéterminé. Préciser le versement, la réserve, les frais et les poids cibles avant de choisir un support."
+    if not review.holdings or any(h.eur_value is None or h.eur_value <= 0 or h.ticker not in mandate.sleeves for h in review.holdings):
+        return "Simulation suspendue. Vérifier les cours, les changes et la poche de chaque position."
+    values = dict.fromkeys(mandate.targets, 0.0)
+    for h in review.holdings:
+        values[mandate.sleeves[h.ticker]] += h.eur_value or 0.0
+    orders, fees, cash = allocate(values, mandate)
+    before = sum(values.values())
+    after = before + sum(orders.values())
+    # A sleeve does not specify individual orders. Bound the result even if all
+    # new money were to land on the largest existing exposure.
+    if mandate.max_exposure is not None and (concentration * before + sum(orders.values())) / after > mandate.max_exposure:
+        return "Simulation suspendue. Un dépassement du plafond de concentration ne peut pas être exclu. Vérifier les sous-jacents."
+    rows = ""
+    for name, target in mandate.targets.items():
+        value, order = values[name], orders.get(name, 0.0)
+        rows += f"<tr><td>{escape(name)}</td><td>{value / before:.1%}</td><td>{target:.1%}</td><td>{order:,.2f} €</td><td>{(value + order) / after:.1%}</td></tr>"
+    missing = [
+        name
+        for name, val in (
+            ("horizon", mandate.horizon_years),
+            ("devise de consommation", mandate.consumption_currency),
+            ("fiscalité", mandate.tax_constraints),
+            ("plafond de concentration", mandate.max_exposure),
+        )
+        if val is None
+    ]
+    warning = f"À préciser avant toute opération — {', '.join(missing)}." if missing else f"Fiscalité à vérifier — {escape(mandate.tax_constraints or '')}."
+    return f"""Simulation par poche sur {mandate.contribution_eur:,.2f} €. {warning}
+    <table><tr><th>Poche</th><th>Avant</th><th>Cible</th><th>Apport</th><th>Après</th></tr>{rows}</table>
+    Frais {fees:.2f} € · Liquidités conservées {cash:.2f} € dont réserve {mandate.reserve_eur:.2f} €.
+    Poids hors liquidités. Alternative possible — conserver le versement jusqu’à la prochaine revue."""
+
+
+def _exposures(review: PortfolioReview, inputs: DecisionInputs) -> tuple[str, float]:
+    priced = {h.ticker: h.eur_value for h in review.holdings if h.eur_value is not None}
+    total = sum(priced.values())
+    if total <= 0:
+        return "Aucune valorisation exploitable.", 1.0
+    etfs = {h.ticker for h in review.holdings if h.asset_class == "etf"}
+    known, unknown = exposure({k: v / total for k, v in priced.items()}, {k: f.weights for k, f in inputs.funds.items()}, etfs)
+    top = sorted(known.items(), key=lambda item: -item[1])[:3]
+    cap = inputs.mandate.max_exposure if inputs.mandate else None
+    leaders = " · ".join(f"{escape(k)} {w:.1%}" + (" (plafond dépassé)" if cap is not None and w > cap else "") for k, w in top)
+    sources = " · ".join(f"{escape(k)} au {f.as_of} ({escape(f.source)})" for k, f in inputs.funds.items() if k in etfs)
+    concentration = max(known.values(), default=0.0) + unknown
+    return (
+        f"""<strong>{leaders}</strong><p>Principales expositions connues en part du sous-total valorisé.
+    Constituants de fonds non identifiés — {unknown:.1%}. Une exposition réelle peut donc être supérieure.</p>{sources}""",
+        concentration,
+    )
+
+
+def _fund_options(inputs: DecisionInputs) -> str:
+    """Compare at most one new instrument with an existing fund and waiting."""
+    benchmark = inputs.mandate.benchmark if inputs.mandate else None
+    if not benchmark:
+        return ""
+    matches = [f for f in inputs.options if f.available and f.benchmark == benchmark]
+    if not matches:
+        return "<p>Aucun support accessible documenté pour cette référence.</p>"
+    fund = min(matches, key=lambda f: (abs(f.tracking_difference), f.spread, f.fee_rate))
+    return f"""<p>Support à étudier — {escape(fund.isin)} ({escape(fund.domicile)}, {escape(fund.currency)}, {escape(fund.replication)}).
+    Écart de suivi {fund.tracking_difference:+.2%} · Fourchette {fund.spread:.2%} · Frais annuels {fund.fee_rate:.2%}.
+    {escape(fund.source)}, {fund.as_of}. Comparer au renforcement de l’existant et à l’attente avant d’ajouter une ligne.</p>"""
+
+
+def _metrics(inputs: DecisionInputs) -> str:
+    parts = []
+    for v in inputs.valuations:
+        limit, low, central, high = fair_values(v)
+        comparison = f"Valeur par multiples {v.comparable_value:.2f}." if v.comparable_value is not None else "Comparables indisponibles."
+        horizon = inputs.mandate.horizon_years if inputs.mandate else None
+        if horizon and v.benchmark_return_net is not None:
+            annual = (central * (1 - v.trading_cost_rate) / v.price) ** (1 / horizon) - 1
+            comparison += f" Si le cours rejoint la valeur centrale dans {horizon:g} ans, variation annualisée après frais hors dividendes {annual:+.2%}, hypothèse indicielle nette {v.benchmark_return_net:+.2%}."
+        parts.append(f"""<h3>{escape(v.ticker)} · {escape(v.currency)} · {v.as_of}</h3>
+        <p>Cours {v.price:.2f} · Limite d’étude {limit:.2f} (marge {v.margin:.0%}) · Scénarios {low:.2f} / {central:.2f} / {high:.2f}.
+        Au-delà du scénario haut, revoir la thèse avant d’alléger. {comparison}</p>
+        <p>Flux disponible futur {v.next_fcff:g} · Dette nette {v.net_debt:g} · Titres dilués {v.diluted_shares:g} · Actualisation {v.discount_rate:.2%}
+        · Croissance perpétuelle {" / ".join(f"{g:.2%}" for g in v.terminal_growth)}. Source — {escape(v.source)}. Réexaminer si {escape(v.review_if)}.</p>""")
+    if not parts:
+        parts.append("<p>Prix d’entrée et prise de bénéfice non estimables sans flux futurs, dette, dilution et hypothèses de valorisation par action.</p>")
+    history = inputs.history
+    if not history:
+        parts.append("<p>Performance non calculée. Il manque les valeurs datées, les apports et retraits, et un indice dividendes réinvestis dans la même devise.</p>")
+    else:
+        m = compare_history(history.points)
+        parts.append(f"""<h3>Performance {"simulée" if history.kind == "simulated" else "observée"} · {history.points[0].date} – {history.points[-1].date}</h3>
+        <p>Rendement net pondéré dans le temps {m["return"]:.2%} · {escape(history.benchmark)} {m["index_return"]:.2%}.
+        Baisse maximale {m["drawdown"]:.2%} · Rotation brute {m["turnover"]:.2%} · Frais inclus {m["fees"]:.2f} {escape(history.currency)}.</p>
+        <p>Valeur finale à flux identiques — portefeuille {history.points[-1].value:.2f}, indice {m["index_value"]:.2f} {escape(history.currency)}.
+        Source — {escape(history.source)}.</p>""")
+    return "".join(parts)
+
+
+def _price_row(h: HoldingDecision) -> str:
+    targets = h.price_targets
+    cells = "<td>—</td>" * 4
+    if h.has_currency_conflict:
+        cells = '<td colspan="4">Devise à vérifier</td>'
+    elif targets and h.grade != "N/A":
+        quote = escape(str(targets.currency))
+        cells = f"<td>{targets.data_as_of:%d.%m.%Y}</td>"
+        for value in (targets.current_price, targets.buy_target_primary, targets.sell_target_primary):
+            cells += f"<td>{value:,.4f} {quote}</td>" if value is not None else "<td>—</td>"
+    grade = escape(h.grade) if h.grade != "N/A" else "En attente"
+    return f"<tr><td>{escape(h.ticker)}</td><td>{escape(h.asset_class)}</td><td>{grade}</td><td>{_fmt_eur(h.eur_value)}</td>{cells}</tr>"
+
+
+def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None, *, provenance: str = "") -> str:
+    """Render a repeatable snapshot with a short digest and expandable evidence."""
+    inputs = inputs or DecisionInputs()
+    holdings = review.holdings
+    if len({h.ticker for h in holdings}) != len(holdings):
+        raise ValueError("Consolidate duplicate tickers before simulating allocations")
+    dated = [*inputs.valuations, *inputs.funds.values(), *inputs.options]
+    if any(record.as_of > review.as_of.date() for record in dated):
+        raise ValueError("Use only data available at the portfolio date")
+    if inputs.history and inputs.history.points[-1].date > review.as_of.date():
+        raise ValueError("Performance period extends beyond the portfolio date")
+    exposure_html, concentration = _exposures(review, inputs)
+    pending = [h.ticker for h in holdings if h.grade == "N/A"]
+    unpriced = [h.ticker for h in holdings if h.eur_value is None]
+    total = sum(h.eur_value or 0 for h in holdings)
+    graded = [h for h in holdings if h.grade != "N/A" and h.eur_value is not None]
+    covered = sum(h.eur_value or 0 for h in graded)
+    score = sum(h.composite_score * (h.eur_value or 0) for h in graded) / covered if covered else None
+    score_label = f"{score:.3f} sur {covered / total:.1%} de la valeur connue" if score is not None and total else "indisponible"
+    review_count = sum(h.grade in REVIEW_GRADES for h in holdings)
+    sell_count = sum(h.decision == "SELL" and h.grade != "N/A" for h in holdings)
+    ranked = sorted(holdings, key=lambda h: -(h.eur_value or 0))
+    priorities = [h for h in ranked if h.grade in {"D", "D+", "D-", "F"} and h.eur_value and h.confidence == "high"][:3]
+    items = ""
+    for h in priorities:
+        trigger = "confirmer la devise du cours" if h.has_currency_conflict else "vérifier la thèse à la prochaine publication"
+        items += f"<li><b>{escape(h.ticker)}</b> · {_fmt_eur(h.eur_value)} exposés · note {escape(h.grade)}<br><small>Avant tout allègement, {trigger}.</small></li>"
+    benchmark = inputs.mandate.benchmark if inputs.mandate else None
+    missing = ""
+    conflicts = sum(h.has_currency_conflict for h in holdings)
+    if conflicts:
+        missing += f"<p>Seuils masqués pour {conflicts} positions dont les devises de cotation divergent.</p>"
+    if pending:
+        missing += f"<p>Analyse en attente — {escape(', '.join(pending))}.</p>"
+    if unpriced:
+        missing += f"<p>Valeurs exclues — {escape(', '.join(unpriced))}. Vérifier les quantités, les cours et le change avant un rééquilibrage.</p>"
+    return f"""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Décisions · FinWiz</title><style>
+    body{{font:16px/1.45 system-ui;color:#122d38;background:#f1f5f4;max-width:1060px;margin:2rem auto;padding:0 1rem}}
+    header,article,details{{background:white;border-radius:12px;padding:1.1rem;margin-bottom:1rem;overflow:auto}}
+    header{{background:#123746;color:white}}h1,h2,p{{margin:.4em 0}}h1{{font-size:2rem}}h2{{font-size:1.15rem;color:#006857}}
+    main{{display:grid;grid-template-columns:1fr 1fr;gap:1rem}}small{{font-size:.9rem}}summary{{cursor:pointer;font-weight:650}}
+    table{{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}}td,th{{padding:.5rem;text-align:right;border-bottom:1px solid #d6e2df}}
+    td:first-child,th:first-child{{text-align:left}}@media(max-width:760px){{main{{display:block}}}}@media print{{article{{break-inside:avoid}}}}
+    </style><header>FINWIZ &nbsp; / &nbsp; {review.as_of:%d.%m.%Y} &nbsp; / &nbsp; Valorisation en EUR · Devise du portefeuille {escape(review.base_currency)}
+    <h1>{_fmt_eur(total if len(holdings) > len(unpriced) else None)} · {"sous-total valorisé" if unpriced else "portefeuille"}</h1>
+    {len(holdings) - len(unpriced)}/{len(holdings)} valorisées · {len(holdings) - len(pending)}/{len(holdings)} notées · Score pondéré des positions notées et valorisées — {score_label}
+    {missing}</header>
+    <article><h2>Où affecter le prochain versement ?</h2>{_allocation(review, inputs, concentration)}</article>
+    <main><article><h2>À revoir en priorité</h2>
+    <p>{review_count} positions notées C ou moins. Le modèle émet {sell_count} signaux de vente sur le portefeuille.</p>
+    {"<ul>" + items + "</ul>" if items else "Aucune position prioritaire identifiée."}
+    <p>Comparer le maintien au produit net d’un allègement. Aucun montant de vente établi sans valorisation et poids cible.
+    Une note faible ne mesure pas une perte.</p></article>
+    <article><h2>Où se concentre le risque ?</h2>{exposure_html}</article></main>
+    <article><h2>Quel indice comparer ?</h2>{"Référence choisie — " + escape(benchmark) + "." if benchmark else "Référence à choisir selon le mandat."}
+    <p>Actions mondiales avec émergents — MSCI ACWI ou FTSE All-World. Marchés développés — MSCI World. Actions américaines — S&amp;P 500.</p>
+    Pour un portefeuille mixte, pondérer les références par poche. Avant d’ajouter un ETF, comparer les doublons, les frais et l’écart de suivi avec le fonds déjà détenu.{_fund_options(inputs)}</article>
+    <article><h2>Prix et performance</h2>{_metrics(inputs)}</article>
+    <details><summary>Voir les {len(holdings)} positions et leurs seuils techniques</summary>
+    <p>La date correspond aux cours de référence. L’objectif est un scénario à 3–6 mois. La protection déclenche une revue. Aucun des deux ne constitue un ordre.</p>
+    <table><thead><tr><th>Titre</th><th>Classe</th><th>Note</th><th>Valeur</th><th>Date</th><th>Cours</th><th>Objectif</th><th>Protection</th></tr></thead>
+    <tbody>{"".join(_price_row(h) for h in ranked)}</tbody></table></details><footer><small>{escape(provenance)}</small></footer></html>"""

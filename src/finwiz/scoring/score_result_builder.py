@@ -217,10 +217,8 @@ class ScoreResultBuilder:
         rationale_parts.append(f"Technical analysis (score: {tech_score:.2f}) indicates {trend} trend with RSI at {rsi:.1f}.")
 
         # Risk assessment summary
-        risk_score = risk_details.get("risk_score", 0.5)
-        volatility = risk_details.get("volatility", 0.20)
-        max_dd = risk_details.get("max_drawdown", -0.20)
-        rationale_parts.append(f"Risk assessment (score: {risk_score:.2f}) shows {volatility:.1%} volatility and maximum drawdown of {max_dd:.1%}.")
+        risk_terms = [f"{key}: {risk_details[key]:.1%}" for key in ("volatility", "max_drawdown") if key in risk_details]
+        rationale_parts.append("Risk assessment — " + (", ".join(risk_terms) or "unavailable") + ".")
 
         # Recommendation rationale
         rationale_parts.append(self._get_recommendation_rationale(composite_score))
@@ -338,23 +336,18 @@ class ScoreResultBuilder:
 
     def create_error_result(self, ticker: str, asset_class: str, error_msg: str) -> DeepAnalysisResult:
         """Create a default result for error cases."""
-        # Ensure asset_class is valid for Pydantic validation
-        valid_asset_class = asset_class if asset_class in ["stock", "etf", "crypto"] else "stock"
-
         return DeepAnalysisResult(
             ticker=ticker,
-            asset_class=valid_asset_class,
+            asset_class=asset_class,
             crew_name="python_scorer",
-            composite_score=0.3,
-            grade="D",
-            recommendation="HOLD",
+            composite_score=0.0,
+            grade="N/A",
+            recommendation="WAIT",
             rationale=f"Analysis failed due to error: {error_msg}",
             risk_details={"error": 1.0},
-            fundamental_score=0.3,
-            technical_score=0.3,
-            risk_score=0.3,
+            confidence="low",
             data_freshness_hours=0.0,
-            confidence_level=0.1,
+            confidence_level=0.0,
             warnings=[f"Analysis failed: {error_msg}"],
             cached=False,
         )

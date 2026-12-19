@@ -153,3 +153,25 @@ class TestRiskScorer:
         data = {}
         result = scorer._safe_get_float(data, "missing_key", 0.5)
         assert result == approx(0.5)
+
+
+def test_real_values_equal_to_old_defaults_are_observations(mocker):
+    scorer = RiskScorer()
+    metrics = mocker.Mock()
+    scorer.set_data_quality_metrics(metrics)
+    score, _ = scorer.calculate_risk_score({"volatility": 0.2, "max_drawdown": -0.2, "beta": 1.0})
+    assert score == approx(0.84)
+    assert metrics.record_calculated_field.call_count == 3
+    metrics.record_defaulted_field.assert_not_called()
+
+
+@pytest.mark.parametrize("bad", [None, "bad", float("inf"), float("nan"), -1.0])
+def test_unusable_volatility_blocks_scoring(bad):
+    with pytest.raises(ValueError, match="volatility"):
+        RiskScorer().calculate_risk_score({"volatility": bad})
+
+
+def test_missing_optional_measures_do_not_earn_points():
+    score, details = RiskScorer().calculate_risk_score({"volatility": 0.2})
+    assert score == approx(0.8)
+    assert "beta" not in details and "max_drawdown" not in details

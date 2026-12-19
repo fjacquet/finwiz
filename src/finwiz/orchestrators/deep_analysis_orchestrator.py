@@ -275,7 +275,7 @@ class DeepAnalysisOrchestrator:
         # Honest success accounting — success only if we actually produced analyses.
         # Coverage tuple (analyzed, total) is read by the reporting layer to
         # render a banner showing how many holdings have real analysis.
-        analyzed = len(deep_results)
+        analyzed = sum(result.grade != "N/A" for result in deep_results.values())
         total = len(holdings)
         self.state.deep_analysis_results = deep_results
         self.state.deep_analysis_coverage = (analyzed, total)
@@ -397,7 +397,7 @@ class DeepAnalysisOrchestrator:
 
             # 1. Store JSON immediately
             json_path = output_dir / f"{ticker}_enriched.json"
-            json_path.write_text(enriched.model_dump_json(indent=2))
+            json_path.write_text(enriched.model_copy(update={"run_id": self._ledger.run_id}).model_dump_json(indent=2))
             self.logger.info(f"✅ Stored JSON: {json_path}")
 
             # 2. Generate HTML immediately (pure Python, no AI cost)

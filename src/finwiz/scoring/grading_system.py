@@ -8,6 +8,8 @@ letter grades (A+ to F) and generate actionable recommendations.
 from dataclasses import dataclass
 from typing import Any, Literal
 
+REVIEW_GRADES = frozenset({"C", "C-", "D+", "D", "D-", "F"})
+
 # Type definitions for grades
 Grade = Literal["A+", "A", "B+", "B", "C+", "C", "D", "F"]
 

@@ -183,6 +183,14 @@ class TestReportingOrchestrator:
         assert isinstance(portfolio_review, PortfolioReview)
         assert len(portfolio_review.holdings) == 1
 
+    def test_legacy_decisions_round_trip(self, orchestrator, sample_portfolio_review):
+        archive = sample_portfolio_review.model_dump(mode="json")
+        archive["holdings"][0]["decision"] = "WAIT"
+        review = orchestrator._convert_to_portfolio_review(archive)
+        assert review.holdings[0].decision == "KEEP"
+        assert archive["holdings"][0]["decision"] == "WAIT"
+        assert type(review).model_validate_json(review.model_dump_json()).holdings[0].decision == "KEEP"
+
     def test_should_merge_deep_analysis_into_portfolio(self, orchestrator, sample_portfolio_review):
         """Test merging deep analysis results into portfolio review."""
         # Arrange
@@ -190,6 +198,14 @@ class TestReportingOrchestrator:
             "results_by_ticker": {
                 "AAPL": {
                     "ticker": "AAPL",
+                    "fact_pack": {
+                        "asset_class": "stock",
+                        "details": {"kind": "equity", "business_summary": "Devices", "leadership": "CEO"},
+                        "fetched_at": datetime.now(UTC).isoformat(),
+                        "confidence": 0.9,
+                        "source_citations": ["https://a.com"],
+                        "sources_used": [],
+                    },
                     "grade": "A+",
                     "composite_score": 0.95,
                     "recommendation": "BUY",
@@ -210,15 +226,18 @@ class TestReportingOrchestrator:
 
         # Assert
         aapl_holding = sample_portfolio_review.holdings[0]
+        assert isinstance(aapl_holding.fact_pack.fetched_at, datetime)
         assert aapl_holding.composite_score == approx(0.95)
         assert aapl_holding.grade == "A+"
-        assert aapl_holding.decision == "BUY"
+        assert aapl_holding.decision == "KEEP"
+        assert aapl_holding.recommended_action.startswith("BUY")
         assert "Score composite: 0.950" in aapl_holding.rationale_bullets[0]
 
         googl_holding = sample_portfolio_review.holdings[1]
         assert googl_holding.composite_score == approx(0.88)
         assert googl_holding.grade == "A"
-        assert googl_holding.decision == "HOLD"
+        assert googl_holding.decision == "KEEP"
+        assert googl_holding.recommended_action.startswith("HOLD")
 
     def test_should_transform_deep_analysis_results(self, orchestrator, state):
         """Test transforming raw deep analysis results."""
@@ -975,3 +994,51 @@ class TestIterEnrichedFiles:
     def test_empty_when_no_dirs(self, orchestrator, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         assert list(orchestrator._iter_enriched_files()) == []
+
+
+def test_live_report_ignores_stale_archives_and_wrong_asset_class(tmp_path, mocker, monkeypatch):
+    from finwiz.flow_state_models import DeepAnalysisResult
+
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "output" / "stock"
+    folder.mkdir(parents=True)
+    (folder / "AAA_enriched.json").write_text('{"ticker":"AAA","final_grade":"A","final_score":0.90}')
+    state = FinwizState()
+    state.portfolio_review = dict(
+        as_of="2026-01-02T12:00:00Z",
+        holdings=[
+            dict(
+                ticker="AAA",
+                name="Synthetic",
+                asset_class="stock",
+                currency="USD",
+                grade="D",
+                decision="SELL",
+                recommended_action="SELL",
+                grade_description="old",
+                composite_score=0.2,
+                risk=dict(score=2.0, level="Low"),
+            )
+        ],
+    )
+    state.deep_analysis_results = {
+        "AAA": DeepAnalysisResult(
+            ticker="AAA",
+            asset_class="etf",
+            crew_name="demo",
+            composite_score=0.95,
+            grade="A+",
+            recommendation="BUY",
+            rationale="Wrong market",
+            data_freshness_hours=0,
+            confidence_level=1,
+        )
+    }
+    reader = ReportingOrchestrator(state)
+    generate = mocker.patch.object(reader, "_generate_python_report", return_value="report.html")
+    assert reader.report()["success"]
+    review, results = generate.call_args.args
+    assert review.holdings[0].grade == "N/A"
+    assert results["successful_analyses"] == 0
+    assert results["failed_analyses"] == 1
+    assert results["performance_metrics"]["average_composite_score"] is None

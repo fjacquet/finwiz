@@ -6,10 +6,13 @@ Implements deterministic, consistent reporting without LLM calls.
 """
 
 import time
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from finwiz.reporting.sections.common import score_summary
+from finwiz.reporting.sections.holdings import recommendation_counts
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 from finwiz.schemas.run_ledger import CoverageSummary, TrustBanner
 from finwiz.tools.logger import get_logger
@@ -144,11 +147,15 @@ class PythonReportGenerator:
             cost_summary=cost_summary,
         )
 
+        from finwiz.reporting.sections.decision_summary import decision_page
+
         # Write to file
         self.output_dir.mkdir(parents=True, exist_ok=True)
         report_path = self.output_dir / "finwiz_family_financial_plan.html"
         with open(report_path, "w", encoding="utf-8") as f:
             f.write(html_content)
+
+        (self.output_dir / "finwiz_decisions.html").write_text(decision_page(portfolio_review), encoding="utf-8")
 
         generation_time = time.time() - start_time
 
@@ -160,76 +167,22 @@ class PythonReportGenerator:
         """Analyze portfolio statistics."""
         holdings = portfolio_review.holdings
 
-        # Count by asset class
-        asset_counts = {"stock": 0, "etf": 0, "crypto": 0}
-        grade_counts = {"A+": 0, "A": 0, "B": 0, "C": 0, "D": 0, "F": 0}
-        recommendation_counts = {"BUY": 0, "HOLD": 0, "SELL": 0}
-
-        total_score = 0.0
-        a_plus_holdings = []
-        underperforming_holdings = []
-
-        for holding in holdings:
-            # Asset class counts
-            if holding.asset_class in asset_counts:
-                asset_counts[holding.asset_class] += 1
-
-            # Grade counts
-            if holding.grade in grade_counts:
-                grade_counts[holding.grade] += 1
-
-            # Recommendation counts
-            if "BUY" in holding.recommended_action:
-                recommendation_counts["BUY"] += 1
-            elif "SELL" in holding.recommended_action:
-                recommendation_counts["SELL"] += 1
-            else:
-                recommendation_counts["HOLD"] += 1
-
-            # Score analysis
-            total_score += holding.composite_score
-
-            # A+ opportunities
-            if holding.grade in ["A+", "A"]:
-                a_plus_holdings.append(holding)
-
-            # Underperforming holdings
-            if holding.grade in ["D", "F"]:
-                underperforming_holdings.append(holding)
-
-        # Coverage = how many holdings actually got deep analysis vs. fell back
-        # to the "Analyse en attente" placeholder. Surfaced as a banner in the
-        # executive summary so users see the truth at a glance.
-        # Indicator is `grade != "N/A"` because both merge paths (merge.py and
-        # reporting_orchestrator._merge_deep_analysis_into_portfolio) set the
-        # grade authoritatively, while crew_analysis_used is only populated by
-        # one of them (PR #21 P1 fix).
-        def _is_analyzed(h: Any) -> bool:
-            g = getattr(h, "grade", None)
-            return g not in (None, "N/A")
-
-        analyzed = sum(1 for h in holdings if _is_analyzed(h))
-        total = len(holdings)
-        # Average score should ignore N/A / pending holdings so a kickoff that
-        # only analyzed 1/63 doesn't mask the gap with a fabricated portfolio score.
-        analyzed_holdings = [h for h in holdings if _is_analyzed(h)]
-        if analyzed_holdings:
-            avg_score = sum(h.composite_score for h in analyzed_holdings) / len(analyzed_holdings)
-        else:
-            avg_score = 0.0
+        analyzed, avg_score = score_summary(holdings)
+        a_plus_holdings = [h for h in holdings if h.grade in ("A+", "A")]
+        underperforming_holdings = [h for h in holdings if h.grade in ("D", "F")]
 
         return {
-            "total_holdings": total,
-            "asset_counts": asset_counts,
-            "grade_counts": grade_counts,
-            "recommendation_counts": recommendation_counts,
+            "total_holdings": len(holdings),
+            "asset_counts": Counter(h.asset_class for h in holdings),
+            "grade_counts": Counter(h.grade or "N/A" for h in holdings),
+            "recommendation_counts": recommendation_counts(holdings),
             "average_score": avg_score,
             "a_plus_count": len(a_plus_holdings),
             "underperforming_count": len(underperforming_holdings),
             "a_plus_holdings": a_plus_holdings[:10],  # Top 10
             "underperforming_holdings": underperforming_holdings[:10],  # Bottom 10
-            "portfolio_grade": self._calculate_portfolio_grade(avg_score) if analyzed_holdings else "N/A",
-            "coverage": {"analyzed": analyzed, "total": total},
+            "portfolio_grade": self._calculate_portfolio_grade(avg_score) if avg_score is not None else "N/A",
+            "coverage": {"analyzed": analyzed, "total": len(holdings)},
         }
 
     def _calculate_portfolio_grade(self, avg_score: float) -> str:
@@ -328,6 +281,7 @@ class PythonReportGenerator:
 <body>
   <header>
     <h1>Plan financier familial -- Rapport FinWiz</h1>
+    <a href="finwiz_decisions.html">Ouvrir la synthèse décisionnelle</a>
     <div class="muted">Genere le {timestamp} -- Session: {session_id}</div>
     <div class="muted">{cost_header}</div>
   </header>
@@ -436,23 +390,23 @@ class PythonReportGenerator:
 
     def _format_cost_header(self, cost_summary: dict[str, Any] | None) -> str:
         """Header cost line: real LLM spend when available, neutral text otherwise."""
-        from finwiz.reporting.sections.insights import cost_total_and_calls
+        from finwiz.reporting.sections.insights import cost_total_and_calls, partial_cost
 
         parsed = cost_total_and_calls(cost_summary)
         if parsed is None:
             return "Scoring quantitatif Python -- $0 -- recherche IA qualitative séparée"
         total, calls = parsed
-        return f"Scoring Python: $0 -- Recherche IA qualitative: ${total:.2f} sur {calls} appels LLM"
+        return f"Scoring Python: $0 -- Recherche IA qualitative: {'coût partiel ' if partial_cost(cost_summary) else ''}${total:.2f} sur {calls} appels LLM"
 
     def _format_cost_footer(self, cost_summary: dict[str, Any] | None) -> str:
         """Footer cost line: replace the misleading '100% reduction' claim with the truth."""
-        from finwiz.reporting.sections.insights import cost_total_and_calls
+        from finwiz.reporting.sections.insights import cost_total_and_calls, partial_cost
 
         parsed = cost_total_and_calls(cost_summary)
         if parsed is None:
             return "Performance: Analyse complete en quelques secondes -- scoring et rendu 100% Python"
         total, _calls = parsed
-        return f"Performance: scoring et rendu 100% Python ($0) -- recherche IA qualitative: ${total:.2f}"
+        return f"Performance: scoring et rendu 100% Python ($0) -- recherche IA qualitative: {'coût partiel ' if partial_cost(cost_summary) else ''}${total:.2f}"
 
     def _generate_stress_test_section(self, stress_test_results: list[dict[str, Any]] | None) -> str:
         """Generate stress test analysis section (delegates to module)."""

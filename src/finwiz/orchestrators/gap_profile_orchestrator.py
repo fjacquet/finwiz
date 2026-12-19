@@ -20,12 +20,12 @@ from typing import Any
 
 from finwiz.flow_state import FinwizState
 from finwiz.schemas.newcomer_discovery import PortfolioGapProfile, UnderperformerSlot
+from finwiz.scoring.grading_system import REVIEW_GRADES
 from finwiz.tools.logger import get_logger
 
 logger = get_logger(__name__)
 
 GAP_PROFILE_PATH = Path("output") / "discovery" / "gap_profile.json"
-_UNDERPERFORMER_GRADES = {"C", "C-", "D+", "D", "D-", "F"}
 
 
 class GapProfileOrchestrator:
@@ -137,7 +137,7 @@ class GapProfileOrchestrator:
         slots: list[UnderperformerSlot] = []
         for ticker, res in results.items():
             grade = getattr(res, "grade", "") or ""
-            if grade not in _UNDERPERFORMER_GRADES:
+            if grade not in REVIEW_GRADES:
                 continue
             low_risk = cls._to_low_risk(getattr(res, "risk_score", None))
             slots.append(

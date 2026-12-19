@@ -16,7 +16,7 @@ from finwiz.reporting.sections.analysis import generate_stress_test_section
 from finwiz.reporting.sections.common import GRADE_ORDER, group_by_asset_class
 from finwiz.reporting.sections.holdings import generate_holdings_analysis
 from finwiz.reporting.sections.insights import generate_holdings_insight_cards
-from finwiz.reporting.sections.portfolio_summary import generate_allocation_section
+from finwiz.reporting.sections.portfolio_summary import generate_allocation_section, generate_executive_summary, generate_portfolio_overview
 from finwiz.schemas.common import RiskAssessmentStandardized
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 
@@ -222,3 +222,86 @@ def test_expand_collapse_script_present(tmp_path) -> None:
     assert html.count("<script") == 1
     assert "Tout déplier" in html and "Tout replier" in html
     assert "querySelectorAll('details')" in html
+
+
+def test_summary_counts_match_visible_recommendations_and_grades() -> None:
+    review = _review()
+    review.holdings.extend([_make_holding("PLUS", grade="B+", score=0.8), _make_holding("WAIT", grade="N/A", score=0)])
+    stats = PythonReportGenerator()._analyze_portfolio_stats(review)
+    assert stats["recommendation_counts"] == {"BUY": 1, "SELL": 1, "HOLD": 3}
+    assert sum(stats["grade_counts"].values()) == 6
+    assert stats["grade_counts"]["B+"] == stats["grade_counts"]["N/A"] == 1
+    assert round(stats["average_score"], 3) == 0.64
+    html = generate_holdings_analysis(review.holdings)
+    assert "2 SELL" not in html
+    overview = generate_portfolio_overview(review, stats)
+    assert ">B+</td>" in overview and ">N/A</td>" in overview
+
+
+def test_missing_score_is_distinct_from_zero() -> None:
+    review = _review()
+    review.holdings = [_make_holding("WAIT", grade="N/A", score=0)]
+    generator = PythonReportGenerator()
+    pending = generator._analyze_portfolio_stats(review)
+    assert pending["average_score"] is None
+    assert "0.000" not in generate_executive_summary(pending)
+    review.holdings.append(_make_holding("ZERO", grade="F", score=0))
+    assert generator._analyze_portfolio_stats(review)["average_score"] == 0
+
+
+def test_decision_page_is_repeatable_and_suppresses_conflicting_currency() -> None:
+    from finwiz.reporting.sections.decision_summary import decision_page
+    from finwiz.schemas.portfolio_review import PriceTargets
+
+    review = _review()
+    stock = review.holdings[0]
+    stock.native_currency = "EUR"
+    stock.price_targets = PriceTargets(
+        current_price=100, currency="USD", buy_target_primary=123.45, sell_target_primary=90, buy_rationale="Scenario", sell_rationale="Protection", data_as_of=datetime.now()
+    )
+    html = decision_page(review)
+    assert html == decision_page(review)
+    assert "Devise à vérifier" in html and "123.45" not in html
+    assert "123.45" not in generate_holdings_analysis(review.holdings)
+    assert "0.680" in html
+    assert "MSFT" in html and "non estimables" in html
+    stock.native_currency = "USD"
+    assert "123.4500 USD" in decision_page(review)
+
+
+def test_allocation_blocks_missing_prices_and_escapes_untrusted_text() -> None:
+    from finwiz.reporting.sections.decision_summary import decision_page
+    from finwiz.schemas.decisions import DecisionInputs, Mandate
+
+    review = _review()
+    name = "<script>"
+    mandate = Mandate(contribution_eur=100, reserve_eur=20, fee_eur=1, targets={name: 1}, sleeves={h.ticker: name for h in review.holdings})
+    inputs = DecisionInputs(mandate=mandate)
+    html = decision_page(review, inputs)
+    assert "79.00 €" in html and "<script>" not in html
+    review.holdings[0].eur_value = None
+    assert "Simulation suspendue" in decision_page(review, inputs)
+
+
+def test_four_instruments_reconcile_in_both_reports(tmp_path) -> None:
+    from finwiz.schemas.portfolio_review import PriceTargets
+
+    review = _review()
+    for h in (review.holdings[0], review.holdings[2]):
+        h.price_targets = PriceTargets(
+            current_price=100, currency="USD", buy_target_primary=115, sell_target_primary=92, buy_rationale="Scenario", sell_rationale="Protection", data_as_of=review.as_of
+        )
+    review.holdings[1].grade = "N/A"
+    for h in (review.holdings[1], review.holdings[3]):
+        h.eur_value = None
+        h.weight = None
+    review.total_value_eur = 7000
+    generator = PythonReportGenerator(str(tmp_path))
+    generator.generate_family_financial_plan(review)
+    summary = (tmp_path / "finwiz_decisions.html").read_text()
+    detail = (tmp_path / "finwiz_family_financial_plan.html").read_text()
+    assert "2/4 valorisées" in summary and "3/4 notées" in summary
+    assert "Analyse en attente — MSFT" in summary
+    assert summary.count("115.0000 USD") == summary.count("92.0000 USD") == 2
+    assert detail.count("115.00 USD") == detail.count("92.00 USD") == 2
+    assert "0 SELL" in detail and "finwiz_decisions.html" in detail

@@ -35,7 +35,9 @@ def _maybe_compute_price_targets(
     current = raw_data.get("current_price")
     if history is None or current is None:
         return None
-    currency = str(raw_data.get("currency") or "USD")
+    currency = raw_data.get("currency")
+    if not currency:
+        return None
     asset_class = cast(Literal["stock", "etf", "crypto"], ctx.asset_class)
     try:
         return compute_tactical_pricing(
@@ -60,6 +62,9 @@ def _calculate_quantitative_inner(
     logger.info(f"Calculating quantitative metrics for {ctx.ticker}")
     scorer = DeepAnalysisScorer()
     result = scorer.calculate_composite_score(ctx.ticker, ctx.asset_class, raw_data)
+
+    if result.grade == "N/A":
+        raise ValueError(result.rationale)
 
     # ADR-011: best-effort tactical price_targets. Never fails the pipeline.
     price_targets = _maybe_compute_price_targets(ctx, raw_data)

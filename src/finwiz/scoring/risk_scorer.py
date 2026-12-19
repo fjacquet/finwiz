@@ -9,11 +9,18 @@ Updated in Phase 2A.3 to use centralized ScoringThresholds.
 from __future__ import annotations
 
 import logging
+import math
+from bisect import bisect_left
 from typing import Any
 
 from finwiz.scoring.thresholds import ScoringThresholds, get_thresholds
 
 logger = logging.getLogger(__name__)
+
+
+def _band_score(value: float, thresholds: tuple[float, float, float, float]) -> float:
+    """Score an ascending series of inclusive upper bounds."""
+    return (1.0, 0.8, 0.6, 0.4, 0.2)[bisect_left(thresholds, value)]
 
 
 class RiskScorer:
@@ -66,108 +73,63 @@ class RiskScorer:
 
         """
         details = {}
+        t = self.thresholds
 
         # Volatility - lower is better (annual volatility) using configured thresholds
-        volatility = self._safe_get_float(data, "volatility", 0.20)
-        if volatility <= self.thresholds.volatility_very_low:
-            vol_score = 1.0
-        elif volatility <= self.thresholds.volatility_low:
-            vol_score = 0.8
-        elif volatility <= self.thresholds.volatility_moderate:
-            vol_score = 0.6
-        elif volatility <= self.thresholds.volatility_high:
-            vol_score = 0.4
-        else:  # Above high threshold
-            vol_score = 0.2
+        volatility = self._safe_get_float(data, "volatility", -1.0)
+        if volatility < 0:
+            raise ValueError("Risk scoring requires observed volatility")
+        vol_score = _band_score(volatility, (t.volatility_very_low, t.volatility_low, t.volatility_moderate, t.volatility_high))
 
         details["volatility"] = volatility
         details["volatility_score"] = vol_score
 
         # Maximum drawdown - lower is better (negative values) using configured thresholds
-        max_drawdown = self._safe_get_float(data, "max_drawdown", -0.20)
-        max_drawdown = abs(max_drawdown)  # Convert to positive for comparison
+        weighted = vol_score * self.thresholds.weight_risk_volatility
+        weight = self.thresholds.weight_risk_volatility
+        max_drawdown = self._safe_get_float(data, "max_drawdown", math.nan)
+        if math.isfinite(max_drawdown):
+            max_drawdown = abs(max_drawdown)  # Convert to positive for comparison
 
-        if max_drawdown <= self.thresholds.drawdown_very_low:
-            drawdown_score = 1.0
-        elif max_drawdown <= self.thresholds.drawdown_low:
-            drawdown_score = 0.8
-        elif max_drawdown <= self.thresholds.drawdown_moderate:
-            drawdown_score = 0.6
-        elif max_drawdown <= self.thresholds.drawdown_high:
-            drawdown_score = 0.4
-        else:  # Above high threshold
-            drawdown_score = 0.2
+            drawdown_score = _band_score(max_drawdown, (t.drawdown_very_low, t.drawdown_low, t.drawdown_moderate, t.drawdown_high))
 
-        details["max_drawdown"] = -max_drawdown  # Store as negative
-        details["drawdown_score"] = drawdown_score
+            details["max_drawdown"] = -max_drawdown  # Store as negative
+            details["drawdown_score"] = drawdown_score
 
-        # Beta - closer to 1.0 is better for most assets using configured thresholds
-        beta = self._safe_get_float(data, "beta", 1.0)
-        beta_deviation = abs(beta - 1.0)
+            weighted += drawdown_score * self.thresholds.weight_risk_drawdown
+            weight += self.thresholds.weight_risk_drawdown
 
-        if beta_deviation <= self.thresholds.beta_excellent:
-            beta_score = 1.0
-        elif beta_deviation <= self.thresholds.beta_very_good:
-            beta_score = 0.8
-        elif beta_deviation <= self.thresholds.beta_good:
-            beta_score = 0.6
-        elif beta_deviation <= self.thresholds.beta_acceptable:
-            beta_score = 0.4
-        else:  # Above acceptable threshold
-            beta_score = 0.2
+        beta = self._safe_get_float(data, "beta", math.nan)
+        if math.isfinite(beta):
+            beta_deviation = abs(beta - 1.0)
 
-        details["beta"] = beta
-        details["beta_deviation"] = beta_deviation
-        details["beta_score"] = beta_score
+            beta_score = _band_score(beta_deviation, (t.beta_excellent, t.beta_very_good, t.beta_good, t.beta_acceptable))
 
-        # Weighted average using configured weights
-        risk_score = self.thresholds.weight_risk_volatility * vol_score + self.thresholds.weight_risk_drawdown * drawdown_score + self.thresholds.weight_risk_beta * beta_score
+            details["beta"] = beta
+            details["beta_deviation"] = beta_deviation
+            details["beta_score"] = beta_score
 
+            weighted += beta_score * self.thresholds.weight_risk_beta
+            weight += self.thresholds.weight_risk_beta
+
+        risk_score = weighted / weight
         details["risk_score"] = risk_score
         return risk_score, details
 
-    def _safe_get_float(self, data: dict[str, Any], key: str, default: float | None = None) -> float:
-        """
-        Safely extract float value from data dictionary.
-
-        Args:
-            data: Data dictionary
-            key: Key to extract
-            default: Default value if key is missing
-
-        Returns:
-            Float value from data
-
-        """
+    def _safe_get_float(self, data: dict[str, Any], key: str, default: float = 0.0) -> float:
+        """Only finite observations count as calculated, even if equal to a prior default."""
         try:
-            value = data.get(key)
-            final_default = default if default is not None else 0.0
-            if value is None:
-                self._track_calculated_field(key, None, final_default)
-                return final_default
-            float_value = float(value)
-            self._track_calculated_field(key, float_value, final_default)
-            return float_value
-        except (ValueError, TypeError):
-            final_default = default if default is not None else 0.0
-            self._track_calculated_field(key, None, final_default)
-            return final_default
-
-    def _track_calculated_field(self, field_name: str, value: Any, default: Any) -> None:
-        """
-        Track whether a field was successfully calculated or defaulted.
-
-        Args:
-            field_name: Name of the field
-            value: Actual value extracted
-            default: Default value that would be used
-
-        """
-        if self._data_quality_metrics is None:
-            return
-
-        # If value equals default, it means we're using fallback
-        if value == default or value is None:
-            self._data_quality_metrics.record_defaulted_field(field_name, default)
-        else:
-            self._data_quality_metrics.record_calculated_field(field_name)
+            value = float(data[key])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            value = math.nan
+        observed = math.isfinite(value)
+        if key == "volatility":
+            observed = observed and value >= 0
+        elif key == "max_drawdown":
+            observed = observed and abs(value) <= 1
+        if self._data_quality_metrics is not None:
+            if observed:
+                self._data_quality_metrics.record_calculated_field(key)
+            else:
+                self._data_quality_metrics.record_defaulted_field(key, None)
+        return value if observed else default

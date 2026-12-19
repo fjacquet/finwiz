@@ -178,3 +178,16 @@ make docs-serve
 - [Developer Guide](development/DEVELOPER_GUIDE.md) - Development guidelines
 - [GitHub Pages Docs](https://docs.github.com/en/pages)
 - [Diátaxis Framework](https://diataxis.fr/)
+
+## Portfolio report replay
+
+The live report consumes the current flow results. For an explicit [offline replay](tutorials/portfolio_analysis.md#interpreting-price-targets),
+run `uv run python scripts/replay_decisions.py` from the project root. Only matching
+asset classes, tickers and completed ledger events are eligible. Legacy exports
+without a run ID require an analysis timestamp within the run and are labelled as uncertain.
+
+The JSON portfolio stores a binary exit decision (`KEEP` or `SELL`). The recommendation text retains the detailed action. When reading legacy exports, the loader maps `BUY`, `HOLD` and `WAIT` to `KEEP` in memory. This conversion leaves the archive untouched.
+
+For graded holdings, the report reads validated `price_targets` from the top level or the nested `quantitative` block. The tactical upside target is a scenario. The protection level is a downside alert. Neither establishes fair value or an order price. Missing or invalid targets appear as dashes. Conflicting quote currencies suppress prices.
+
+Run the replay regression tests offline with `uv run --frozen python -m pytest -q tests/unit/reporting/test_decision_report.py tests/unit/orchestrators/test_reporting_orchestrator.py`.
