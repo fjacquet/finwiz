@@ -94,6 +94,7 @@ class ReportDataLoadingMixin:
                     "cached": result.get("cached", False),
                     "composite_score": result.get("composite_score", 0.0),
                     "recommendation": result.get("recommendation", "HOLD"),
+                    "decision_reason": result.get("decision_reason"),
                     "asset_class": result.get("asset_class"),
                     # Include detailed scores for individual HTML reports
                     "fundamental_score": result.get("fundamental_score", 0.0),
@@ -155,6 +156,8 @@ class ReportDataLoadingMixin:
                 holding.grade = deep_result["grade"]
                 holding.decision = _portfolio_decision(deep_result["recommendation"])
                 holding.recommended_action = f"{deep_result['recommendation']} - Analyse approfondie Python"
+                if deep_result.get("decision_reason"):
+                    holding.recommended_action += f" — {deep_result['decision_reason']}"
 
                 # Update rationale with real analysis
                 holding.rationale_bullets = [

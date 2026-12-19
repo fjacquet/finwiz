@@ -236,3 +236,12 @@ class TestTotalAndCountDescribeTheSameSet:
 
         assert "2 positions" in html
         assert "non valoris" not in html.lower()
+
+
+def test_d_holding_on_hold_counts_as_hold() -> None:
+    """The summary SELL count follows the decision, not the relative letter."""
+    from finwiz.reporting.sections.holdings import recommendation_counts
+
+    holding = _make_holding(grade="D")
+    holding.recommended_action = "HOLD - Analyse approfondie Python"
+    assert recommendation_counts([holding]) == {"SELL": 0, "BUY": 0, "HOLD": 1}

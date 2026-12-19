@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Stop penalising beta below 1 in the risk score: defensive stocks and bond ETFs score higher.
+- Grade holdings by rank within their asset class (10+ holdings; smaller classes keep the absolute scale). SELL now needs the bottom decile plus an absolute score below 0.50 or an AI sell, and shows its reason. Review set narrowed to D and F; alternatives compare scores.
+
 ## [5.19.1] - 2026-12-19
 
 ### Fixed

@@ -94,9 +94,26 @@ The scoring engine produces eight grades, not six:
 | **B+** 👍 | Good quality | Keep, monitor |
 | **B** 👍 | Good quality | Keep, monitor |
 | **C+** ⚠️ | Average quality | Keep, monitor |
-| **C** ⚠️ | Average quality | Consider alternatives |
+| **C** ⚠️ | Average quality | Keep, do not add |
 | **D** 🔻 | Below average | Review for replacement |
 | **F** ❌ | Poor quality | Recheck thesis and exit costs |
+
+#### How to read a grade
+
+The letter is a **rank within the asset class** of this run, not a score cut.
+In an asset class with 10 or more graded holdings, the best 5 % get A+, the next
+10 % A, then B+ 15 %, B 20 %, C+ 20 %, C 15 %, D 10 % and F the last 5 %. A
+smaller class (crypto today) keeps the absolute scale (A+ ≥ 0.95 … F < 0.50).
+Each per-holding page says which basis applies: "rang dans la classe d'actifs"
+or "échelle absolue". The composite score itself stays absolute.
+
+- **SELL** needs the bottom 10 % of the class **and** either an absolute score
+  below 0.50 or an AI analysis that concludes "vendre". The page shows the
+  criterion ("Raison : …"). In a small class, SELL means a score below 0.50.
+- **BUY** needs the top 15 % of the class and a score of at least 0.75 (0.85 in
+  a small class).
+- D and F are the review set: they look for alternatives and count as
+  underperformers.
 
 ### Individual Holding Analysis
 
@@ -262,9 +279,11 @@ versionner les positions, les extraits de compte ou les rapports personnels.
 
 ### When Alternatives Are Suggested
 
-Alternatives appear for holdings graded **below B** (C+, C, D, F). The single
-rule lives in `AlternativeFinder`, which returns nothing for B and above. The
-system identifies better investment options by:
+Alternatives appear for holdings in the review set, **D and F**
+(`REVIEW_GRADES`). `AlternativeFinder` returns nothing for C and above. A
+candidate must beat the holding's **composite score**: the holding's letter is
+a rank in your portfolio, a candidate's letter is absolute, so letters are not
+compared. The system identifies better investment options by:
 
 1. **Prioritizing A+ Candidates**: First checks for A+ rated alternatives
 2. **Matching Asset Class**: Ensures alternatives are in the same asset class

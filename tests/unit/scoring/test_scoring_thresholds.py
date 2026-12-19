@@ -20,7 +20,7 @@ class TestScoringThresholds:
         assert thresholds.grade_a_plus == approx(0.95)
         assert thresholds.grade_a == approx(0.85)
         assert thresholds.buy_threshold == approx(0.85)
-        assert thresholds.sell_threshold == approx(0.65)
+        assert thresholds.sell_threshold == approx(0.50)
 
     def test_get_thresholds_returns_default(self):
         """Test that get_thresholds() returns default instance."""
@@ -212,7 +212,13 @@ class TestScoringThresholds:
         # Verify key thresholds match official grading scale
         assert thresholds.grade_a_plus == approx(0.95)
         assert thresholds.buy_threshold == approx(0.85)
-        assert thresholds.sell_threshold == approx(0.65)
+        assert thresholds.sell_threshold == approx(0.50)
         assert thresholds.roe_excellent == approx(0.20)
         assert thresholds.expense_excellent == approx(0.001)
         assert thresholds.volatility_very_low == approx(0.15)  # Updated from 0.10
+
+
+def test_review_grades_are_d_and_f():
+    from finwiz.scoring.grading_system import REVIEW_GRADES
+
+    assert frozenset({"D", "F"}) == REVIEW_GRADES

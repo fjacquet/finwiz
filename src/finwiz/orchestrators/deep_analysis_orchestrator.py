@@ -272,6 +272,8 @@ class DeepAnalysisOrchestrator:
             self.state.deep_analysis_coverage = (0, len(holdings))
             raise
 
+        deep_results = self._apply_relative_grades(deep_results)
+
         # Honest success accounting — success only if we actually produced analyses.
         # Coverage tuple (analyzed, total) is read by the reporting layer to
         # render a banner showing how many holdings have real analysis.
@@ -373,6 +375,40 @@ class DeepAnalysisOrchestrator:
 
         self.logger.info(f"Deep analysis completed: {len(results)}/{len(holdings)} holdings analyzed")
         return results
+
+    def _apply_relative_grades(self, deep_results: dict[str, DeepAnalysisResult]) -> dict[str, DeepAnalysisResult]:
+        """Rank each holding within its asset class, then rewrite its JSON/HTML so they match the summary."""
+        from finwiz.scoring.relative_grading import GradeInput, grade_portfolio
+
+        def ai_recommendation(ticker: str) -> str | None:
+            """The AI's own view, or None: the qualify fallbacks copy Python's preliminary recommendation here."""
+            enriched = self._enriched_analyses.get(ticker)
+            synthesis = getattr(getattr(enriched, "qualitative", None), "investment_synthesis", None)
+            if synthesis is None:
+                return None
+            preliminary = getattr(getattr(enriched, "quantitative", None), "preliminary_recommendation", None)
+            return None if synthesis.final_recommendation == preliminary else synthesis.final_recommendation
+
+        ai_views = {t: ai_recommendation(t) for t in deep_results}
+        outcomes = grade_portfolio([GradeInput(t, r.asset_class, r.composite_score, r.grade, ai_views[t]) for t, r in deep_results.items()])
+        updated = dict(deep_results)
+        for ticker, outcome in outcomes.items():
+            fields = {"grade_basis": outcome.basis, "absolute_grade": deep_results[ticker].grade, "decision_reason": outcome.reason}
+            updated[ticker] = deep_results[ticker].model_copy(update={**fields, "grade": outcome.grade, "recommendation": outcome.recommendation})
+            enriched = self._enriched_analyses.get(ticker)
+            if enriched is not None:
+                ai = ai_views[ticker]
+                conflict = (
+                    f"L'IA suggère {ai} ; la décision Python ({outcome.recommendation}, score={deep_results[ticker].composite_score:.2f}, "
+                    f"grade={outcome.grade}) prend la priorité selon le principe AI Minimalism."
+                    if ai and ai != outcome.recommendation
+                    else None
+                )
+                update = {**fields, "final_grade": outcome.grade, "final_recommendation": outcome.recommendation, "recommendation_conflict": conflict}
+                enriched = enriched.model_copy(update=update)
+                self._enriched_analyses[ticker] = enriched
+                self._store_enriched_analysis(ticker, enriched)
+        return updated
 
     def _store_enriched_analysis(self, ticker: str, enriched: Any) -> None:
         """Store enriched analysis JSON AND generate HTML immediately.

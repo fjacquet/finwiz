@@ -239,6 +239,18 @@ class TestReportingOrchestrator:
         assert googl_holding.decision == "KEEP"
         assert googl_holding.recommended_action.startswith("HOLD")
 
+    def test_sell_reason_reaches_recommended_action(self, orchestrator, sample_portfolio_review):
+        """A SELL carries the criterion that triggered it into the portfolio table."""
+        deep = {
+            "results_by_ticker": {
+                "AAPL": {"ticker": "AAPL", "grade": "F", "composite_score": 0.45, "recommendation": "SELL", "asset_class": "stock", "decision_reason": "score absolu < 0,50"}
+            }
+        }
+
+        orchestrator._merge_deep_analysis_into_portfolio(sample_portfolio_review, deep)
+
+        assert sample_portfolio_review.holdings[0].recommended_action.endswith("score absolu < 0,50")
+
     def test_should_transform_deep_analysis_results(self, orchestrator, state):
         """Test transforming raw deep analysis results."""
         # Arrange

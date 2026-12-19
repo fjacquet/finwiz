@@ -177,6 +177,12 @@ class TestGetRecommendationBadge:
         assert "badge-sell" in badge
         assert "SELL" in badge
 
+    def test_decision_wins_over_relative_letter(self):
+        """A relative D is the bottom of its class, not a sell: the stated decision drives the badge."""
+        assert "badge-hold" in _get_recommendation_badge("D", "HOLD - Analyse approfondie Python")
+        assert "badge-hold" in _get_recommendation_badge("A+", "HOLD - Analyse approfondie Python")
+        assert "badge-sell" in _get_recommendation_badge("F", "SELL - Analyse approfondie Python — score absolu < 0,50")
+
     def test_pending_grade_has_no_recommendation(self):
         assert _get_recommendation_badge("N/A", "SELL") == "—"
 

@@ -21,7 +21,14 @@ def _weight_cell(holding: HoldingDecision) -> str:
 
 
 def _recommendation_for(grade: str, recommended_action: str | None) -> str:
-    """``"BUY"`` / ``"HOLD"`` / ``"SELL"`` from the grade, falling back to the action text."""
+    """``"BUY"`` / ``"HOLD"`` / ``"SELL"``: the stated decision first, else the grade.
+
+    The deep-analysis merge writes the decision as the action's first word. A
+    letter is a rank within the asset class, so a D is not a SELL by itself.
+    """
+    decision = (recommended_action or "").split(" ", 1)[0]
+    if decision in ("BUY", "HOLD", "SELL"):
+        return decision
     if grade in ["A+", "A"]:
         return "BUY"
     if grade in ["D", "F"]:

@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from finwiz.quantitative.etf.etf_expense_fallback import get_fallback_expense_ratio
 from finwiz.schemas.portfolio_review import Alternative, AssetClass, Grade
+from finwiz.scoring.grading_system import REVIEW_GRADES, score_to_grade
 from finwiz.tools.logger import get_logger
 
 # Type alias for swap timing
@@ -117,10 +118,10 @@ class AlternativeFinder:
             },
         )
 
-        # Only find alternatives for holdings graded below B
-        if self.grade_values.get(holding.grade, 0) >= self.grade_values["B"]:
+        # Only the review set (D, F) looks for alternatives -- the same rule as every other reader
+        if holding.grade not in REVIEW_GRADES:
             self.logger.info(
-                "Holding grade is B or above, no alternatives needed",
+                "Holding grade is outside the review set, no alternatives needed",
                 extra={"ticker": holding.ticker, "grade": holding.grade},
             )
             return []
@@ -305,7 +306,8 @@ class AlternativeFinder:
             grade = cast(Grade, str(item["grade"]))
 
             # Calculate expected improvement
-            current_grade_value = self.grade_values.get(holding.grade, 5)
+            # Holding letters are relative ranks; the candidate's is absolute, so compare on the absolute scale
+            current_grade_value = self.grade_values.get(score_to_grade(holding.composite_score).grade, 5)
             alternative_grade_value = self.grade_values.get(grade, 10)
             grade_improvement = alternative_grade_value - current_grade_value
 
@@ -395,13 +397,14 @@ class AlternativeFinder:
             return None
 
     def _find_sector_alternatives(self, holding: HoldingProfile) -> list[Alternative]:
-        """Find same-sector candidates graded strictly better than the holding.
+        """Find same-sector candidates scored strictly better than the holding.
 
         Reads the same discovery opportunities as step 1 but without the A-band
         filter. That filter is why step 1 is usually empty: a real run graded only
         2 of 17 opportunities A-band, and both were stocks, so a portfolio of
-        underperforming ETFs could never be matched. Here any grade above the
-        holding's own qualifies -- swapping a D for a B is a real improvement.
+        underperforming ETFs could never be matched. Here any composite score above
+        the holding's own qualifies. Scores, not letters: the holding's letter is
+        its rank within the portfolio, a candidate's letter is absolute.
 
         Requires ``holding.sector``. For an ETF that is the dominant sector of its
         fact-pack ``sector_weights``; when it is absent the step is skipped rather
@@ -418,7 +421,6 @@ class AlternativeFinder:
         if not opportunities:
             return []
 
-        held_grade_value = self.grade_values.get(holding.grade, 0)
         target_sector = holding.sector.strip().casefold()
 
         candidates = [
@@ -428,21 +430,19 @@ class AlternativeFinder:
             and item.get("ticker")
             and item.get("ticker") != holding.ticker
             and str(item.get("sector") or "").strip().casefold() == target_sector
-            and self.grade_values.get(str(item.get("grade")), 0) > held_grade_value
+            # Scores, not letters: the holding's letter is its rank in the portfolio, a candidate's is absolute
+            and (item.get("composite_score") or 0.0) > holding.composite_score
         ]
 
         if not candidates:
             self.logger.info(
-                f"No {holding.asset_class} in sector {holding.sector!r} graded above {holding.grade} for {holding.ticker}",
+                f"No {holding.asset_class} in sector {holding.sector!r} scored above {holding.composite_score:.2f} for {holding.ticker}",
                 extra={"ticker": holding.ticker, "sector": holding.sector, "grade": holding.grade},
             )
             return []
 
-        # Best grade first, then best score, so the strongest swap leads.
-        candidates.sort(
-            key=lambda i: (self.grade_values.get(str(i.get("grade")), 0), i.get("composite_score") or 0.0),
-            reverse=True,
-        )
+        # Best score first, so the strongest swap leads.
+        candidates.sort(key=lambda i: i.get("composite_score") or 0.0, reverse=True)
 
         alternatives = []
         for item in candidates:
@@ -462,7 +462,7 @@ class AlternativeFinder:
         return alternatives
 
     def _find_lower_cost_etf_alternatives(self, holding: HoldingProfile) -> list[Alternative]:
-        """Find ETFs that are strictly cheaper and no worse graded.
+        """Find ETFs that are strictly cheaper and score no worse.
 
         Both sides must have a *known* expense ratio. Candidate ratios come from
         the discovery item when present, else the curated table
@@ -484,7 +484,6 @@ class AlternativeFinder:
         if not opportunities:
             return []
 
-        held_grade_value = self.grade_values.get(holding.grade, 0)
         priced: list[tuple[dict, float]] = []
         unpriced = 0
 
@@ -492,7 +491,7 @@ class AlternativeFinder:
             ticker = item.get("ticker")
             if item.get("asset_class") != "etf" or not ticker or ticker == holding.ticker:
                 continue
-            if self.grade_values.get(str(item.get("grade")), 0) < held_grade_value:
+            if (item.get("composite_score") or 0.0) < holding.composite_score:  # scores: the holding's letter is relative
                 continue
             ratio = _coerce_expense_ratio(item.get("expense_ratio"))
             if ratio is None:

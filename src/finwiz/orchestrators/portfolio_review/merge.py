@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from finwiz.schemas.portfolio_review import Alternative, HoldingDecision
-from finwiz.scoring.grading_system import score_to_grade
+from finwiz.scoring.grading_system import letter_to_grade_info
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +93,7 @@ def merge_deep_analysis_from_flow_state(
                         ]
                     )
                 else:
-                    grade_info = score_to_grade(deep_result.composite_score)
+                    grade_info = letter_to_grade_info(deep_result.grade)
                     decision.grade_description = grade_info.description
                     decision.recommended_action = grade_info.action
 

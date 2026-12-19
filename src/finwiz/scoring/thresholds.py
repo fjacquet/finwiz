@@ -44,8 +44,8 @@ class ScoringThresholds:
     # RECOMMENDATION THRESHOLDS
     # ============================================================================
     buy_threshold: float = 0.85  # BUY recommendation (A or better)
-    sell_threshold: float = 0.65  # SELL recommendation (below C)
-    # Between 0.65-0.85 = HOLD recommendation
+    sell_threshold: float = 0.50  # SELL recommendation (F: below D)
+    # Between 0.50-0.85 = HOLD recommendation
 
     # ============================================================================
     # STOCK FUNDAMENTAL THRESHOLDS
