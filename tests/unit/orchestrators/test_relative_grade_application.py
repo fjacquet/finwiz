@@ -66,3 +66,45 @@ async def test_pending_result_untouched(run):
     pending = state.deep_analysis_results["PEND"]
     assert pending.grade == "N/A"
     assert pending.grade_basis == "absolute"
+
+
+def _with_views(orch, ticker, ai, preliminary):
+    from types import SimpleNamespace
+
+    r = orch._enriched_analyses[ticker]
+    orch._enriched_analyses[ticker] = EnrichedAnalysis.model_construct(
+        ticker=ticker,
+        asset_class="stock",
+        final_grade=r.final_grade,
+        final_score=r.final_score,
+        final_recommendation="HOLD",
+        recommendation_conflict="stale note",
+        quantitative=SimpleNamespace(preliminary_recommendation=preliminary),
+        qualitative=SimpleNamespace(investment_synthesis=SimpleNamespace(final_recommendation=ai)),
+    )
+
+
+async def test_fallback_echo_of_python_is_not_an_ai_sell(run):
+    """The fallbacks copy Python's preliminary recommendation into the AI field: never report it as the AI's view."""
+    orch, state = run
+    _with_views(orch, "T11", ai="SELL", preliminary="SELL")
+    await orch.analyze_and_update_portfolio()
+    assert state.deep_analysis_results["T11"].recommendation == "HOLD"
+    assert state.deep_analysis_results["T11"].decision_reason is None
+
+
+async def test_independent_ai_sell_triggers_sell_without_stale_conflict(run):
+    orch, state = run
+    _with_views(orch, "T11", ai="SELL", preliminary="HOLD")
+    await orch.analyze_and_update_portfolio()
+    assert state.deep_analysis_results["T11"].decision_reason == "analyse IA : vendre"
+    assert orch._enriched_analyses["T11"].recommendation_conflict is None
+
+
+async def test_conflict_note_compares_ai_with_final_decision(run):
+    orch, _ = run
+    _with_views(orch, "T11", ai="BUY", preliminary="HOLD")
+    await orch.analyze_and_update_portfolio()
+    note = orch._enriched_analyses["T11"].recommendation_conflict
+    assert note.startswith("L'IA suggère BUY")
+    assert "HOLD" in note

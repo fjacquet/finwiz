@@ -381,18 +381,31 @@ class DeepAnalysisOrchestrator:
         from finwiz.scoring.relative_grading import GradeInput, grade_portfolio
 
         def ai_recommendation(ticker: str) -> str | None:
+            """The AI's own view, or None: the qualify fallbacks copy Python's preliminary recommendation here."""
             enriched = self._enriched_analyses.get(ticker)
-            qualitative = getattr(enriched, "qualitative", None)
-            return qualitative.investment_synthesis.final_recommendation if qualitative else None
+            synthesis = getattr(getattr(enriched, "qualitative", None), "investment_synthesis", None)
+            if synthesis is None:
+                return None
+            preliminary = getattr(getattr(enriched, "quantitative", None), "preliminary_recommendation", None)
+            return None if synthesis.final_recommendation == preliminary else synthesis.final_recommendation
 
-        outcomes = grade_portfolio([GradeInput(t, r.asset_class, r.composite_score, r.grade, ai_recommendation(t)) for t, r in deep_results.items()])
+        ai_views = {t: ai_recommendation(t) for t in deep_results}
+        outcomes = grade_portfolio([GradeInput(t, r.asset_class, r.composite_score, r.grade, ai_views[t]) for t, r in deep_results.items()])
         updated = dict(deep_results)
         for ticker, outcome in outcomes.items():
             fields = {"grade_basis": outcome.basis, "absolute_grade": deep_results[ticker].grade, "decision_reason": outcome.reason}
             updated[ticker] = deep_results[ticker].model_copy(update={**fields, "grade": outcome.grade, "recommendation": outcome.recommendation})
             enriched = self._enriched_analyses.get(ticker)
             if enriched is not None:
-                enriched = enriched.model_copy(update={**fields, "final_grade": outcome.grade, "final_recommendation": outcome.recommendation})
+                ai = ai_views[ticker]
+                conflict = (
+                    f"L'IA suggère {ai} ; la décision Python ({outcome.recommendation}, score={deep_results[ticker].composite_score:.2f}, "
+                    f"grade={outcome.grade}) prend la priorité selon le principe AI Minimalism."
+                    if ai and ai != outcome.recommendation
+                    else None
+                )
+                update = {**fields, "final_grade": outcome.grade, "final_recommendation": outcome.recommendation, "recommendation_conflict": conflict}
+                enriched = enriched.model_copy(update=update)
                 self._enriched_analyses[ticker] = enriched
                 self._store_enriched_analysis(ticker, enriched)
         return updated
