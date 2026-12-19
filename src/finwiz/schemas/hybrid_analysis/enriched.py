@@ -6,7 +6,7 @@ Python calculations with qualitative AI-generated insights.
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, computed_field, field_validator
 
@@ -82,6 +82,9 @@ class EnrichedAnalysis(BaseModel):
     final_score: float = Field(default=0.0, ge=0.0, le=1.0, description="Final score (from Python); 0.0 when no verdict was produced")
     final_recommendation: str = Field(default="WAIT", description="Final recommendation (BUY/HOLD/SELL); WAIT when no verdict was produced")
     recommendation_conflict: str | None = Field(default=None, description="Conflict note when Python and AI recommendations differ (Python wins)")
+    grade_basis: Literal["relative", "absolute"] = Field(default="absolute", description="relative: rank within the run's asset class; absolute: score scale")
+    absolute_grade: str | None = Field(default=None, description="Letter on the absolute score scale, kept when the grade is relative")
+    decision_reason: str | None = Field(default=None, description="Criterion that triggered a SELL")
     recommendation_confidence: str = Field(default="MEDIUM", description="AI confidence assessment (LOW/MEDIUM/HIGH)")
 
     # Rich output (AI-generated)

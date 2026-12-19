@@ -272,6 +272,8 @@ class DeepAnalysisOrchestrator:
             self.state.deep_analysis_coverage = (0, len(holdings))
             raise
 
+        deep_results = self._apply_relative_grades(deep_results)
+
         # Honest success accounting — success only if we actually produced analyses.
         # Coverage tuple (analyzed, total) is read by the reporting layer to
         # render a banner showing how many holdings have real analysis.
@@ -373,6 +375,27 @@ class DeepAnalysisOrchestrator:
 
         self.logger.info(f"Deep analysis completed: {len(results)}/{len(holdings)} holdings analyzed")
         return results
+
+    def _apply_relative_grades(self, deep_results: dict[str, DeepAnalysisResult]) -> dict[str, DeepAnalysisResult]:
+        """Rank each holding within its asset class, then rewrite its JSON/HTML so they match the summary."""
+        from finwiz.scoring.relative_grading import GradeInput, grade_portfolio
+
+        def ai_recommendation(ticker: str) -> str | None:
+            enriched = self._enriched_analyses.get(ticker)
+            qualitative = getattr(enriched, "qualitative", None)
+            return qualitative.investment_synthesis.final_recommendation if qualitative else None
+
+        outcomes = grade_portfolio([GradeInput(t, r.asset_class, r.composite_score, r.grade, ai_recommendation(t)) for t, r in deep_results.items()])
+        updated = dict(deep_results)
+        for ticker, outcome in outcomes.items():
+            fields = {"grade_basis": outcome.basis, "absolute_grade": deep_results[ticker].grade, "decision_reason": outcome.reason}
+            updated[ticker] = deep_results[ticker].model_copy(update={**fields, "grade": outcome.grade, "recommendation": outcome.recommendation})
+            enriched = self._enriched_analyses.get(ticker)
+            if enriched is not None:
+                enriched = enriched.model_copy(update={**fields, "final_grade": outcome.grade, "final_recommendation": outcome.recommendation})
+                self._enriched_analyses[ticker] = enriched
+                self._store_enriched_analysis(ticker, enriched)
+        return updated
 
     def _store_enriched_analysis(self, ticker: str, enriched: Any) -> None:
         """Store enriched analysis JSON AND generate HTML immediately.

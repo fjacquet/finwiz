@@ -26,6 +26,9 @@ class DeepAnalysisResult(BaseModel):
 
     # Investment recommendation
     recommendation: str = Field(..., description="Investment recommendation (BUY, HOLD, SELL)")
+    grade_basis: Literal["relative", "absolute"] = Field(default="absolute", description="relative: rank within the run's asset class; absolute: score scale")
+    absolute_grade: str | None = Field(default=None, description="Letter on the absolute score scale, kept when the grade is relative")
+    decision_reason: str | None = Field(default=None, description="Criterion that triggered a SELL")
     rationale: str = Field(..., description="Detailed rationale for the recommendation")
     risk_details: dict[str, float] = Field(default_factory=dict, description="Risk factor breakdown")
 
