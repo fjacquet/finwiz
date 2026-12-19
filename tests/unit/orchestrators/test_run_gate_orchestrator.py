@@ -58,7 +58,7 @@ MOMENT = datetime(2026, 9, 5, 9, 0, tzinfo=UTC)
 # ---------------------------------------------------------------------------
 
 
-def _holding(ticker: str, weight: float | None) -> HoldingDecision:
+def _holding(ticker: str, weight: float | None, quantity: float | None = 1.0) -> HoldingDecision:
     return HoldingDecision(
         ticker=ticker,
         name=f"{ticker} Inc.",
@@ -71,6 +71,7 @@ def _holding(ticker: str, weight: float | None) -> HoldingDecision:
         recommended_action="HOLD",
         risk=RiskAssessmentStandardized(score=2.5, level="Medium"),
         weight=weight,
+        quantity=quantity,
     )
 
 
@@ -217,6 +218,12 @@ class TestCollectors:
         review = PortfolioReview(as_of=MOMENT, holdings=[_holding("A", 0.5), _holding("B", None)])
         v = valuation_from(review)
         assert (v.available, v.priced, v.total) == (True, 1, 2)
+
+    def test_watched_rows_leave_the_valuation_denominator(self) -> None:
+        """A CSV row without Quantity is watched, not held: it cannot fail pricing."""
+        review = PortfolioReview(as_of=MOMENT, holdings=[_holding("A", 0.5), _holding("B", None), _holding("W", None, quantity=None)])
+        v = valuation_from(review)
+        assert (v.priced, v.total) == (1, 2)
 
     def test_valuation_from_none_is_unavailable(self) -> None:
         assert valuation_from(None).available is False

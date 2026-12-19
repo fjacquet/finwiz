@@ -59,12 +59,18 @@ def generate_allocation_section(portfolio_review: PortfolioReview) -> str:
     # disappearing — a reader who cannot see them cannot question them.
     n_positions = len(weighted)
     n_classes = len({h.asset_class for h in weighted})
-    n_unpriced = len(portfolio_review.holdings) - n_positions
+    # A row without Quantity is a watched value, not a position that failed pricing.
+    n_watched = sum(1 for h in portfolio_review.holdings if h.weight is None and h.quantity is None)
+    n_unpriced = len(portfolio_review.holdings) - n_positions - n_watched
     unpriced_note = (
         f'<div class="hero-meta muted">{n_unpriced} position{"s" if n_unpriced > 1 else ""} non valorisée{"s" if n_unpriced > 1 else ""} — exclue{"s" if n_unpriced > 1 else ""} du total et des pourcentages</div>'
         if n_unpriced
         else ""
     )
+    if n_watched:
+        unpriced_note += (
+            f'<div class="hero-meta muted">{n_watched} valeur{"s" if n_watched > 1 else ""} surveillée{"s" if n_watched > 1 else ""} (sans Quantity) — hors allocation</div>'
+        )
 
     # One fold per asset class, largest class first; rows by weight desc inside.
     # The collapsed view is itself the by-class digest: label, count, share, EUR.

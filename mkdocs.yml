@@ -98,6 +98,7 @@ plugins:
       enable_creation_date: true
       type: timeago
       fallback_to_build_date: true
+      strict: false  # a new, not-yet-committed page has no git log; do not fail the strict build
 
 # Markdown extensions
 markdown_extensions:

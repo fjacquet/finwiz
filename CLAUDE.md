@@ -17,9 +17,16 @@ when to wait. A reasoned decision to wait is valid. Work in this order:
 
 - Think before coding. Trace one concrete failure from source to rendered output,
   state the expected result and reproduce it in a focused test.
+  State assumptions. If several interpretations exist, present them; if a simpler
+  approach exists, say so. If something is unclear, stop and ask.
 - Keep changes surgical. Prefer pure functions for calculations, keep file and
   network access at the edges, and reuse one rule across all consumers.
   Avoid speculative features, new configuration and single-use wrappers.
+  No error handling for impossible cases. Match existing style; don't touch adjacent
+  code. Remove only orphans your change created; mention other dead code.
+  Every changed line traces to the request.
+- Turn the task into a check before starting ("fix X" becomes "a test reproduces X,
+  then passes"). For multi-step work, give a brief plan with one check per step.
 - Use `uv run` for Python, pytest, tooling and hooks. Prefer offline replay with
   synthetic fixtures during development. Keep personal holdings, logs and exports local.
 - Include documentation and regression tests with every behavior change. Run
@@ -41,6 +48,8 @@ when to wait. A reasoned decision to wait is valid. Work in this order:
   A low grade alone does not demonstrate historical underperformance.
 - Treat grade-based badges as legacy output. The planned decision page requires
   evidence, an alternative and a review condition before recommending an action.
+- A holdings CSV row without `Quantity` is a watched value: graded, but outside allocation
+  and the run gate's valuation check. Never enter a placeholder quantity (`.001`) to make it count.
 
 ## Quick Reference
 
@@ -69,6 +78,11 @@ make mypy                              # uv run mypy src/finwiz
 make coverage
 ```
 
+`make check` stops at the first failing target. After a failure, run the remaining targets
+by name (`make check-unittest-mock check-file-size docs-validate ...`) for the full picture.
+Docs checks also scan untracked Markdown (for example `docs/superpowers/plans/`). A failure
+there can come from a local draft, not from the diff.
+
 `ruff format` (via `make lint`) formats fenced `python` blocks **inside Markdown**.
 A code *fragment* in a python fence gets rewritten on every lint, dirtying the working
 tree of whatever branch is checked out. Fence fragments as `text` instead.
@@ -78,18 +92,6 @@ tree of whatever branch is checked out. Fence fragments as `text` instead.
 FinWiz is an AI-powered financial analysis platform built with CrewAI. It analyzes portfolios of stocks, ETFs, and crypto using a hybrid approach: deterministic Python scoring ($0, <100ms) for quantitative analysis, and AI crews for qualitative insights only.
 
 ## Architecture
-
-### Layered Structure
-
-```
-Presentation (reporting/, templates/)
-    ↓
-Application (flows/, orchestrators/)
-    ↓
-Domain (schemas/, scoring/, analysis/)
-    ↑
-Infrastructure (data/, cache/, integration/)
-```
 
 ### Execution Flow
 
@@ -126,18 +128,6 @@ Each crew lives in `crews/<name>/` with `config/agents.yaml`, `config/tasks.yaml
 
 **`deep_analysis` is the only crew.** It is reached from `analysis/_helpers.py`. The six crews that used to exist — `stock_crew`, `etf_crew`, `crypto_crew`, `investment_discovery_crew`, `portfolio_rebalancing_crew`, `report_crew` — were deleted along with `CrewFactory` (the dependency-injected factory that constructed them at flow startup but never called any of them; see #187) because nothing invoked their execution methods. No `*_export.json` was ever produced by any of them.
 
-### Orchestrator Delegation
-
-`FinwizFlow` delegates to lazy-loaded orchestrators in `orchestrators/`:
-
-- `ValidationOrchestrator` - input validation, portfolio review
-- `DeepAnalysisOrchestrator` - per-holding analysis
-- `DiscoveryOrchestrator` - A+ investment discovery
-- `AlternativesMatchingOrchestrator` - alternative matching
-- `ReportingOrchestrator` - report consolidation, HTML generation
-- `ErrorHandlingOrchestrator` - crew failure handling
-- `ProgressTrackingOrchestrator` - metrics
-
 ## Critical Rules
 
 - **unittest.mock is BANNED** - Use pytest-mock only (`mocker.patch()`). Enforced by ruff and `make check-unittest-mock`.
@@ -151,19 +141,7 @@ Each crew lives in `crews/<name>/` with `config/agents.yaml`, `config/tasks.yaml
 
 ## Testing
 
-- Fixtures use Faker for data generation (`tests/fixtures/`)
-- Shared fixtures in `tests/conftest.py` (stock_data, etf_data, crypto_data, etc.)
-- The unittest.mock ban is enforced statically — by ruff and by
-  `make check-unittest-mock`. (`tests/conftest_unittest_blocker.py` exists but
-  nothing loads it; pytest auto-loads only files named exactly `conftest.py`.)
-- Markers: `integration`, `unit`, `slow`, `asyncio`, `performance`, `benchmark`, `crew`, `flow`
-- Default pytest run excludes integration tests (`-m "not integration"`)
-- Coverage reports to `htmlcov/`, minimum 65%
-- `@pytest.mark.anyio` tests are collected **twice** (asyncio + trio backends). When
-  reconciling a test-count change, multiply anyio tests by 2 before comparing.
-- A class-level `@pytest.mark.skip` can be hiding a *broken fixture*, not a deferred
-  judgement. Before trusting one, delete the marker and run: 20 "skipped" Perplexity
-  tests were erroring at setup (PR #215).
+Testing conventions and gotchas live in `tests/CLAUDE.md`.
 
 ## Deleting code
 
@@ -189,28 +167,9 @@ Each crew lives in `crews/<name>/` with `config/agents.yaml`, `config/tasks.yaml
 OPENAI_API_KEY=...              # Required
 SERPER_API_KEY=...              # Required
 # Optional: ANTHROPIC_API_KEY, PERPLEXITY_API_KEY, ALPHA_VANTAGE_API_KEY, etc.
-# Web-grounded research (SWOT/Porter, posture, fact-pack gap-fill, sentiment
-#   news) runs on OpenRouter's web plugin via
-#   infrastructure/resilience/research_retry.py (RESEARCH_MODEL,
-#   RESEARCH_CONCURRENCY, RESEARCH_WEB_MAX_RESULTS). Exact cost is recorded
-#   under research_<kind> in output/run_summary.json. PERPLEXITY_API_KEY /
-#   PPLX_API_KEY only enable a one-attempt Perplexity fallback (ADR-012).
-# SWOT/Porter (72 h) and news (24 h) answers are cached in cache/research/
-#   (ADR-015); a hit is free and counted as "cache hits" in the cost summary.
-#   rm -rf cache/research forces fresh research; make clean keeps it.
+# Research providers, research cache and FF_PERPLEXITY_RESEARCH: see src/finwiz/analysis/CLAUDE.md
 # Feature flags are all FF_-prefixed, e.g. FF_PERPLEXITY_RESEARCH
 #   (full registry: config/features/definitions.py)
-# FF_PERPLEXITY_RESEARCH=false makes fact packs fully deterministic: they are
-#   built entirely from structured sources (yfinance, curated expense-ratio
-#   table), with no research call at all. The flag name predates the provider
-#   swap and is kept for env stability. stages/fact_pack.py calls
-#   analysis/fact_pack/composer.py's compose_fact_pack(), which consults this
-#   flag itself, narrowly, in the equity path only (analysis/fact_pack/
-#   sources/research_source.py) — funds and crypto never call research
-#   regardless of the flag. Fact packs never fail a holding for want of
-#   research either way — it is a gap-filler for equity recent_events when
-#   neither SEC filings nor allowlisted wire news covered the company
-#   (measured at 6 of 67 holdings), not a dependency.
 # Investment Discovery (Phase 4) runs unconditionally; the
 # INVESTMENT_DISCOVERY_ENABLED kill switch was removed.
 # DEEP_PORTFOLIO_ANALYSIS is NOT a feature flag and gates nothing — deep
@@ -244,110 +203,4 @@ does return 0/1/2 truthfully.
 
 ## grepai - Semantic Code Search
 
-Use grepai for intent-based search ("where is the logic that does X"). For structural
-questions (callers, dependents, impact radius, tests), use the code-review-graph tools
-below first.
-
-### When to Use grepai
-
-Use `grepai search` INSTEAD OF Grep/Glob/find for:
-
-- Understanding what code does or where functionality lives
-- Finding implementations by intent (e.g., "authentication logic", "error handling")
-- Exploring unfamiliar parts of the codebase
-- Any search where you describe WHAT the code does rather than exact text
-
-### When to Use Standard Tools
-
-Only use Grep/Glob when you need:
-
-- Exact text matching (variable names, imports, specific strings)
-- File path patterns (e.g., `**/*.go`)
-
-### Fallback
-
-If grepai fails (not running, index unavailable, or errors), fall back to standard Grep/Glob tools.
-
-### Usage
-
-```bash
-# ALWAYS use English queries for best results (--compact saves ~80% tokens)
-grepai search "user authentication flow" --json --compact
-grepai search "error handling middleware" --json --compact
-grepai search "database connection pool" --json --compact
-grepai search "API request validation" --json --compact
-```
-
-### Query Tips
-
-- **Use English** for queries (better semantic matching)
-- **Describe intent**, not implementation: "handles user login" not "func Login"
-- **Be specific**: "JWT token validation" better than "token"
-- Results include: file path, line numbers, relevance score, code preview
-
-### Call Graph Tracing
-
-Use `grepai trace` to understand function relationships:
-
-- Finding all callers of a function before modifying it
-- Understanding what functions are called by a given function
-- Visualizing the complete call graph around a symbol
-
-#### Trace Commands
-
-Always pass `--json`; the output is built for agents.
-
-```bash
-# Find all functions that call a symbol
-grepai trace callers "HandleRequest" --json
-
-# Find all functions called by a symbol
-grepai trace callees "ProcessOrder" --json
-
-# Build complete call graph (callers + callees)
-grepai trace graph "ValidateToken" --depth 3 --json
-```
-
-### Workflow
-
-1. Start with `grepai search` to find relevant code
-2. Use `grepai trace` to understand function relationships
-3. Use `Read` tool to examine files from results
-4. Only use Grep for exact string searches if needed
-
-<!-- code-review-graph MCP tools -->
-## MCP Tools: code-review-graph
-
-This project has a knowledge graph. Prefer the code-review-graph MCP tools over
-Grep/Glob/Read for structural questions: it is faster, cheaper, and gives callers,
-dependents and test coverage that file scanning cannot.
-
-### When to use graph tools FIRST
-
-- **Exploring code**: `semantic_search_nodes` or `query_graph` instead of Grep
-- **Understanding impact**: `get_impact_radius` instead of manually tracing imports
-- **Code review**: `detect_changes` + `get_review_context` instead of reading entire files
-- **Finding relationships**: `query_graph` with callers_of/callees_of/imports_of/tests_for
-- **Architecture questions**: `get_architecture_overview` + `list_communities`
-
-Fall back to Grep/Glob/Read **only** when the graph doesn't cover what you need.
-
-### Key Tools
-
-| Tool | Use when |
-|------|----------|
-| `detect_changes` | Reviewing code changes — gives risk-scored analysis |
-| `get_review_context` | Need source snippets for review — token-efficient |
-| `get_impact_radius` | Understanding blast radius of a change |
-| `get_affected_flows` | Finding which execution paths are impacted |
-| `query_graph` | Tracing callers, callees, imports, tests, dependencies |
-| `semantic_search_nodes` | Finding functions/classes by name or keyword |
-| `get_architecture_overview` | Understanding high-level codebase structure |
-| `refactor_tool` | Planning renames, finding dead code |
-
-### Workflow
-
-1. The graph auto-updates on file changes (via hooks).
-2. Use `detect_changes` for code review.
-3. Use `get_affected_flows` to understand impact.
-4. Use `query_graph` pattern="tests_for" to check coverage.
+`grepai` is installed for intent-based search ("where is the logic that does X"). Run `grepai --help`; pass `--json --compact`. Fall back to Grep/Glob if it errors.

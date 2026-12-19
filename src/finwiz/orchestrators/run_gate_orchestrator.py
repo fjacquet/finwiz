@@ -41,7 +41,10 @@ def coverage_from(ledger: Any) -> CoverageInput:
 
 
 def valuation_from(portfolio_review: Any) -> ValuationInput:
-    """Priced = ``weight is not None`` -- the same set the allocation hero counts.
+    """Priced = ``weight is not None`` over held holdings -- the same sets the allocation hero counts.
+
+    A CSV row without ``Quantity`` is a watched value, not a position: it cannot
+    be priced, so it leaves the denominator instead of failing the check.
 
     ``state.portfolio_review`` is a plain dict: ``validation_orchestrator`` sets it
     to ``json.loads`` of the review file. A validated ``PortfolioReview`` is read
@@ -50,7 +53,8 @@ def valuation_from(portfolio_review: Any) -> ValuationInput:
     holdings = _field(portfolio_review, "holdings")
     if not isinstance(holdings, list):
         return ValuationInput()
-    return ValuationInput(available=True, priced=sum(1 for h in holdings if _field(h, "weight") is not None), total=len(holdings))
+    held = [h for h in holdings if _field(h, "weight") is not None or _field(h, "quantity") is not None]
+    return ValuationInput(available=True, priced=sum(1 for h in held if _field(h, "weight") is not None), total=len(held))
 
 
 def _field(obj: Any, name: str) -> Any:

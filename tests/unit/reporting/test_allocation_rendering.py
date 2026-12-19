@@ -30,6 +30,7 @@ def _make_holding(
     weight: float | None = None,
     eur_value: float | None = None,
     native_currency: str | None = None,
+    quantity: float | None = None,
 ) -> HoldingDecision:
     return HoldingDecision(
         ticker=ticker,
@@ -46,6 +47,7 @@ def _make_holding(
         weight=weight,
         eur_value=eur_value,
         native_currency=native_currency,
+        quantity=quantity,
     )
 
 
@@ -176,8 +178,8 @@ class TestTotalAndCountDescribeTheSameSet:
             holdings=[
                 _make_holding(ticker="AAA", weight=0.6, eur_value=1800.0),
                 _make_holding(ticker="BBB", weight=0.4, eur_value=1200.0),
-                _make_holding(ticker="NESN.SW"),
-                _make_holding(ticker="UBSG.SW"),
+                _make_holding(ticker="NESN.SW", quantity=10),
+                _make_holding(ticker="UBSG.SW", quantity=10),
             ],
         )
 
@@ -192,8 +194,8 @@ class TestTotalAndCountDescribeTheSameSet:
             total_value_eur=3000.0,
             holdings=[
                 _make_holding(ticker="AAA", weight=1.0, eur_value=3000.0),
-                _make_holding(ticker="NESN.SW"),
-                _make_holding(ticker="UBSG.SW"),
+                _make_holding(ticker="NESN.SW", quantity=10),
+                _make_holding(ticker="UBSG.SW", quantity=10),
             ],
         )
 
@@ -201,6 +203,23 @@ class TestTotalAndCountDescribeTheSameSet:
 
         assert "2" in html
         assert "non valoris" in html.lower(), "unpriced holdings vanish with no disclosure"
+
+    def test_watched_rows_are_named_apart_from_unpriced_positions(self) -> None:
+        """A CSV row without Quantity is a watched value, not a held position that failed pricing."""
+        review = PortfolioReview(
+            as_of=datetime(2026, 12, 19),
+            total_value_eur=3000.0,
+            holdings=[
+                _make_holding(ticker="AAA", weight=1.0, eur_value=3000.0, quantity=5),
+                _make_holding(ticker="TMO"),
+                _make_holding(ticker="PYPL"),
+            ],
+        )
+
+        html = generate_allocation_section(review)
+
+        assert "non valoris" not in html.lower()
+        assert "2 valeurs surveillées" in html
 
     def test_a_fully_priced_portfolio_says_nothing_extra(self) -> None:
         """The disclosure must appear only when something is actually missing."""

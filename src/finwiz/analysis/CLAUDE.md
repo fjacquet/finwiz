@@ -213,3 +213,28 @@ uv run pytest tests/integration/analysis/ -v
 - `finwiz.scoring.deep_analysis_scorer` - Quantitative scoring
 - `finwiz.schemas.hybrid_analysis` - Output schemas
 - `finwiz.crews.deep_analysis` - AI crew for qualitative analysis
+
+## Research and fact-pack environment
+
+```bash
+# Web-grounded research (SWOT/Porter, posture, fact-pack gap-fill, sentiment
+#   news) runs on OpenRouter's web plugin via
+#   infrastructure/resilience/research_retry.py (RESEARCH_MODEL,
+#   RESEARCH_CONCURRENCY, RESEARCH_WEB_MAX_RESULTS). Exact cost is recorded
+#   under research_<kind> in output/run_summary.json. PERPLEXITY_API_KEY /
+#   PPLX_API_KEY only enable a one-attempt Perplexity fallback (ADR-012).
+# SWOT/Porter (72 h) and news (24 h) answers are cached in cache/research/
+#   (ADR-015); a hit is free and counted as "cache hits" in the cost summary.
+#   rm -rf cache/research forces fresh research; make clean keeps it.
+# FF_PERPLEXITY_RESEARCH=false makes fact packs fully deterministic: they are
+#   built entirely from structured sources (yfinance, curated expense-ratio
+#   table), with no research call at all. The flag name predates the provider
+#   swap and is kept for env stability. stages/fact_pack.py calls
+#   analysis/fact_pack/composer.py's compose_fact_pack(), which consults this
+#   flag itself, narrowly, in the equity path only (analysis/fact_pack/
+#   sources/research_source.py) — funds and crypto never call research
+#   regardless of the flag. Fact packs never fail a holding for want of
+#   research either way — it is a gap-filler for equity recent_events when
+#   neither SEC filings nor allowlisted wire news covered the company
+#   (measured at 6 of 67 holdings), not a dependency.
+```
