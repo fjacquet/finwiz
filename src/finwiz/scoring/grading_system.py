@@ -8,7 +8,7 @@ letter grades (A+ to F) and generate actionable recommendations.
 from dataclasses import dataclass
 from typing import Any, Literal
 
-REVIEW_GRADES = frozenset({"C", "C-", "D+", "D", "D-", "F"})
+REVIEW_GRADES = frozenset({"D", "F"})
 
 # Type definitions for grades
 Grade = Literal["A+", "A", "B+", "B", "C+", "C", "D", "F"]
@@ -102,6 +102,14 @@ def score_to_grade(composite_score: float) -> GradeInfo:
             action="Vendez immédiatement",
             emoji="❌",
         )
+
+
+_LETTER_FLOORS: dict[str, float] = {"A+": 0.95, "A": 0.85, "B+": 0.80, "B": 0.75, "C+": 0.70, "C": 0.65, "D": 0.50, "F": 0.0}
+
+
+def letter_to_grade_info(grade: str) -> GradeInfo:
+    """Description and action of a letter that was not derived from the score (relative grading)."""
+    return score_to_grade(_LETTER_FLOORS[grade])
 
 
 def format_grade_display(composite_score: float, include_percentage: bool = True) -> str:
