@@ -102,8 +102,8 @@ class TestAlternativesMatchingOrchestrator:
         assert result == {}
         spy.assert_not_called()
 
-    def test_c_plus_holding_gets_same_sector_alternative(self, orchestrator, tmp_path, mocker):
-        """A C+ holding reaches the finder and gets a same-sector swap (case/space-insensitive)."""
+    def test_review_holding_gets_same_sector_alternative(self, orchestrator, tmp_path, mocker):
+        """A D holding reaches the finder and gets a same-sector swap (case/space-insensitive)."""
         mocker.patch.dict(os.environ, {"PORTFOLIO_ENABLE_ALTERNATIVES": "true"})
         discovery_dir = tmp_path / "discovery"
         discovery_dir.mkdir()
@@ -111,7 +111,7 @@ class TestAlternativesMatchingOrchestrator:
             json.dumps({"opportunities": [{"ticker": "PSX", "asset_class": "stock", "grade": "B", "composite_score": 0.75, "sector": "energy ", "name": "Phillips 66"}]})
         )
         mocker.patch("finwiz.tools.alternative_finder_tool.AlternativeFinder", functools.partial(AlternativeFinder, output_dir=tmp_path))
-        holding = {"ticker": "SLB", "grade": "C+", "composite_score": 0.71, "risk_score": 0.5, "asset_class": "stock", "sector": "Energy", "name": "SLB"}
+        holding = {"ticker": "SLB", "grade": "D", "composite_score": 0.71, "risk_score": 0.5, "asset_class": "stock", "sector": "Energy", "name": "SLB"}
 
         result = orchestrator.match_alternatives_for_holdings([holding], {})
 

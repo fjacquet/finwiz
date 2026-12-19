@@ -15,6 +15,7 @@ from finwiz.reporting.sections.common import score_summary
 from finwiz.reporting.sections.holdings import recommendation_counts
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 from finwiz.schemas.run_ledger import CoverageSummary, TrustBanner
+from finwiz.scoring.grading_system import REVIEW_GRADES
 from finwiz.tools.logger import get_logger
 
 logger = get_logger(__name__)
@@ -169,7 +170,7 @@ class PythonReportGenerator:
 
         analyzed, avg_score = score_summary(holdings)
         a_plus_holdings = [h for h in holdings if h.grade in ("A+", "A")]
-        underperforming_holdings = [h for h in holdings if h.grade in ("D", "F")]
+        underperforming_holdings = [h for h in holdings if h.grade in REVIEW_GRADES]
 
         return {
             "total_holdings": len(holdings),

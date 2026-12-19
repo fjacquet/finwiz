@@ -137,7 +137,7 @@ class TestAlternativeFinder:
             ticker="EXPENSIVE.ETF",
             name="Expensive ETF",
             asset_class="etf",
-            grade="C",
+            grade="D",
             composite_score=0.60,
             expense_ratio=0.50,
         )
@@ -235,7 +235,11 @@ class TestAlternativeFinder:
         assert "immédiatement" in msft_alt.transition_strategy.lower()
 
     def test_should_create_gradual_swap_timing_for_moderate_grade_improvement(self, finder, sample_discovery_output):
-        """Test gradual swap timing for moderate grade improvements (C+ to A)."""
+        """Gradual swap for a moderate improvement, measured on the absolute scale (C+ score to A).
+
+        The holding's letter is relative (D = bottom of its class); timing must
+        compare its absolute score with the candidate's absolute letter.
+        """
         # Arrange
         # GOOGL is grade A (value 9) in the base fixture; no discovery-output
         # modification needed here. (Note: a B+ alternative can no longer be
@@ -247,8 +251,8 @@ class TestAlternativeFinder:
             ticker="OK.STOCK",
             name="OK Stock",
             asset_class="stock",
-            grade="C+",  # Grade value 6
-            composite_score=0.60,
+            grade="D",  # relative letter
+            composite_score=0.72,  # absolute C+, value 6
         )
 
         # Act
@@ -259,6 +263,7 @@ class TestAlternativeFinder:
         googl_alt = next((alt for alt in alternatives if alt.ticker == "GOOGL"), None)
         assert googl_alt is not None
         assert googl_alt.swap_timing == "gradual"
+        assert googl_alt.fundamental_improvement["grade_improvement"] == 3
         assert "progressive" in googl_alt.transition_strategy.lower()
 
     def test_should_create_tax_optimized_swap_timing_for_small_grade_improvement(self, finder, sample_discovery_output):
@@ -278,7 +283,7 @@ class TestAlternativeFinder:
             ticker="DECENT.STOCK",
             name="Decent Stock",
             asset_class="stock",
-            grade="C+",  # Grade value 6
+            grade="D",
             composite_score=0.65,
         )
 
@@ -362,7 +367,7 @@ class TestAlternativeFinder:
             ticker="EXPENSIVE.ETF",
             name="Expensive ETF",
             asset_class="etf",
-            grade="C",
+            grade="D",
             composite_score=0.60,
             expense_ratio=0.50,
         )
@@ -484,7 +489,7 @@ class TestAlternativeFinder:
             ticker="EXPENSIVE.ETF",
             name="Expensive ETF",
             asset_class="etf",
-            grade="C",
+            grade="D",
             composite_score=0.60,
             expense_ratio=0.50,
         )
@@ -672,7 +677,7 @@ class TestAlternativeFinder:
 
 
 class TestSectorAlternatives:
-    """Step 2: same-sector candidates graded strictly better than the holding."""
+    """Step 2: same-sector candidates scored strictly better than the holding."""
 
     @pytest.fixture
     def finder(self, tmp_path):
@@ -712,10 +717,10 @@ class TestSectorAlternatives:
         assert alternatives[0].is_a_plus_candidate is False
 
     def test_should_reject_candidate_graded_no_better_than_holding(self, finder, tmp_path):
-        """A same-grade swap is churn, not an improvement."""
+        """A same-score swap is churn, not an improvement."""
         self._write_opportunities(
             tmp_path,
-            [{"ticker": "SAME.PA", "name": "Same", "grade": "D", "composite_score": 0.31, "sector": "Healthcare", "asset_class": "stock"}],
+            [{"ticker": "SAME.PA", "name": "Same", "grade": "D", "composite_score": 0.30, "sector": "Healthcare", "asset_class": "stock"}],
         )
 
         assert finder._find_sector_alternatives(self._holding()) == []
@@ -759,9 +764,23 @@ class TestSectorAlternatives:
 
         assert [a.ticker for a in finder._find_sector_alternatives(self._holding())] == ["BEST.PA", "OK.PA"]
 
+    def test_sector_alternative_compares_scores(self, finder, tmp_path):
+        """A relative holding letter is not comparable with an absolute candidate letter: compare scores."""
+        self._write_opportunities(
+            tmp_path,
+            [
+                {"ticker": "LOWER.PA", "name": "Lower", "grade": "C", "composite_score": 0.60, "sector": "Healthcare", "asset_class": "stock"},
+                {"ticker": "MID.PA", "name": "Mid", "grade": "D", "composite_score": 0.70, "sector": "Healthcare", "asset_class": "stock"},
+                {"ticker": "TOP.PA", "name": "Top", "grade": "C", "composite_score": 0.80, "sector": "Healthcare", "asset_class": "stock"},
+            ],
+        )
+
+        found = finder._find_sector_alternatives(self._holding(composite_score=0.62))
+        assert [a.ticker for a in found] == ["TOP.PA", "MID.PA"]
+
 
 class TestLowerCostEtfAlternatives:
-    """Step 3: ETFs that are strictly cheaper and no worse graded."""
+    """Step 3: ETFs that are strictly cheaper and score no worse."""
 
     @pytest.fixture
     def finder(self, tmp_path):
@@ -799,6 +818,15 @@ class TestLowerCostEtfAlternatives:
         assert alternatives[0].discovery_source == "lower_cost_etf"
         # 0.0050 - 0.0007, on one consistent fraction scale.
         assert alternatives[0].expense_ratio_savings == pytest.approx(0.0043)
+
+    def test_cheaper_etf_must_not_score_lower(self, finder, tmp_path):
+        """A relative D can still out-score an absolute C candidate: compare scores, not letters."""
+        self._write_opportunities(
+            tmp_path,
+            [{"ticker": "WEAK.L", "name": "Weak", "grade": "C", "composite_score": 0.66, "asset_class": "etf", "expense_ratio": 0.0007}],
+        )
+
+        assert finder._find_lower_cost_etf_alternatives(self._etf(composite_score=0.74)) == []
 
     def test_should_reject_more_expensive_fund(self, finder, tmp_path):
         self._write_opportunities(
@@ -854,3 +882,12 @@ class TestLowerCostEtfAlternatives:
         )
 
         assert finder._find_lower_cost_etf_alternatives(self._etf()) == []
+
+
+def test_c_plus_holding_gets_no_alternatives(tmp_path):
+    """Only the review set (D, F) looks for alternatives, even when a better candidate exists."""
+    (tmp_path / "discovery").mkdir()
+    best = {"ticker": "BEST.PA", "name": "Best", "grade": "A+", "composite_score": 0.96, "sector": "Healthcare", "asset_class": "stock"}
+    (tmp_path / "discovery" / "consolidated_discovery.json").write_text(json.dumps({"timestamp": "2026-12-19T00:00:00", "opportunities": [best]}))
+    holding = HoldingProfile(ticker="OK.PA", name="Ok", asset_class="stock", grade="C+", composite_score=0.55, risk_score=2.5, sector="Healthcare")
+    assert AlternativeFinder(output_dir=tmp_path).find_alternatives(holding) == []

@@ -186,3 +186,23 @@ def test_merge_propagates_price_targets_with_none_explicitly() -> None:
     flow_state = _FakeFlowState({"ASML": good})
     merged = merge_deep_analysis_from_flow_state(decisions, flow_state)
     assert merged[0].price_targets is None
+
+
+def test_merge_describes_relative_letter() -> None:
+    """The description follows the letter shown (relative), not the absolute score."""
+    from finwiz.flow_state_models import DeepAnalysisResult
+    from finwiz.scoring.grading_system import letter_to_grade_info
+
+    result = DeepAnalysisResult.model_construct(
+        ticker="ASML",
+        asset_class="stock",
+        crew_name="stock_crew",
+        composite_score=0.60,
+        grade="B",
+        recommendation="HOLD",
+        rationale="ok",
+        confidence="high",
+        cached=False,
+    )
+    merged = merge_deep_analysis_from_flow_state([_stub_decision()], _FakeFlowState({"ASML": result}))
+    assert merged[0].grade_description == letter_to_grade_info("B").description
