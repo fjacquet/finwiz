@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.19.0] - 2026-12-19
+
+### Added
+
+- French portfolio decision brief with offline replay, contribution scenarios and benchmark comparisons.
+- Separate counts for holdings under review and model sell signals.
+
+### Fixed
+
+- Match reports to the current run and restore verified facts from serialized analyses.
+- Exclude missing grades from averages and hide price thresholds when currencies conflict.
+- Estimate missing OpenRouter rates from the public catalog and allow more room for structured analysis.
+
 ## [5.18.5] - 2026-11-21
 
 ### Fixed
