@@ -24,7 +24,7 @@ def _recommendation_for(grade: str, recommended_action: str | None) -> str:
     """``"BUY"`` / ``"HOLD"`` / ``"SELL"`` from the grade, falling back to the action text."""
     if grade in ["A+", "A"]:
         return "BUY"
-    if grade in ["D", "F", "N/A"]:
+    if grade in ["D", "F"]:
         return "SELL"
     if grade in ["B+", "B", "C+", "C"]:
         return "HOLD"
@@ -39,6 +39,8 @@ def _recommendation_for(grade: str, recommended_action: str | None) -> str:
 
 def _get_recommendation_badge(grade: str, recommended_action: str | None) -> str:
     """Get recommendation badge HTML based on grade."""
+    if grade == "N/A":
+        return "—"
     rec = _recommendation_for(grade, recommended_action)
     return f'<span class="badge badge-{rec.lower()}">{rec}</span>'
 
@@ -198,11 +200,18 @@ def _holdings_table(holdings: list[HoldingDecision]) -> str:
     return f"{_HOLDINGS_TABLE_HEAD}{rows}{_HOLDINGS_TABLE_TAIL}"
 
 
+def recommendation_counts(holdings: list[HoldingDecision]) -> dict[str, int]:
+    """Count only decisions that appear in the table."""
+    counts = {"SELL": 0, "BUY": 0, "HOLD": 0}
+    for holding in holdings:
+        if holding.grade and holding.grade != "N/A":
+            counts[_recommendation_for(holding.grade, holding.recommended_action)] += 1
+    return counts
+
+
 def _holdings_group(group: AssetGroup) -> str:
     """One closed ``<details class="group">`` per asset class; the summary carries the decision counts."""
-    counts = {"SELL": 0, "BUY": 0, "HOLD": 0}
-    for h in group.items:
-        counts[_recommendation_for(h.grade or "N/A", h.recommended_action)] += 1
+    counts = recommendation_counts(group.items)
     summary = (
         f'<summary><span class="group-label">{escape(group.label)}</span>'
         f'<span class="muted">{plural(len(group.items), "position")}</span>'

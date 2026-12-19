@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from finwiz.reporting.sections.common import score_summary
 from finwiz.schemas.portfolio_review import Decision, PortfolioReview, PriceTargets
 from finwiz.scoring.grading_system import count_grade_distribution
 
@@ -264,10 +265,8 @@ class ReportDataLoadingMixin:
 
             self.logger.info(f"✅ Saved merged portfolio review to {output_path}")
 
-            # Log score summary for verification
-            scores = [h.composite_score for h in portfolio_review.holdings]
-            avg_score = sum(scores) / len(scores) if scores else 0
-            self.logger.info(f"📊 Merged portfolio stats: {len(scores)} holdings, avg score: {avg_score:.3f}")
-
+            analyzed, average = score_summary(portfolio_review.holdings)
+            score = f"{average:.3f}" if average is not None else "N/A"
+            self.logger.info(f"Merged portfolio stats: {len(portfolio_review.holdings)} holdings, {analyzed} graded, avg score: {score}")
         except Exception as e:
             self.logger.error(f"Failed to save merged portfolio review: {e}", exc_info=True)

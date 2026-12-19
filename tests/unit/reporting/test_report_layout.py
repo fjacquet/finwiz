@@ -16,7 +16,7 @@ from finwiz.reporting.sections.analysis import generate_stress_test_section
 from finwiz.reporting.sections.common import GRADE_ORDER, group_by_asset_class
 from finwiz.reporting.sections.holdings import generate_holdings_analysis
 from finwiz.reporting.sections.insights import generate_holdings_insight_cards
-from finwiz.reporting.sections.portfolio_summary import generate_allocation_section
+from finwiz.reporting.sections.portfolio_summary import generate_allocation_section, generate_executive_summary, generate_portfolio_overview
 from finwiz.schemas.common import RiskAssessmentStandardized
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 
@@ -222,3 +222,28 @@ def test_expand_collapse_script_present(tmp_path) -> None:
     assert html.count("<script") == 1
     assert "Tout déplier" in html and "Tout replier" in html
     assert "querySelectorAll('details')" in html
+
+
+def test_summary_counts_match_visible_recommendations_and_grades() -> None:
+    review = _review()
+    review.holdings.extend([_make_holding("PLUS", grade="B+", score=0.8), _make_holding("WAIT", grade="N/A", score=0)])
+    stats = PythonReportGenerator()._analyze_portfolio_stats(review)
+    assert stats["recommendation_counts"] == {"BUY": 1, "SELL": 1, "HOLD": 3}
+    assert sum(stats["grade_counts"].values()) == 6
+    assert stats["grade_counts"]["B+"] == stats["grade_counts"]["N/A"] == 1
+    assert round(stats["average_score"], 3) == 0.64
+    html = generate_holdings_analysis(review.holdings)
+    assert "2 SELL" not in html
+    overview = generate_portfolio_overview(review, stats)
+    assert ">B+</td>" in overview and ">N/A</td>" in overview
+
+
+def test_missing_score_is_distinct_from_zero() -> None:
+    review = _review()
+    review.holdings = [_make_holding("WAIT", grade="N/A", score=0)]
+    generator = PythonReportGenerator()
+    pending = generator._analyze_portfolio_stats(review)
+    assert pending["average_score"] is None
+    assert "0.000" not in generate_executive_summary(pending)
+    review.holdings.append(_make_holding("ZERO", grade="F", score=0))
+    assert generator._analyze_portfolio_stats(review)["average_score"] == 0

@@ -6,7 +6,7 @@ from html import escape
 from typing import Any
 
 from finwiz.reporting.markdown_fragment import render_markdown_inline
-from finwiz.reporting.sections.common import AssetGroup, group_by_asset_class, plural
+from finwiz.reporting.sections.common import GRADE_ORDER, AssetGroup, grade_css_class, group_by_asset_class, plural
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 
 
@@ -195,6 +195,7 @@ def generate_executive_summary(portfolio_stats: dict[str, Any], trust_banner_htm
     # Don't wrap an N/A grade in a green "success" panel right under a red
     # coverage banner — pick a neutral "warning" wrapper to match the
     # incomplete-data state the banner already announced.
+    average = "—" if grade == "N/A" else f"{portfolio_stats['average_score']:.3f}"
     grade_panel_class = "warning" if grade == "N/A" else "success"
 
     return f"""
@@ -205,7 +206,7 @@ def generate_executive_summary(portfolio_stats: dict[str, Any], trust_banner_htm
 
     <div class="highlight {grade_panel_class}">
       <h3>Portfolio Grade: <span class="{grade_class}">{grade}</span></h3>
-      <p>Average score: <strong>{portfolio_stats["average_score"]:.3f}</strong> out of 1.000</p>
+      <p>Moyenne simple des positions notées <strong>{average}</strong></p>
     </div>
 
     <div class="stats-grid">
@@ -219,7 +220,7 @@ def generate_executive_summary(portfolio_stats: dict[str, Any], trust_banner_htm
       </div>
       <div class="stat-card">
         <div class="stat-number">{portfolio_stats["underperforming_count"]}</div>
-        <div>Underperforming Positions</div>
+        <div>Positions notées D ou F</div>
       </div>
       <div class="stat-card">
         <div class="stat-number">{portfolio_stats["recommendation_counts"]["SELL"]}</div>
@@ -243,6 +244,11 @@ def generate_portfolio_overview(portfolio_review: PortfolioReview, portfolio_sta
 
     def pct(count: int) -> str:
         return f"{count / total * 100:.1f}%" if total > 0 else "0.0%"
+
+    grades = portfolio_stats["grade_counts"]
+    grade_rows = "".join(
+        f'<tr><td class="{grade_css_class(grade)}">{grade}</td><td>{grades[grade]}</td><td>{pct(grades[grade])}</td></tr>' for grade in GRADE_ORDER if grades.get(grade)
+    )
 
     return f"""
   <div class="section">
@@ -278,12 +284,7 @@ def generate_portfolio_overview(portfolio_review: PortfolioReview, portfolio_sta
         <tr><th>Grade</th><th>Positions</th><th>Percentage</th></tr>
       </thead>
       <tbody>
-        <tr><td class="grade-a-plus">A+</td><td>{portfolio_stats["grade_counts"]["A+"]}</td><td>{pct(portfolio_stats["grade_counts"]["A+"])}</td></tr>
-        <tr><td class="grade-a">A</td><td>{portfolio_stats["grade_counts"]["A"]}</td><td>{pct(portfolio_stats["grade_counts"]["A"])}</td></tr>
-        <tr><td class="grade-b">B</td><td>{portfolio_stats["grade_counts"]["B"]}</td><td>{pct(portfolio_stats["grade_counts"]["B"])}</td></tr>
-        <tr><td class="grade-c">C</td><td>{portfolio_stats["grade_counts"]["C"]}</td><td>{pct(portfolio_stats["grade_counts"]["C"])}</td></tr>
-        <tr><td class="grade-d">D</td><td>{portfolio_stats["grade_counts"]["D"]}</td><td>{pct(portfolio_stats["grade_counts"]["D"])}</td></tr>
-        <tr><td class="grade-f">F</td><td>{portfolio_stats["grade_counts"]["F"]}</td><td>{pct(portfolio_stats["grade_counts"]["F"])}</td></tr>
+        {grade_rows}
       </tbody>
     </table>
   </div>

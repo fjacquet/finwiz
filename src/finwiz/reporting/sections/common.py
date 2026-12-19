@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from html import escape
 from typing import Any
 
+from finwiz.schemas.portfolio_review import HoldingDecision
+
 # Worst → best, ``N/A`` (deep analysis never ran) last. Mirrors the ``Grade``
 # Literal in ``schemas/portfolio_review.py``; the consolidated report buckets
 # and orders by this list so the reader meets the problem positions first.
@@ -17,6 +19,12 @@ OPEN_BY_DEFAULT_GRADES: frozenset[str] = frozenset({"F", "D-", "D", "D+"})
 # French labels for the ``AssetClass`` Literal (``schemas/portfolio_processing.py``);
 # ``other`` catches a missing/unknown class so no holding silently disappears.
 ASSET_CLASS_LABELS: dict[str, str] = {"stock": "Actions", "etf": "ETF", "crypto": "Crypto", "other": "Autres"}
+
+
+def score_summary(holdings: list[HoldingDecision]) -> tuple[int, float | None]:
+    """Return graded position count and equal-weight mean, including real zeroes."""
+    scores = [h.composite_score for h in holdings if h.grade and h.grade != "N/A"]
+    return len(scores), sum(scores) / len(scores) if scores else None
 
 
 def grade_css_class(grade: object) -> str:
