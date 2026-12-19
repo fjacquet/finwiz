@@ -429,7 +429,8 @@ class TestGeneratePerformanceMetrics:
             }
         }
         html = generate_performance_metrics(results)
-        assert "Exceptional Performance" in html
+        assert "Exceptional Performance" not in html
+        assert "Positions per second" in html
         assert "20x" in html  # Speedup
         assert "10.0" in html  # Holdings per second
 

@@ -1,0 +1,70 @@
+"""Pure portfolio calculations. No provider, crew or filesystem access."""
+
+from collections import defaultdict
+from itertools import pairwise
+from math import floor
+
+from finwiz.schemas.decisions import CashFlow, Mandate, Valuation
+
+
+def allocate(values: dict[str, float], mandate: Mandate) -> tuple[dict[str, float], float, float]:
+    """Allocate a contribution in cents. One fee per funded sleeve, no sales."""
+    budget = round(100 * (mandate.contribution_eur - mandate.reserve_eur))
+    fee = round(100 * mandate.fee_eur)
+    total = sum(values.values()) + budget / 100
+    deficits = {}
+    for name, target in mandate.targets.items():
+        gap = target * total - values.get(name, 0)
+        if gap > mandate.bands.get(name, 0) * total and gap >= 0.01:
+            deficits[name] = round(100 * gap)
+    # Avoid paying fees for allocations rounded down to zero cents.
+    while deficits and budget > fee * len(deficits):
+        available = budget - fee * len(deficits)
+        scale = min(1.0, available / sum(deficits.values()))
+        orders = {name: floor(gap * scale) for name, gap in deficits.items()}
+        if all(orders.values()):
+            fees = fee * len(orders)
+            cash = round(100 * mandate.contribution_eur) - sum(orders.values()) - fees
+            return {name: cents / 100 for name, cents in orders.items()}, fees / 100, cash / 100
+        deficits = {name: gap for name, gap in deficits.items() if orders[name]}
+    return {}, 0.0, mandate.contribution_eur
+
+
+def exposure(weights: dict[str, float], funds: dict[str, dict[str, float]], etfs: set[str]) -> tuple[dict[str, float], float]:
+    """Combine direct and first-level fund exposure. Leave unreported weights unresolved."""
+    known: defaultdict[str, float] = defaultdict(float)
+    for ticker, weight in weights.items():
+        if ticker in etfs:
+            for constituent, fraction in funds.get(ticker, {}).items():
+                known[constituent] += weight * fraction
+        else:
+            known[ticker] += weight
+    return dict(known), max(0.0, sum(weights.values()) - sum(known.values()))
+
+
+def fair_values(v: Valuation) -> tuple[float, float, float, float]:
+    """Steady-state enterprise DCF. FCFF, debt and share count must use consistent units."""
+    low, central, high = (max(0.0, (v.next_fcff / (v.discount_rate - growth) - v.net_debt) / v.diluted_shares) for growth in v.terminal_growth)
+    return low * (1 - v.margin), low, central, high
+
+
+def compare_history(points: list[CashFlow]) -> dict[str, float]:
+    """Time-weighted net performance with external flows at each period end."""
+    wealth = peak = 1.0
+    drawdown = 0.0
+    index_value = points[0].value
+    for previous, current in pairwise(points):
+        wealth *= (current.value - current.flow) / previous.value
+        index_value = index_value * current.index_level / previous.index_level + current.flow
+        if index_value < 0:
+            raise ValueError("Withdrawals exceed the benchmark portfolio")
+        peak = max(peak, wealth)
+        drawdown = min(drawdown, wealth / peak - 1)
+    return {
+        "return": wealth - 1,
+        "index_return": points[-1].index_level / points[0].index_level - 1,
+        "index_value": index_value,
+        "drawdown": drawdown,
+        "fees": sum(p.fees for p in points[1:]),
+        "turnover": sum(p.traded for p in points[1:]) / (sum(p.value for p in points) / len(points)),
+    }

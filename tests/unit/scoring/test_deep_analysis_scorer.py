@@ -404,8 +404,9 @@ class TestDeepAnalysisScorer:
         assert isinstance(result, DeepAnalysisResult)
         # Invalid asset class is kept (not defaulted) but scorer handles it gracefully
         assert result.asset_class == "invalid_class"
-        # Should still produce valid output with default scores
-        assert 0.0 <= result.composite_score <= 1.0
+        assert result.grade == "N/A"
+        assert result.recommendation == "WAIT"
+        assert result.risk_score is None
 
     def test_should_generate_detailed_rationale_for_stock(self, scorer, sample_stock_data):
         """Test rationale generation includes all key components for stocks."""
@@ -483,8 +484,8 @@ class TestDeepAnalysisScorer:
         # Should return error result instead of crashing
         assert isinstance(result, DeepAnalysisResult)
         assert result.ticker == "ERROR"
-        assert result.grade == "D"  # Default error grade
-        assert result.recommendation == "HOLD"  # Fixed: error result returns HOLD, not SELL
+        assert result.grade == "N/A"
+        assert result.recommendation == "WAIT"
         assert "Analysis failed" in result.rationale
 
 

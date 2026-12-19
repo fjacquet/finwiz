@@ -194,7 +194,7 @@ sequenceDiagram
 
 ### 4. Reporting Flow
 
-`ReportingOrchestrator.report()` reads deep analysis results back off disk.
+`ReportingOrchestrator.report()` uses the current flow state for grades and tactical thresholds.
 (`consolidate_reports()`, the crew-export consolidation entry point, was
 deleted with the subsystem in #187.)
 
@@ -208,8 +208,8 @@ sequenceDiagram
     Flow->>Rep: report()
 
     Rep->>State: Read portfolio_review from state
-    Rep->>FS: _read_deep_analysis_from_files()
-    FS-->>Rep: Deep analysis JSON files
+    Rep->>State: Select current deep_analysis_results by instrument
+    State-->>Rep: In-memory results
 
     Rep->>Rep: Merge deep analysis into portfolio review
     Rep->>FS: Save merged portfolio review

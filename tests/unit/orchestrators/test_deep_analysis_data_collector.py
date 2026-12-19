@@ -237,9 +237,8 @@ class TestFlattenExcludesPercentScaledDuplicates:
         from finwiz.scoring.risk_scorer import RiskScorer
 
         flattened = collector.flatten_collected_data(thin_history_payload)
-        _score, details = RiskScorer().calculate_risk_score(flattened)
-
-        # Absent max_drawdown falls back to RiskScorer's own -0.20 default
-        # (fractional, lands in the drawdown_low bucket) -- not the worst
-        # bucket (0.2) a misread "-300%" would produce.
-        assert details["drawdown_score"] == 0.8, f"drawdown scored as catastrophic -- the percent-scaled leak reproduced: {details}"
+        with pytest.raises(ValueError, match="volatility"):
+            RiskScorer().calculate_risk_score(flattened)
+        score, details = RiskScorer().calculate_risk_score({**flattened, "volatility": 0.10})
+        assert "drawdown_score" not in details
+        assert score > 0.7

@@ -74,6 +74,10 @@ class ReportEnrichmentMixin:
         # a prior run (the non-session-scoped output/{asset_class} dir is never
         # cleared) can't surface stale holdings in sentiment/strategic/insights.
         enriched_records = self._filter_records_to_holdings(self._iter_enriched_records(), portfolio_review)
+        run_id = getattr(self.state.run_ledger, "run_id", None)
+        if run_id:
+            current = {(h.asset_class, h.ticker) for h in portfolio_review.holdings if h.grade != "N/A"}
+            enriched_records = [(kind, data) for kind, data in enriched_records if data.get("run_id") == run_id and (kind, data.get("ticker")) in current]
 
         # Extract holdings sentiment from enriched JSON files
         holdings_sentiment = self._extract_holdings_sentiment(deep_analysis_results, records=enriched_records)

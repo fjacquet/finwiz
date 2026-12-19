@@ -57,28 +57,15 @@ Bitcoin,BTC,USD
 
 ## Running Portfolio Analysis
 
-### Basic Analysis
-
-`crewai flow kickoff` is the sole production entry point — `main.py` takes no
-CLI arguments (`kickoff()` runs with no options), so there is no `--mode` or
-`--asset-class` flag:
+Use the project entry point to preserve the run gate exit status. The full
+flow includes external services and can incur charges. For an existing
+snapshot, use the offline replay command below.
 
 ```bash
-# Run complete portfolio analysis
-crewai flow kickoff
+uv run kickoff
 ```
 
-### Advanced Options
-
-```bash
-# Enable deep analysis for detailed grading
-export DEEP_PORTFOLIO_ANALYSIS=true
-crewai flow kickoff
-```
-
-There is no built-in way to restrict a run to a single asset class from the
-CLI — Phase 4 (Discovery) and the deep-analysis pipeline always process every
-holding in the portfolio.
+Deep analysis runs for every active holding. There is no asset-class switch.
 
 ## Understanding Your Portfolio Report
 
@@ -109,7 +96,7 @@ The scoring engine produces eight grades, not six:
 | **C+** ⚠️ | Average quality | Keep, monitor |
 | **C** ⚠️ | Average quality | Consider alternatives |
 | **D** 🔻 | Below average | Review for replacement |
-| **F** ❌ | Poor quality | Exit position |
+| **F** ❌ | Poor quality | Recheck thesis and exit costs |
 
 ### Individual Holding Analysis
 
@@ -117,71 +104,156 @@ Each holding includes:
 
 - **Current Grade**: Letter grade (A+ to F)
 - **Composite Score**: Numerical score (0.0-1.0)
-- **Risk Assessment**: Risk level (1-10 scale)
-- **Price Targets**: Buy/sell recommendations
+- **Risk Assessment**: The risk component ranges from 0 to 1, with higher values indicating lower risk
+- **Price Targets**: Tactical upside scenario and downside alert when available
 - **Alternative Suggestions**: Better investment options
 
 ## Interpreting Price Targets
 
-### Price Target Components
+The tactical objective is an upside scenario. The protection level signals
+a need to review downside risk. The separate decision brief can estimate
+a fundamental entry zone when supplied with dated cash-flow assumptions.
 
-Each holding with a KEEP or BUY recommendation includes specific price targets:
+### Lire la synthèse et simuler un versement
 
-#### Current Price vs Fair Value
+Le rapport familial propose un lien vers `output/finwiz_decisions.html`.
+La synthèse est produite en Python à partir des résultats de l’exécution.
+Les notes servent à classer les dossiers à revoir. Un signal de vente issu
+de la note ne démontre ni une perte historique ni une surévaluation.
 
-```
-Current Price: $150.00
-Fair Value Estimate: $175.00
-Upside Potential: +16.7%
-```
+### Relecture locale
 
-- **Fair Value**: Calculated using fundamental analysis (DCF, multiples)
-- **Upside/Downside**: Percentage difference from current price
-- **Confidence Level**: How confident the model is (0-100%)
+Depuis la racine du projet, après une analyse complète, lancer la commande suivante.
 
-#### Buy Targets 💰
-
-**Primary Buy Target**: The optimal price to add to your position
-
-```
-Buy Target: $140.00 (-6.7% from current)
-Rationale: Technical support level + 10% margin of safety
+```bash
+uv run --frozen python scripts/replay_decisions.py
 ```
 
-**Secondary Buy Target**: Aggressive accumulation level
+Ouvrir `output/finwiz_decisions_replay.html`. Cette commande écrit uniquement
+la page de relecture. Elle ne demande aucun cours ni commentaire IA.
+L’option `--root` accepte un autre répertoire d’archives. Conserver ensemble
+`run_summary.json`, le journal JSONL sous `run_ledger/`, le fichier
+`portfolio/portfolio_review.json` et les JSON par classe de titres.
+Le résumé technique peut échouer à cause d’un coût IA inconnu même quand
+la valorisation est disponible. La synthèse sépare couverture, prix et notes.
 
-```
-Secondary Buy: $130.00 (-13.3% from current)
-Rationale: Strong support from 200-day moving average
-```
+Un résultat sans événement de fin réussi, hors session ou de classe
+différente reste en attente. Pour les anciens fichiers sans identifiant,
+la date UTC est rapprochée de la fenêtre du journal. Cette correspondance
+ne garantit pas la provenance de chaque mesure. La relecture conserve
+les scores historiques. Une nouvelle analyse est nécessaire pour bénéficier
+du nouveau calcul du risque.
 
-**How to Use**:
+### Données personnelles facultatives
 
-- Set limit orders at these levels
-- Use dollar-cost averaging between targets
-- Don't chase prices above fair value
+Placer les hypothèses dans un fichier JSON local hors Git. Chaque section
+est facultative. Supprimer les exemples avant toute utilisation personnelle.
 
-#### Sell Targets 📉
-
-**Primary Sell Target**: Take profit level
-
-```
-Sell Target: $180.00 (+20% from current)
-Rationale: Resistance level + fair value reached
-```
-
-**Stop-Loss Level**: Risk management exit
-
-```
-Stop-Loss: $135.00 (-10% from current)
-Rationale: Below key support, invalidates thesis
+```bash
+uv run --frozen python scripts/replay_decisions.py --inputs output/decisions-privees.json
 ```
 
-**How to Use**:
+Les valeurs suivantes sont entièrement fictives. Remplacer AAA et BBB
+par les identifiants du portefeuille et associer chaque ligne à une poche.
 
-- Set stop-loss orders immediately after buying
-- Take partial profits at primary target
-- Reassess if stop-loss is triggered
+```json
+{
+  "mandate": {
+    "contribution_eur": 500,
+    "reserve_eur": 0,
+    "fee_eur": 0,
+    "targets": {"Monde": 0.6, "Autres": 0.4},
+    "sleeves": {"AAA": "Monde", "BBB": "Autres"},
+    "bands": {"Monde": 0.01},
+    "consumption_currency": "EUR",
+    "horizon_years": 10,
+    "tax_constraints": "Exemple fictif",
+    "max_exposure": 0.7,
+    "benchmark": "Indice fictif"
+  },
+  "funds": {
+    "BBB": {"as_of": "2026-01-01", "source": "Exemple", "weights": {"AAA": 0.1, "CCC": 0.9}}
+  },
+  "options": [
+    {"isin": "XX0000000000", "benchmark": "Indice fictif", "source": "Exemple",
+     "as_of": "2026-01-01", "domicile": "Exemple", "currency": "EUR", "replication": "physique",
+     "fee_rate": 0.002, "tracking_difference": -0.0025, "spread": 0.001, "available": true}
+  ],
+  "valuations": [
+    {"ticker": "AAA", "currency": "EUR", "price": 95, "next_fcff": 10,
+     "net_debt": 0, "diluted_shares": 1, "discount_rate": 0.1,
+     "terminal_growth": [0, 0.01, 0.02], "margin": 0.2,
+     "as_of": "2026-01-01", "source": "Exemple", "review_if": "le flux annuel baisse"}
+  ],
+  "history": {
+    "kind": "simulated", "currency": "EUR", "source": "Exemple", "benchmark": "Indice fictif",
+    "points": [
+      {"date": "2026-01-01", "value": 100, "index_level": 100},
+      {"date": "2026-02-01", "value": 160, "flow": 50, "index_level": 105}
+    ]
+  }
+}
+```
+
+### Interprétation des calculs
+
+- **Allocation.** Les cibles totalisent 1. La réserve provient du versement.
+  Le déficit de chaque poche est calculé après apport hors réserve. Les
+  bandes sont des écarts absolus de poids. Le budget après frais fixes
+  est réparti proportionnellement entre les déficits admissibles.
+  Les centimes non distribués restent en liquidités. Avec 6 100 et 3 900 €
+  et les cibles de l’exemple, les apports sont de 200 et 300 €.
+  La simulation reste au niveau des poches. Fiscalité, fractions de parts,
+  conversion de devises et faisabilité des ordres doivent être contrôlées.
+- **Expositions.** Les fonds sont décomposés sur un niveau. Les parts
+  inconnues restent visibles. Comparer des identifiants homogènes et des
+  inventaires à la date de la simulation. Un plafond s’applique aux
+  expositions connues et à la part inconnue par prudence.
+- **Supports.** Parmi les options déclarées disponibles pour le même indice,
+  le plus faible écart de suivi absolu passe en premier, puis la fourchette
+  et les frais. Fournir des chiffres datés et comparables. Confirmer ISIN,
+  domicile, liquidité et disponibilité auprès du courtier. Aucune recherche
+  automatique dans un catalogue externe.
+- **Valorisation.** Pour une société mature à flux stables, valeur par action
+  égale au flux libre futur pour l’entreprise divisé par le coût du capital
+  moins la croissance perpétuelle, puis diminué de la dette nette et divisé
+  par les actions diluées. Employer des unités cohérentes. L’exemple donne
+  100, 111,11 et 125 € et une limite d’étude de 80 €. Les champs facultatifs
+  `comparable_value`, `trading_cost_rate` et `benchmark_return_net` permettent
+  une comparaison indicative. Éviter cette formule pour les fonds, les
+  banques, les cryptos et les activités à flux instables.
+- **Historique.** Utiliser `observed` pour les données réelles, `simulated`
+  pour un scénario. Fournir une mesure à chaque flux et un indice de
+  rendement total dans la même devise. Les flux externes sont positifs pour
+  un apport, négatifs pour un retrait, en fin de période. Les valeurs
+  incluent distributions et frais. `fees` et `traded` sont les frais déjà
+  déduits et le montant brut échangé par période. Le premier point représente
+  le capital initial. L’exemple donne 10 % contre 5 %, soit 160 contre 155 €.
+  La baisse maximale dépend de la fréquence des points. La rotation brute
+  est le montant échangé rapporté à la moyenne des valorisations observées.
+
+### Contrôle avant utilisation
+
+Les CSV donnent le symbole, la devise et la provenance de ligne. Un import
+répété de la même ligne est ignoré. Des positions compatibles provenant
+de fichiers distincts sont additionnées. Un conflit dans le même fichier ou
+une différence de classe ou de devise exige de clarifier la source.
+Une quantité inconnue rend la position non valorisable.
+Pour un fichier à cinq colonnes, la variante à six champs
+`Example,AAA,Yahoo:AAA,USD,true,5` est reconnue uniquement quand le symbole
+supplémentaire répète le titre. Vérifier les colonnes à la source en cas de doute.
+
+Le risque exige une volatilité exploitable et le contrôle amont impose
+un bêta observé aux actions. Le calcul répartit les poids entre les mesures
+disponibles. L’objectif technique et le seuil de protection sont séparés des
+scénarios fondamentaux. En cas de devises divergentes, vérifier la cotation
+et les unités avant de comparer les valeurs.
+
+Pour évaluer une stratégie, figer les règles et le mandat à la date initiale,
+archiver les hypothèses et les titres sortis, puis comparer hors échantillon
+les décisions, le maintien et les apports indiciels aux mêmes dates. Sans
+historique vérifié, conserver les résultats comme simulations. Ne jamais
+versionner les positions, les extraits de compte ou les rapports personnels.
 
 ## Evaluating Alternative Investments
 
@@ -505,11 +577,9 @@ Use the analysis to inform your decisions, not dictate them.
 
 ### Q: How accurate are the price targets?
 
-**A**: Price targets are estimates based on current data and models. They have varying confidence levels (shown in the report). Use them as guidelines, not guarantees. Always:
-
-- Set stop-losses
-- Diversify
-- Don't invest more than you can afford to lose
+The target is a scenario. Assess accuracy using dated forecasts, actual
+prices over the stated horizon and a comparable total-return benchmark.
+The technical protection level is a prompt to review the holding.
 
 ## Next Steps
 

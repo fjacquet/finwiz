@@ -339,6 +339,8 @@ class BatchDataPreFetcher:
                         "name": ticker_info.get("shortName", "N/A"),
                         "sector": ticker_info.get("sector", "N/A"),
                         "industry": ticker_info.get("industry", "N/A"),
+                        "currency": ticker_info.get("currency"),
+                        "beta": ticker_info.get("beta"),
                         "current_price": ticker_info.get("currentPrice", ticker_info.get("regularMarketPrice", "N/A")),
                         "market_cap": ticker_info.get("marketCap", "N/A"),
                         "pe_ratio": ticker_info.get("trailingPE", "N/A"),

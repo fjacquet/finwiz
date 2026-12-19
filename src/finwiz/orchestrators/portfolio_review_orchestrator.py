@@ -27,7 +27,7 @@ from finwiz.orchestrators.portfolio_review.merge import merge_deep_analysis_from
 from finwiz.schemas.portfolio_processing import RawHolding
 from finwiz.schemas.portfolio_review import PortfolioReview
 from finwiz.schemas.portfolio_valuation import ValuationResult
-from finwiz.scoring.portfolio_valuation import value_holdings
+from finwiz.scoring.portfolio_valuation import consolidate_holdings, value_holdings
 from finwiz.tools.portfolio_price_service import PortfolioPriceService
 
 logger = logging.getLogger(__name__)
@@ -150,6 +150,7 @@ async def build_portfolio_review(
         crypto_csv=crypto_csv,
     )
 
+    raw_holdings = consolidate_holdings(raw_holdings)
     logger.info(f"Loaded {len(raw_holdings)} total holdings from CSV files")
 
     logger.info("Processing all holdings in parallel")
@@ -178,12 +179,6 @@ async def build_portfolio_review(
     valuation = await _value_portfolio(raw_holdings)
     if valuation is not None:
         total_value_eur = valuation.total_value_eur
-        # per_ticker is keyed by ticker (value_holdings collapses same-ticker
-        # holdings last-wins, see test_duplicate_ticker_collapses_last_wins), and
-        # total_value_eur is derived from that single-count map — so the portfolio
-        # total is never double-counted. The data CSVs hold unique tickers; if two
-        # rows ever shared a ticker, both decisions would be stamped with the same
-        # (collapsed) weight here. Acceptable given the deliberate collapse semantics.
         for decision in decisions:
             hv = valuation.per_ticker.get(decision.ticker)
             if hv is None:

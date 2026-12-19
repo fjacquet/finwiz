@@ -486,6 +486,8 @@ class DeepAnalysisDataCollector:
         # First, extract fundamental beta from ticker_info (yfinance source)
         yfinance_beta = None
         if "ticker_info" in data and isinstance(data["ticker_info"], dict):
+            if currency := data["ticker_info"].get("currency"):
+                flattened["currency"] = currency
             yfinance_beta = data["ticker_info"].get("beta")
             if yfinance_beta is not None and yfinance_beta != "N/A":
                 flattened["beta"] = yfinance_beta
@@ -502,7 +504,6 @@ class DeepAnalysisDataCollector:
                         flattened[field] = perf[field]
 
                 # Use calculated beta ONLY if yfinance beta was not available
-                # AND calculated beta is not the default value (1.0)
                 calc_beta = perf.get("beta")
                 if calc_beta is not None and "beta" not in flattened:
                     flattened["beta"] = calc_beta

@@ -107,23 +107,12 @@ def analysis_task(self) -> Task:
     )
 ```
 
-#### 3. File-Based Data Passing
+#### 3. Report data ownership
 
-**Principle**: Pass file paths between phases, not large data objects held in memory.
-
-**Why**: Avoids context window limits, enables caching, improves performance.
-
-**Implementation**: This is how `ReportingOrchestrator.report()` actually works today —
-deep analysis writes each holding's result to disk, and reporting reads it back
-by path rather than receiving it as an in-memory argument:
-
-```python
-# Deep analysis writes results to disk (one file per holding)
-# ...
-
-# Reporting reads them back by path, not by holding a reference
-deep_analysis_results = self._read_deep_analysis_from_files()
-```
+The live report selects graded results and failures from `FinwizState.deep_analysis_results`
+by ticker and asset class. Per-instrument JSON is supplemental evidence tagged with
+the ledger run ID. Use `uv run python scripts/replay_decisions.py` to replay a saved
+snapshot offline. See the [decision report guide](../tutorials/portfolio_analysis.md#interpreting-price-targets).
 
 #### 4. Concurrent Execution
 

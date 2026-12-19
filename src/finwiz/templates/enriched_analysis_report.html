@@ -755,18 +755,18 @@
             <div class="metrics-grid">
                 <div class="metric-card">
                     <h4>Objectif de cours</h4>
-                    <p class="metric-value">${{ "%.2f"|format(price_targets.buy_target_primary) }}</p>
+                    <p class="metric-value">{{ "%.2f"|format(price_targets.buy_target_primary) }} {{ price_targets.currency }}</p>
                     <small>{{ price_targets.buy_rationale }}</small>
                 </div>
                 <div class="metric-card">
-                    <h4>Niveau de vente</h4>
-                    <p class="metric-value">${{ "%.2f"|format(price_targets.sell_target_primary) }}</p>
+                    <h4>Seuil de protection</h4>
+                    <p class="metric-value">{{ "%.2f"|format(price_targets.sell_target_primary) }} {{ price_targets.currency }}</p>
                     <small>{{ price_targets.sell_rationale }}</small>
                 </div>
                 <div class="metric-card">
                     <h4>Prix actuel</h4>
-                    <p class="metric-value">${{ "%.2f"|format(price_targets.current_price) }}</p>
-                    <small>{{ price_targets.currency }}</small>
+                    <p class="metric-value">{{ "%.2f"|format(price_targets.current_price) }} {{ price_targets.currency }}</p>
+                    <small>{{ price_targets.data_as_of }}</small>
                 </div>
             </div>
         </div>

@@ -126,6 +126,11 @@ class HoldingDecision(BaseModel):
     price_targets: PriceTargets | None = None
     position_sizing: PositionSizeRecommendation | None = None
 
+    @property
+    def has_currency_conflict(self) -> bool:
+        """Never relabel a tactical price when the valuation provider disagrees."""
+        return bool(self.price_targets and self.native_currency and self.price_targets.currency != self.native_currency)
+
     # A+ improvement suggestions enhancement
     a_plus_improvement_suggestions: list[APlusImprovementSuggestion] = Field(default_factory=list, max_length=5, description="A+ improvement suggestions for this holding")
     has_a_plus_opportunities: bool = Field(default=False, description="Whether A+ improvement opportunities exist for this holding")

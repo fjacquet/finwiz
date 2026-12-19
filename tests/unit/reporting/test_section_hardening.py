@@ -59,7 +59,7 @@ def test_recommendations_counts_opportunity_shortlist() -> None:
         "a_plus_holdings": [],
     }
     html = generate_recommendations(stats, {"opportunity_shortlist": [{"ticker": "X"}, {"ticker": "Y"}]})
-    assert "2 actionable candidates" in html
+    assert "2 pistes à comparer" in html
 
 
 def test_discovery_table_has_fit_and_gap_columns() -> None:
@@ -113,3 +113,8 @@ def test_gap_fill_shortlist_empty_returns_empty() -> None:
 
 def test_cost_summary_section_degrades_when_unavailable() -> None:
     assert generate_cost_summary_section(None) == ""
+
+
+def test_partial_cost_is_labelled_even_when_total_is_positive():
+    costs = {"total_cost": 4.07, "call_count": 10, "per_crew": {"demo": {"cost": 4.07, "calls": 10, "cost_known": False}}}
+    assert "Coût partiel" in generate_cost_summary_section(costs)

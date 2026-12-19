@@ -50,11 +50,6 @@ def calculate_missing_technical_indicators(data: dict[str, Any], price_history: 
         # Use current price as proxy when no history available
         _use_current_price_fallback(data, current_price)
 
-    # Calculate beta if missing (requires market data, so we use a neutral default)
-    if "beta" not in data or data["beta"] is None:
-        data["beta"] = 1.0  # Neutral beta assumption
-        logger.debug("📊 Calculated beta fallback: 1.0 (neutral)")
-
     return data
 
 
@@ -67,7 +62,7 @@ def fill_volatility(data: dict[str, Any], price_history: pd.Series | None) -> No
 
     Public (not prefixed with ``_``) because this is called directly by
     DeepAnalysisScorer._recover_derivable_fields, ahead of the critical-field gate — unlike
-    the beta fallback below, which is a hardcoded assumption and must only run after the gate.
+    an assumed beta, which cannot be inferred without a market series.
     """
     if data.get("volatility") is not None:
         return

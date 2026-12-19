@@ -14,23 +14,13 @@ if TYPE_CHECKING:
     from finwiz.flow_state import FinwizState
 
 
-def _analysis_files(session: str) -> list[Path]:
-    """Rank all directories together so stale stock exports cannot shadow newer ETFs."""
-    files = set()
-    for kind in ("stock", "etf", "crypto"):
-        for folder in (f"output/enriched/{kind}", f"cache/portfolio_analysis/{kind}", f"output/deep_analysis_{kind}", f"output/{kind}"):
-            for pattern in (f"*_{session}.json", "*_enriched.json", "*_output_*.json", "*_20*.json"):
-                files.update(Path(folder).glob(pattern))
-    return sorted(files, key=lambda path: (path.name.endswith(f"_{session}.json"), path.stat().st_mtime_ns, path), reverse=True)
-
-
 def _portfolio_decision(recommendation: str) -> Decision:
     """The portfolio schema only records whether to exit an existing holding."""
     return "SELL" if recommendation == "SELL" else "KEEP"
 
 
 class ReportDataLoadingMixin:
-    """Reads deep-analysis JSON from disk and merges it into the portfolio review."""
+    """Normalize selected analyses and merge them into the portfolio review."""
 
     # Provided by ReportingOrchestrator.__init__
     state: FinwizState
@@ -64,85 +54,18 @@ class ReportDataLoadingMixin:
 
         raise ValueError(f"Invalid portfolio review data type: {type(portfolio_review_data)}")
 
-    def _read_deep_analysis_from_files(self) -> dict[str, Any] | None:
-        """Read deep analysis results from JSON files on disk."""
-        try:
-            self.logger.info("Reading deep analysis results from JSON files...")
-
-            raw_deep_analysis = {}
-            for json_file in _analysis_files(self.state.session_id or "default"):
-                try:
-                    data = self._read_json_file(str(json_file))
-
-                    # Handle different data structures:
-                    # 1. Cache format: {"ticker": "X", "analysis": {...}}
-                    # 2. CrewAI format: {"pydantic": {...}}
-                    # 3. Enriched format: {"ticker": "X", "final_score": ..., "quantitative": {...}}
-                    # 4. Direct format: {"ticker": "X", "composite_score": ...}
-                    if "analysis" in data and isinstance(data["analysis"], dict):
-                        # Cache format - extract analysis data
-                        analysis_data = data["analysis"]
-                        # Ensure ticker is in analysis_data
-                        if "ticker" not in analysis_data and "ticker" in data:
-                            analysis_data["ticker"] = data["ticker"]
-                    elif "pydantic" in data and isinstance(data["pydantic"], dict):
-                        # CrewAI format
-                        analysis_data = data["pydantic"]
-                    else:
-                        # Direct or enriched format
-                        analysis_data = data
-
-                    # Normalize field names for enriched format
-                    # Map final_score -> composite_score, final_grade -> grade, final_recommendation -> recommendation
-                    if "final_score" in analysis_data and "composite_score" not in analysis_data:
-                        analysis_data["composite_score"] = analysis_data["final_score"]
-                    if "final_grade" in analysis_data and "grade" not in analysis_data:
-                        analysis_data["grade"] = analysis_data["final_grade"]
-                    if "final_recommendation" in analysis_data and "recommendation" not in analysis_data:
-                        analysis_data["recommendation"] = analysis_data["final_recommendation"]
-
-                    # Extract from nested quantitative if needed
-                    if "quantitative" in analysis_data and isinstance(analysis_data["quantitative"], dict):
-                        quant = analysis_data["quantitative"]
-                        if "composite_score" not in analysis_data and "composite_score" in quant:
-                            analysis_data["composite_score"] = quant["composite_score"]
-                        if "grade" not in analysis_data and "grade" in quant:
-                            analysis_data["grade"] = quant["grade"]
-                        if "recommendation" not in analysis_data and "preliminary_recommendation" in quant:
-                            analysis_data["recommendation"] = quant["preliminary_recommendation"]
-
-                    ticker = analysis_data.get("ticker")
-                    if ticker and ticker not in raw_deep_analysis:
-                        raw_deep_analysis[ticker] = analysis_data
-                        self.logger.debug(f"Loaded {ticker} from {json_file}: Score={analysis_data.get('composite_score', 0):.3f}, Grade={analysis_data.get('grade', 'N/A')}")
-                except Exception as e:
-                    self.logger.warning(f"Failed to load {json_file}: {e}")
-
-            if not raw_deep_analysis:
-                self.logger.warning("No deep analysis results found in JSON files")
-                return None
-
-            self.logger.info(f"Loaded {len(raw_deep_analysis)} deep analysis results")
-
-            # Transform to expected format
-            return self._transform_deep_analysis_results(raw_deep_analysis)
-
-        except Exception as e:
-            self.logger.error(f"Failed to read deep analysis from files: {e}")
-            return None
-
     def _transform_deep_analysis_results(
         self,
         raw_deep_analysis: dict[str, dict[str, Any]],
+        *,
+        total: int | None = None,
     ) -> dict[str, Any]:
         """Transform raw deep analysis results to expected format."""
-        successful_count = len(raw_deep_analysis)
-        total_holdings = self.state.total_holdings or successful_count
+        graded = {ticker: r for ticker, r in raw_deep_analysis.items() if r.get("grade") not in (None, "N/A") and r.get("composite_score") is not None}
+        successful_count = len(graded)
+        total_holdings = total if total is not None else max(self.state.total_holdings or 0, len(raw_deep_analysis))
         failed_count = total_holdings - successful_count
-
-        # Calculate average composite score
-        scores = [r.get("composite_score", 0.0) for r in raw_deep_analysis.values()]
-        avg_score = sum(scores) / len(scores) if scores else 0.0
+        avg_score = sum(r["composite_score"] for r in graded.values()) / successful_count if successful_count else None
 
         return {
             "successful_analyses": successful_count,
@@ -150,13 +73,17 @@ class ReportDataLoadingMixin:
             "total_holdings": total_holdings,
             "performance_metrics": {
                 "average_composite_score": avg_score,
-                "grade_distribution": count_grade_distribution(raw_deep_analysis),
+                "grade_distribution": count_grade_distribution(graded),
                 "analysis_method": "python_scorer",
             },
             "results_by_ticker": {
                 ticker: {
                     "ticker": result.get("ticker"),
-                    "grade": result.get("grade"),
+                    "grade": result.get("grade") if ticker in graded else "N/A",
+                    "rationale": result.get("rationale") or result.get("investment_rationale"),
+                    "confidence": result.get("confidence", "high"),
+                    "fact_pack": result.get("fact_pack"),
+                    "cached": result.get("cached", False),
                     "composite_score": result.get("composite_score", 0.0),
                     "recommendation": result.get("recommendation", "HOLD"),
                     "asset_class": result.get("asset_class"),
@@ -173,7 +100,7 @@ class ReportDataLoadingMixin:
                     "qualitative": result.get("qualitative", {}),
                     # Include other enriched fields for individual reports
                     "company_name": result.get("company_name", result.get("ticker")),
-                    "analysis_date": result.get("analysis_date"),
+                    "analysis_date": result.get("analysis_date") or result.get("analysis_timestamp"),
                 }
                 for ticker, result in raw_deep_analysis.items()
             },
@@ -194,13 +121,20 @@ class ReportDataLoadingMixin:
         for holding in portfolio_review.holdings:
             ticker = holding.ticker
             holding.price_targets = None
-            if ticker in deep_analysis_results["results_by_ticker"]:
-                deep_result = deep_analysis_results["results_by_ticker"][ticker]
+            deep_result = deep_analysis_results["results_by_ticker"].get(ticker, {})
+            if deep_result.get("asset_class") and deep_result["asset_class"] != holding.asset_class:
+                deep_result = {}
+            if deep_result.get("grade") not in (None, "N/A"):
+                holding.confidence = deep_result.get("confidence", "high")
+                holding.data_freshness = "recent" if deep_result.get("cached") else "fresh"
+                holding.grade_description = f"Note de synthèse {deep_result['grade']}"
+                if deep_result.get("fact_pack") is not None:
+                    holding.fact_pack = deep_result["fact_pack"]
 
                 # Update holding with deep analysis results
                 quant = deep_result.get("quantitative") or {}
                 targets = deep_result.get("price_targets") or quant.get("price_targets")
-                if targets and deep_result["grade"] != "N/A":
+                if targets:
                     try:
                         holding.price_targets = PriceTargets.model_validate(targets)
                     except ValueError:
@@ -212,7 +146,7 @@ class ReportDataLoadingMixin:
 
                 # Update rationale with real analysis
                 holding.rationale_bullets = [
-                    f"📊 Score composite: {deep_result['composite_score']:.3f}",
+                    deep_result.get("rationale") or f"📊 Score composite: {deep_result['composite_score']:.3f}",
                     f"🎯 Note: {deep_result['grade']}",
                     f"💡 Recommandation: {deep_result['recommendation']}",
                     "✅ Analyse approfondie Python (déterministe)",
@@ -230,6 +164,7 @@ class ReportDataLoadingMixin:
                 # instead of leaking decisions.py placeholder D as a real verdict.
                 # (PR #21 P1 fix — coverage banner depends on grade != "N/A")
                 holding.grade = "N/A"
+                holding.decision = "KEEP"
                 # Mirror merge.py: reset the placeholder composite_score=0.6
                 # from decisions.py so downstream consumers (sorts, exports,
                 # analytics) never see a fabricated 0.6 as a real signal.
@@ -237,7 +172,7 @@ class ReportDataLoadingMixin:
                 holding.grade_description = "Analyse approfondie non disponible"
                 holding.recommended_action = "Analyse en attente — ne pas décider sur ce holding"
                 holding.rationale_bullets = [
-                    "Analyse approfondie non disponible pour ce holding lors de cette exécution.",
+                    deep_result.get("rationale") or "Analyse approfondie non disponible pour ce holding lors de cette exécution.",
                     "Aucun verdict d'investissement n'est rendu — relancer l'analyse pour obtenir un grade.",
                 ]
                 holding.data_freshness = "stale"

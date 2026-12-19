@@ -100,8 +100,8 @@ class TestCalculateMissingTechnicalIndicators:
         assert result["macd"] is not None
         assert result["macd_signal"] is not None
 
-    def test_should_default_beta_when_missing(self, sample_prices):
-        """Test that beta defaults to 1.0 (neutral) when missing."""
+    def test_should_leave_beta_missing_without_market_returns(self, sample_prices):
+        """An asset price series alone cannot establish a market beta."""
         # Arrange
         data = {
             "current_price": float(sample_prices.iloc[-1]),
@@ -112,8 +112,7 @@ class TestCalculateMissingTechnicalIndicators:
         result = calculate_missing_technical_indicators(data, sample_prices)
 
         # Assert
-        assert "beta" in result
-        assert result["beta"] == approx(1.0)  # Neutral beta
+        assert "beta" not in result
 
     def test_should_not_overwrite_existing_indicators(self, sample_prices):
         """Test that existing indicators are not overwritten."""
@@ -150,7 +149,7 @@ class TestCalculateMissingTechnicalIndicators:
         assert result["rsi"] == approx(50.0)  # Neutral
         assert result["macd"] == approx(0.0)  # Neutral
         assert result["macd_signal"] == approx(0.0)  # Neutral
-        assert result["beta"] == approx(1.0)  # Neutral
+        assert "beta" not in result
 
     def test_should_handle_insufficient_data_for_ma50(self):
         """Test graceful handling when insufficient data for 50-day MA."""

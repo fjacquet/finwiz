@@ -216,7 +216,7 @@ def generate_executive_summary(portfolio_stats: dict[str, Any], trust_banner_htm
       </div>
       <div class="stat-card">
         <div class="stat-number">{portfolio_stats["a_plus_count"]}</div>
-        <div>A+/A Opportunities</div>
+        <div>Notes A+/A</div>
       </div>
       <div class="stat-card">
         <div class="stat-number">{portfolio_stats["underperforming_count"]}</div>
@@ -228,12 +228,7 @@ def generate_executive_summary(portfolio_stats: dict[str, Any], trust_banner_htm
       </div>
     </div>
 
-    <h3>Key Points</h3>
-    <ul>
-      <li><strong>Ultra-fast:</strong> Python portfolio scoring in seconds (deterministic, $0)</li>
-      <li><strong>Deterministic:</strong> Consistent and reproducible results</li>
-      <li><strong>Transparent:</strong> Verifiable and auditable Python calculations</li>
-    </ul>
+    <p>Les badges BUY, HOLD et SELL traduisent une note. Avant toute opération, vérifier la valorisation, les frais et le poids cible.</p>
   </div>
         """
 

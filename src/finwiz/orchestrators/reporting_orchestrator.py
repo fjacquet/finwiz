@@ -44,7 +44,7 @@ class ReportingOrchestrator(ReportDataLoadingMixin, ReportEnrichmentMixin):
         Generates a consolidated HTML report using Python templates (no AI).
         This method:
         1. Validates report inputs
-        2. Reads deep analysis results from JSON files
+        2. Selects the current run's results by instrument and asset class
         3. Merges deep analysis into portfolio review
         4. Generates HTML report using Python templates
 
@@ -67,15 +67,16 @@ class ReportingOrchestrator(ReportDataLoadingMixin, ReportEnrichmentMixin):
             # Convert to PortfolioReview object
             portfolio_review = self._convert_to_portfolio_review(portfolio_review_data)
 
-            # Read deep analysis results from JSON files
-            deep_analysis_results = self._read_deep_analysis_from_files()
-
-            # Merge deep analysis into portfolio review
-            if deep_analysis_results:
-                self._merge_deep_analysis_into_portfolio(portfolio_review, deep_analysis_results)
-
-                # Save the merged portfolio review back to disk
-                self._save_merged_portfolio_review(portfolio_review)
+            # Never let an archive silently replace a failed or missing live analysis.
+            results = self.state.deep_analysis_results
+            selected = {
+                h.ticker: result.model_dump()
+                for h in portfolio_review.holdings
+                if (result := results.get(h.ticker)) is not None and result.ticker == h.ticker and result.asset_class == h.asset_class
+            }
+            deep_analysis_results = self._transform_deep_analysis_results(selected, total=len(portfolio_review.holdings))
+            self._merge_deep_analysis_into_portfolio(portfolio_review, deep_analysis_results)
+            self._save_merged_portfolio_review(portfolio_review)
 
             # Generate Python-based report
             report_path = self._generate_python_report(portfolio_review, deep_analysis_results)

@@ -240,6 +240,12 @@ def cost_total_and_calls(cost_summary: dict[str, Any] | None) -> tuple[float, in
     return total, calls
 
 
+def partial_cost(summary: dict[str, Any] | None) -> bool:
+    """Flag charges that omit at least one model without a price."""
+    crews = (summary or {}).get("per_crew") or {}
+    return isinstance(crews, dict) and any(isinstance(data, dict) and data.get("cost_known") is False for data in crews.values())
+
+
 def generate_cost_summary_section(cost_summary: dict[str, Any] | None) -> str:
     """Render the real LLM cost summary (total, calls, per-crew breakdown).
 
@@ -285,7 +291,7 @@ def generate_cost_summary_section(cost_summary: dict[str, Any] | None) -> str:
 
     return f"""
   <div class="section">
-    <h2>Coût réel de l'analyse IA</h2>
+    <h2>{"Coût partiel de l'analyse IA — certains appels sans tarif" if partial_cost(cost_summary) else "Coût réel de l'analyse IA"}</h2>
     <div class="highlight">
       <p>L'analyse qualitative approfondie a engagé <strong>${total_cost:.2f}</strong> de coûts LLM sur <strong>{call_count}</strong> appels. Le scoring quantitatif et le rendu des rapports restent 100% Python ($0).</p>
     </div>{table}

@@ -80,40 +80,16 @@ def generate_performance_metrics(deep_analysis_results: dict[str, Any] | None) -
 
     metrics = deep_analysis_results["performance_metrics"]
 
-    return f"""
-  <div class="section">
-    <h2>Performance Metrics</h2>
-
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-number">{metrics.get("total_execution_time_seconds", 0):.1f}s</div>
-        <div>Total Time</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-number">{metrics.get("average_time_per_holding", 0):.2f}s</div>
-        <div>Time per Position</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-number">{metrics.get("llm_calls_made", 0)}</div>
-        <div>LLM Calls</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-number">${metrics.get("estimated_cost_usd", 0):.2f}</div>
-        <div>Estimated Cost</div>
-      </div>
-    </div>
-
-    <div class="highlight success">
-      <h3>Exceptional Performance</h3>
-      <ul>
-        <li><strong>Speed:</strong> {metrics.get("speedup_vs_ai", "10-20x")} faster than AI</li>
-        <li><strong>Savings:</strong> {metrics.get("cost_reduction", "100%")} cost reduction</li>
-        <li><strong>Efficiency:</strong> {metrics.get("holdings_per_second", 0):.1f} positions/second</li>
-        <li><strong>Reliability:</strong> Deterministic and reproducible results</li>
-      </ul>
-    </div>
-  </div>
-        """
+    labels = (
+        ("total_execution_time_seconds", "Total Time", "{:.1f}s"),
+        ("average_time_per_holding", "Time per Position", "{:.2f}s"),
+        ("llm_calls_made", "LLM Calls", "{}"),
+        ("estimated_cost_usd", "Estimated Cost", "${:.2f}"),
+        ("speedup_vs_ai", "Speed", "{}"),
+        ("holdings_per_second", "Positions per second", "{:.1f}"),
+    )
+    rows = "".join(f"<li>{label} — {escape(pattern.format(metrics[key]))}</li>" for key, label, pattern in labels if metrics.get(key) is not None)
+    return f'<div class="section"><h2>Performance Metrics</h2><ul>{rows}</ul></div>' if rows else ""
 
 
 def _impact_color(impact_pct: float) -> str:

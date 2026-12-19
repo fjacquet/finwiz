@@ -161,13 +161,19 @@ class PortfolioHoldingsProcessor:
 
         try:
             with path.open(newline="", encoding="utf-8") as f:
-                reader = csv.DictReader(f)
+                reader = csv.DictReader(f, restkey="_extra")
                 for line_num, row in enumerate(reader, start=2):  # Start at 2 (header is line 1)
                     name = (row.get("Name") or "").strip()
                     ticker = self.normalize_ticker(row.get("Ticker") or "", asset_class=asset_class)
                     currency = (row.get("Currency") or "").strip()
                     active_raw = (row.get("Active") or "true").strip().lower()
-                    quantity = _parse_quantity(row.get("Quantity"))
+                    quantity_raw = row.get("Quantity")
+                    # Some broker exports repeat the symbol before currency.
+                    extra = row.get("_extra")
+                    if extra and len(extra) == 1 and currency.upper() == f"YAHOO:{ticker.upper()}" and active_raw.isalpha() and len(active_raw) == 3:
+                        currency, active_raw, quantity_raw = active_raw.upper(), (quantity_raw or "").strip().lower(), extra[0]
+                        logger.warning("CSV line %s: recovered repeated ticker for %s", line_num, ticker)
+                    quantity = _parse_quantity(quantity_raw)
 
                     # Log every row we encounter
                     logger.debug(f"CSV line {line_num}: name='{name}', ticker='{ticker}', currency='{currency}', active='{active_raw}', asset_class='{asset_class}'")

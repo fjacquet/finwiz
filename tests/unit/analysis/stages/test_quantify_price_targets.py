@@ -48,7 +48,7 @@ def test_quantify_attaches_price_targets_when_history_available(mocker: Any) -> 
     end = pd.Timestamp.now().normalize()
     idx = pd.bdate_range(end=end, periods=250)
     prices = pd.Series(np.linspace(100.0, 130.0, len(idx)), index=idx, dtype=float)
-    raw = {"current_price": 130.0, "price_history": prices}
+    raw = {"current_price": 130.0, "price_history": prices, "currency": "USD"}
     ctx = AnalysisContext(ticker="AAPL", asset_class="stock", company_name="Apple")
     _result, quant = calculate_quantitative(ctx, raw)
     assert quant.price_targets is not None
@@ -96,7 +96,15 @@ def test_quantify_swallows_tactical_pricing_failures(mocker: Any) -> None:
     end = pd.Timestamp.now().normalize()
     idx = pd.bdate_range(end=end, periods=250)
     prices = pd.Series(np.linspace(100.0, 130.0, len(idx)), index=idx, dtype=float)
-    raw = {"current_price": 130.0, "price_history": prices}
+    raw = {"current_price": 130.0, "price_history": prices, "currency": "USD"}
     ctx = AnalysisContext(ticker="AAPL", asset_class="stock", company_name="Apple")
     _result, quant = calculate_quantitative(ctx, raw)
     assert quant.price_targets is None  # graceful degradation, no exception
+
+
+def test_missing_currency_does_not_default_to_usd(mocker: Any) -> None:
+    mocker.patch("finwiz.scoring.deep_analysis_scorer.DeepAnalysisScorer", _FakeScorer)
+    prices = pd.Series(np.linspace(100.0, 130.0, 250), index=pd.bdate_range(end=pd.Timestamp.now(), periods=250))
+    ctx = AnalysisContext(ticker="TEST.SW", asset_class="stock", company_name="Example")
+    _, quant = calculate_quantitative(ctx, {"current_price": 130.0, "price_history": prices})
+    assert quant.price_targets is None

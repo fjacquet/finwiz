@@ -106,7 +106,7 @@ class DeepAnalysisScorer:
             scores = self._calculate_component_scores(asset_class, data)
 
             # Step 4: Compute weighted composite score (with optional sentiment overlay)
-            composite_score = self._compute_weighted_score(scores, data)
+            composite_score = round(self._compute_weighted_score(scores, data), 10)
 
             # Step 5: Build final result (delegate to ScoreResultBuilder)
             # After _initialize_tracking, data quality metrics is guaranteed to be set
@@ -228,7 +228,7 @@ class DeepAnalysisScorer:
         Deliberately narrow: only touches fields that are absent, and only when the
         replacement value is genuinely derived from data the caller already provided
         (e.g. volatility from price_history). It must NOT run the full technical
-        fallback here — that also assigns hardcoded assumptions (e.g. beta=1.0) with
+        fallback here — that also assigns hardcoded assumptions (e.g. RSI=50) with
         no data behind them, which would let the gate wave through a holding it should
         reject. Those fallbacks still run later, in _calculate_component_scores, where
         they only affect scoring for holdings that already passed the gate on real data.

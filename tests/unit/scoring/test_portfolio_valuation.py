@@ -130,23 +130,9 @@ def test_coverage_note_reports_counts():
     assert "1 of 2" in result.coverage_note
 
 
-def test_duplicate_ticker_collapses_last_wins():
-    holdings = [_H("AAPL", 10.0), _H("AAPL", 5.0)]
-    prices = {"AAPL": (100.0, "EUR")}
-
-    result = value_holdings(
-        holdings,
-        base="EUR",
-        price_fn=lambda t: prices.get(t),
-        fx_fn=lambda c: 1.0,
-    )
-
-    # Last entry wins; total is NOT double-counted.
-    assert result.total_count == 1
-    assert result.per_ticker["AAPL"].quantity == 5.0
-    assert result.per_ticker["AAPL"].eur_value == pytest.approx(500.0)
-    assert result.total_value_eur == pytest.approx(500.0)
-    assert result.per_ticker["AAPL"].weight == pytest.approx(1.0)
+def test_ambiguous_ticker_requires_source_identity():
+    with pytest.raises(ValueError, match="AAPL"):
+        value_holdings([_H("AAPL", 10), _H("AAPL", 5)], price_fn=lambda _: (100, "EUR"), fx_fn=lambda _: 1)
 
 
 def test_zero_price_no_crash_weight_none():
@@ -165,3 +151,21 @@ def test_zero_price_no_crash_weight_none():
     assert hv.weight is None  # cannot weight against a zero total
     assert result.total_value_eur == pytest.approx(0.0)
     assert result.priced_count == 1
+
+
+def test_consolidate_lots_and_skip_repeat_import():
+    from finwiz.schemas.portfolio_processing import RawHolding
+    from finwiz.scoring.portfolio_valuation import consolidate_holdings
+
+    a = RawHolding("stock", "A", "AAA", "EUR", "bank1", 1, 100)
+    b = RawHolding("stock", "A", "AAA", "EUR", "bank2", 1, 50)
+    c = RawHolding("stock", "B", "BBB", "EUR", "bank1", 2, 50)
+    rows = consolidate_holdings([a, b, a, c])
+    result = value_holdings(rows, price_fn=lambda _: (10, "EUR"), fx_fn=lambda _: 1)
+    assert a.quantity == 100
+    assert result.total_value_eur == 2000
+    assert result.per_ticker["AAA"].weight == 0.75
+    assert result.per_ticker["BBB"].weight == 0.25
+    b.currency = "USD"
+    with pytest.raises(ValueError, match="AAA"):
+        consolidate_holdings([a, b])

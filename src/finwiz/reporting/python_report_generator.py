@@ -147,11 +147,15 @@ class PythonReportGenerator:
             cost_summary=cost_summary,
         )
 
+        from finwiz.reporting.sections.decision_summary import decision_page
+
         # Write to file
         self.output_dir.mkdir(parents=True, exist_ok=True)
         report_path = self.output_dir / "finwiz_family_financial_plan.html"
         with open(report_path, "w", encoding="utf-8") as f:
             f.write(html_content)
+
+        (self.output_dir / "finwiz_decisions.html").write_text(decision_page(portfolio_review), encoding="utf-8")
 
         generation_time = time.time() - start_time
 
@@ -277,6 +281,7 @@ class PythonReportGenerator:
 <body>
   <header>
     <h1>Plan financier familial -- Rapport FinWiz</h1>
+    <a href="finwiz_decisions.html">Ouvrir la synthèse décisionnelle</a>
     <div class="muted">Genere le {timestamp} -- Session: {session_id}</div>
     <div class="muted">{cost_header}</div>
   </header>
@@ -385,23 +390,23 @@ class PythonReportGenerator:
 
     def _format_cost_header(self, cost_summary: dict[str, Any] | None) -> str:
         """Header cost line: real LLM spend when available, neutral text otherwise."""
-        from finwiz.reporting.sections.insights import cost_total_and_calls
+        from finwiz.reporting.sections.insights import cost_total_and_calls, partial_cost
 
         parsed = cost_total_and_calls(cost_summary)
         if parsed is None:
             return "Scoring quantitatif Python -- $0 -- recherche IA qualitative séparée"
         total, calls = parsed
-        return f"Scoring Python: $0 -- Recherche IA qualitative: ${total:.2f} sur {calls} appels LLM"
+        return f"Scoring Python: $0 -- Recherche IA qualitative: {'coût partiel ' if partial_cost(cost_summary) else ''}${total:.2f} sur {calls} appels LLM"
 
     def _format_cost_footer(self, cost_summary: dict[str, Any] | None) -> str:
         """Footer cost line: replace the misleading '100% reduction' claim with the truth."""
-        from finwiz.reporting.sections.insights import cost_total_and_calls
+        from finwiz.reporting.sections.insights import cost_total_and_calls, partial_cost
 
         parsed = cost_total_and_calls(cost_summary)
         if parsed is None:
             return "Performance: Analyse complete en quelques secondes -- scoring et rendu 100% Python"
         total, _calls = parsed
-        return f"Performance: scoring et rendu 100% Python ($0) -- recherche IA qualitative: ${total:.2f}"
+        return f"Performance: scoring et rendu 100% Python ($0) -- recherche IA qualitative: {'coût partiel ' if partial_cost(cost_summary) else ''}${total:.2f}"
 
     def _generate_stress_test_section(self, stress_test_results: list[dict[str, Any]] | None) -> str:
         """Generate stress test analysis section (delegates to module)."""
