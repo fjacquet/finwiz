@@ -736,6 +736,8 @@
             <div class="recommendation-box {{ final_recommendation|lower }}">
                 {% if final_recommendation == 'BUY' %}✅{% elif final_recommendation == 'SELL' %}❌{% else %}⏸️{% endif %}
                 {{ final_recommendation }} - Grade {{ final_grade }}
+                <span style="font-size: 0.9rem; font-weight: normal;">({% if grade_basis == 'relative' %}rang dans la classe d'actifs{% if absolute_grade %} ; échelle absolue : {{ absolute_grade|e }}{% endif %}{% else %}échelle absolue{% endif %})</span>
+                {% if decision_reason %}<br><span style="font-size: 1rem; font-weight: normal;">Raison : {{ decision_reason|e }}</span>{% endif %}
                 <br>
                 <span style="font-size: 1rem; font-weight: normal;">
                     Confiance: {{ recommendation_confidence }} | Score: {{ "%.0f"|format(final_score * 100) }}%
