@@ -183,6 +183,14 @@ class TestReportingOrchestrator:
         assert isinstance(portfolio_review, PortfolioReview)
         assert len(portfolio_review.holdings) == 1
 
+    def test_legacy_decisions_round_trip(self, orchestrator, sample_portfolio_review):
+        archive = sample_portfolio_review.model_dump(mode="json")
+        archive["holdings"][0]["decision"] = "WAIT"
+        review = orchestrator._convert_to_portfolio_review(archive)
+        assert review.holdings[0].decision == "KEEP"
+        assert archive["holdings"][0]["decision"] == "WAIT"
+        assert type(review).model_validate_json(review.model_dump_json()).holdings[0].decision == "KEEP"
+
     def test_should_merge_deep_analysis_into_portfolio(self, orchestrator, sample_portfolio_review):
         """Test merging deep analysis results into portfolio review."""
         # Arrange
@@ -212,13 +220,15 @@ class TestReportingOrchestrator:
         aapl_holding = sample_portfolio_review.holdings[0]
         assert aapl_holding.composite_score == approx(0.95)
         assert aapl_holding.grade == "A+"
-        assert aapl_holding.decision == "BUY"
+        assert aapl_holding.decision == "KEEP"
+        assert aapl_holding.recommended_action.startswith("BUY")
         assert "Score composite: 0.950" in aapl_holding.rationale_bullets[0]
 
         googl_holding = sample_portfolio_review.holdings[1]
         assert googl_holding.composite_score == approx(0.88)
         assert googl_holding.grade == "A"
-        assert googl_holding.decision == "HOLD"
+        assert googl_holding.decision == "KEEP"
+        assert googl_holding.recommended_action.startswith("HOLD")
 
     def test_should_transform_deep_analysis_results(self, orchestrator, state):
         """Test transforming raw deep analysis results."""

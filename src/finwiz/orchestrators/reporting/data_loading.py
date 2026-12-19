@@ -6,11 +6,26 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from finwiz.schemas.portfolio_review import PortfolioReview
+from finwiz.schemas.portfolio_review import Decision, PortfolioReview, PriceTargets
 from finwiz.scoring.grading_system import count_grade_distribution
 
 if TYPE_CHECKING:
     from finwiz.flow_state import FinwizState
+
+
+def _analysis_files(session: str) -> list[Path]:
+    """Rank all directories together so stale stock exports cannot shadow newer ETFs."""
+    files = set()
+    for kind in ("stock", "etf", "crypto"):
+        for folder in (f"output/enriched/{kind}", f"cache/portfolio_analysis/{kind}", f"output/deep_analysis_{kind}", f"output/{kind}"):
+            for pattern in (f"*_{session}.json", "*_enriched.json", "*_output_*.json", "*_20*.json"):
+                files.update(Path(folder).glob(pattern))
+    return sorted(files, key=lambda path: (path.name.endswith(f"_{session}.json"), path.stat().st_mtime_ns, path), reverse=True)
+
+
+def _portfolio_decision(recommendation: str) -> Decision:
+    """The portfolio schema only records whether to exit an existing holding."""
+    return "SELL" if recommendation == "SELL" else "KEEP"
 
 
 class ReportDataLoadingMixin:
@@ -36,9 +51,15 @@ class ReportDataLoadingMixin:
 
         # Handle nested structure
         if isinstance(portfolio_review_data, dict):
-            if "portfolio_review" in portfolio_review_data:
-                return PortfolioReview.model_validate(portfolio_review_data["portfolio_review"])
-            return PortfolioReview.model_validate(portfolio_review_data)
+            review = portfolio_review_data.get("portfolio_review", portfolio_review_data)
+            # Earlier exports stored recommendations in the binary decision field.
+            if isinstance(review, dict) and isinstance(review.get("holdings"), list):
+                holdings = [
+                    {**row, "decision": _portfolio_decision(row["decision"])} if isinstance(row, dict) and row.get("decision") in ("BUY", "HOLD", "WAIT") else row
+                    for row in review["holdings"]
+                ]
+                review = {**review, "holdings": holdings}
+            return PortfolioReview.model_validate(review)
 
         raise ValueError(f"Invalid portfolio review data type: {type(portfolio_review_data)}")
 
@@ -48,78 +69,53 @@ class ReportDataLoadingMixin:
             self.logger.info("Reading deep analysis results from JSON files...")
 
             raw_deep_analysis = {}
-            session_id = self.state.session_id or "default"
+            for json_file in _analysis_files(self.state.session_id or "default"):
+                try:
+                    data = self._read_json_file(str(json_file))
 
-            # Read JSON files from disk for each asset class
-            # Deep analysis saves to output/enriched/{asset_class}/, cache/portfolio_analysis/{asset_class}/, and output/deep_analysis_{asset_class}/ directories
-            for asset_class in ["stock", "etf", "crypto"]:
-                # Try multiple directory structures (enriched first, then cache, then legacy output directories)
-                for base_dir in [f"output/enriched/{asset_class}", f"cache/portfolio_analysis/{asset_class}", f"output/deep_analysis_{asset_class}", f"output/{asset_class}"]:
-                    asset_dir = Path(base_dir)
-                    if asset_dir.exists():
-                        # Match files with various patterns: session_id, timestamp, enriched, or date patterns.
-                        # Prefer current-session files, then most-recent by mtime, so a stale
-                        # prior-run artifact can't win over this run's data (dedup keeps first-seen).
-                        session_files = set(asset_dir.glob(f"*_{session_id}.json"))
-                        other_files = set(asset_dir.glob("*_enriched.json")) | set(asset_dir.glob("*_output_*.json")) | set(asset_dir.glob("*_20*.json"))
-                        other_files -= session_files
+                    # Handle different data structures:
+                    # 1. Cache format: {"ticker": "X", "analysis": {...}}
+                    # 2. CrewAI format: {"pydantic": {...}}
+                    # 3. Enriched format: {"ticker": "X", "final_score": ..., "quantitative": {...}}
+                    # 4. Direct format: {"ticker": "X", "composite_score": ...}
+                    if "analysis" in data and isinstance(data["analysis"], dict):
+                        # Cache format - extract analysis data
+                        analysis_data = data["analysis"]
+                        # Ensure ticker is in analysis_data
+                        if "ticker" not in analysis_data and "ticker" in data:
+                            analysis_data["ticker"] = data["ticker"]
+                    elif "pydantic" in data and isinstance(data["pydantic"], dict):
+                        # CrewAI format
+                        analysis_data = data["pydantic"]
+                    else:
+                        # Direct or enriched format
+                        analysis_data = data
 
-                        def _mtime(p: Path) -> float:
-                            try:
-                                return p.stat().st_mtime
-                            except OSError:
-                                return 0.0
+                    # Normalize field names for enriched format
+                    # Map final_score -> composite_score, final_grade -> grade, final_recommendation -> recommendation
+                    if "final_score" in analysis_data and "composite_score" not in analysis_data:
+                        analysis_data["composite_score"] = analysis_data["final_score"]
+                    if "final_grade" in analysis_data and "grade" not in analysis_data:
+                        analysis_data["grade"] = analysis_data["final_grade"]
+                    if "final_recommendation" in analysis_data and "recommendation" not in analysis_data:
+                        analysis_data["recommendation"] = analysis_data["final_recommendation"]
 
-                        ordered_files = sorted(session_files, key=_mtime, reverse=True) + sorted(other_files, key=_mtime, reverse=True)
-                        for json_file in ordered_files:
-                            try:
-                                data = self._read_json_file(str(json_file))
+                    # Extract from nested quantitative if needed
+                    if "quantitative" in analysis_data and isinstance(analysis_data["quantitative"], dict):
+                        quant = analysis_data["quantitative"]
+                        if "composite_score" not in analysis_data and "composite_score" in quant:
+                            analysis_data["composite_score"] = quant["composite_score"]
+                        if "grade" not in analysis_data and "grade" in quant:
+                            analysis_data["grade"] = quant["grade"]
+                        if "recommendation" not in analysis_data and "preliminary_recommendation" in quant:
+                            analysis_data["recommendation"] = quant["preliminary_recommendation"]
 
-                                # Handle different data structures:
-                                # 1. Cache format: {"ticker": "X", "analysis": {...}}
-                                # 2. CrewAI format: {"pydantic": {...}}
-                                # 3. Enriched format: {"ticker": "X", "final_score": ..., "quantitative": {...}}
-                                # 4. Direct format: {"ticker": "X", "composite_score": ...}
-                                if "analysis" in data and isinstance(data["analysis"], dict):
-                                    # Cache format - extract analysis data
-                                    analysis_data = data["analysis"]
-                                    # Ensure ticker is in analysis_data
-                                    if "ticker" not in analysis_data and "ticker" in data:
-                                        analysis_data["ticker"] = data["ticker"]
-                                elif "pydantic" in data and isinstance(data["pydantic"], dict):
-                                    # CrewAI format
-                                    analysis_data = data["pydantic"]
-                                else:
-                                    # Direct or enriched format
-                                    analysis_data = data
-
-                                # Normalize field names for enriched format
-                                # Map final_score -> composite_score, final_grade -> grade, final_recommendation -> recommendation
-                                if "final_score" in analysis_data and "composite_score" not in analysis_data:
-                                    analysis_data["composite_score"] = analysis_data["final_score"]
-                                if "final_grade" in analysis_data and "grade" not in analysis_data:
-                                    analysis_data["grade"] = analysis_data["final_grade"]
-                                if "final_recommendation" in analysis_data and "recommendation" not in analysis_data:
-                                    analysis_data["recommendation"] = analysis_data["final_recommendation"]
-
-                                # Extract from nested quantitative if needed
-                                if "quantitative" in analysis_data and isinstance(analysis_data["quantitative"], dict):
-                                    quant = analysis_data["quantitative"]
-                                    if "composite_score" not in analysis_data and "composite_score" in quant:
-                                        analysis_data["composite_score"] = quant["composite_score"]
-                                    if "grade" not in analysis_data and "grade" in quant:
-                                        analysis_data["grade"] = quant["grade"]
-                                    if "recommendation" not in analysis_data and "preliminary_recommendation" in quant:
-                                        analysis_data["recommendation"] = quant["preliminary_recommendation"]
-
-                                ticker = analysis_data.get("ticker")
-                                if ticker and ticker not in raw_deep_analysis:  # Avoid duplicates
-                                    raw_deep_analysis[ticker] = analysis_data
-                                    self.logger.debug(
-                                        f"Loaded {ticker} from {json_file}: Score={analysis_data.get('composite_score', 0):.3f}, Grade={analysis_data.get('grade', 'N/A')}"
-                                    )
-                            except Exception as e:
-                                self.logger.warning(f"Failed to load {json_file}: {e}")
+                    ticker = analysis_data.get("ticker")
+                    if ticker and ticker not in raw_deep_analysis:
+                        raw_deep_analysis[ticker] = analysis_data
+                        self.logger.debug(f"Loaded {ticker} from {json_file}: Score={analysis_data.get('composite_score', 0):.3f}, Grade={analysis_data.get('grade', 'N/A')}")
+                except Exception as e:
+                    self.logger.warning(f"Failed to load {json_file}: {e}")
 
             if not raw_deep_analysis:
                 self.logger.warning("No deep analysis results found in JSON files")
@@ -171,6 +167,7 @@ class ReportDataLoadingMixin:
                     "technical_details": result.get("technical_details", {}),
                     "risk_details": result.get("risk_details", {}),
                     # Include nested containers for qualitative data (SEC insights, AI analysis)
+                    "price_targets": result.get("price_targets"),
                     "quantitative": result.get("quantitative", {}),
                     "qualitative": result.get("qualitative", {}),
                     # Include other enriched fields for individual reports
@@ -195,13 +192,21 @@ class ReportDataLoadingMixin:
 
         for holding in portfolio_review.holdings:
             ticker = holding.ticker
+            holding.price_targets = None
             if ticker in deep_analysis_results["results_by_ticker"]:
                 deep_result = deep_analysis_results["results_by_ticker"][ticker]
 
                 # Update holding with deep analysis results
+                quant = deep_result.get("quantitative") or {}
+                targets = deep_result.get("price_targets") or quant.get("price_targets")
+                if targets and deep_result["grade"] != "N/A":
+                    try:
+                        holding.price_targets = PriceTargets.model_validate(targets)
+                    except ValueError:
+                        self.logger.warning("Invalid price targets for %s", ticker)
                 holding.composite_score = deep_result["composite_score"]
                 holding.grade = deep_result["grade"]
-                holding.decision = deep_result["recommendation"]
+                holding.decision = _portfolio_decision(deep_result["recommendation"])
                 holding.recommended_action = f"{deep_result['recommendation']} - Analyse approfondie Python"
 
                 # Update rationale with real analysis

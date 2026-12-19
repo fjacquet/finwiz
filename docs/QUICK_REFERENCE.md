@@ -178,3 +178,13 @@ make docs-serve
 - [Developer Guide](development/DEVELOPER_GUIDE.md) - Development guidelines
 - [GitHub Pages Docs](https://docs.github.com/en/pages)
 - [Diátaxis Framework](https://diataxis.fr/)
+
+## Portfolio report replay
+
+The file loader compares all asset folders and caches together. For each ticker, a filename ending in the requested session ID takes priority. Within each priority group, the latest modification time wins. Copying files can change this order. A matching ticker alone cannot establish the trading venue or prove that an undated export belongs to the current run.
+
+The JSON portfolio stores a binary exit decision (`KEEP` or `SELL`). The recommendation text retains the detailed action. When reading legacy exports, the loader maps `BUY`, `HOLD` and `WAIT` to `KEEP` in memory. This conversion leaves the archive untouched.
+
+For graded holdings, the report reads validated `price_targets` from the top level or the nested `quantitative` block. The tactical upside target is a scenario. The protection level is a downside alert. Neither establishes fair value or an order price. Missing or invalid targets appear as dashes.
+
+Run the replay regression tests offline with `uv run --frozen python -m pytest -q tests/unit/reporting/test_decision_report.py tests/unit/orchestrators/test_reporting_orchestrator.py`.
