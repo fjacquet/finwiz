@@ -198,6 +198,14 @@ class TestReportingOrchestrator:
             "results_by_ticker": {
                 "AAPL": {
                     "ticker": "AAPL",
+                    "fact_pack": {
+                        "asset_class": "stock",
+                        "details": {"kind": "equity", "business_summary": "Devices", "leadership": "CEO"},
+                        "fetched_at": datetime.now(UTC).isoformat(),
+                        "confidence": 0.9,
+                        "source_citations": ["https://a.com"],
+                        "sources_used": [],
+                    },
                     "grade": "A+",
                     "composite_score": 0.95,
                     "recommendation": "BUY",
@@ -218,6 +226,7 @@ class TestReportingOrchestrator:
 
         # Assert
         aapl_holding = sample_portfolio_review.holdings[0]
+        assert isinstance(aapl_holding.fact_pack.fetched_at, datetime)
         assert aapl_holding.composite_score == approx(0.95)
         assert aapl_holding.grade == "A+"
         assert aapl_holding.decision == "KEEP"

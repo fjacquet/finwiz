@@ -5,12 +5,11 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Iterator
-from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from finwiz.analysis.fact_pack.render import to_rows
-from finwiz.schemas.hybrid_analysis.fact_pack import FactPack
+from finwiz.orchestrators.reporting.data_loading import restore_fact_pack
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 
 if TYPE_CHECKING:
@@ -349,10 +348,9 @@ class ReportEnrichmentMixin:
             # alone. FactPackCache.get() re-derives on load for the same reason.
             freshness = ""
             try:
-                payload = dict(fact)
-                freshness = FactPack.derive_freshness(datetime.fromisoformat(str(payload["fetched_at"])))
-                payload["freshness"] = freshness
-                rows = [list(r) for r in to_rows(FactPack.model_validate(payload))]
+                pack = restore_fact_pack(dict(fact))
+                freshness = pack.freshness
+                rows = [list(r) for r in to_rows(pack)]
             except Exception as e:
                 logger.warning(f"Skipping fact_pack card block: could not render cached pack: {e}")
                 rows = []

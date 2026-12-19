@@ -6,6 +6,7 @@ from finwiz.quantitative.decisions import allocate, compare_history, exposure, f
 from finwiz.reporting.sections.portfolio_summary import _fmt_eur
 from finwiz.schemas.decisions import DecisionInputs
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
+from finwiz.scoring.grading_system import REVIEW_GRADES
 
 
 def _allocation(review: PortfolioReview, inputs: DecisionInputs, concentration: float) -> str:
@@ -140,6 +141,8 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     covered = sum(h.eur_value or 0 for h in graded)
     score = sum(h.composite_score * (h.eur_value or 0) for h in graded) / covered if covered else None
     score_label = f"{score:.3f} sur {covered / total:.1%} de la valeur connue" if score is not None and total else "indisponible"
+    review_count = sum(h.grade in REVIEW_GRADES for h in holdings)
+    sell_count = sum(h.decision == "SELL" and h.grade != "N/A" for h in holdings)
     ranked = sorted(holdings, key=lambda h: -(h.eur_value or 0))
     priorities = [h for h in ranked if h.grade in {"D", "D+", "D-", "F"} and h.eur_value and h.confidence == "high"][:3]
     items = ""
@@ -168,7 +171,9 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     {len(holdings) - len(unpriced)}/{len(holdings)} valorisées · {len(holdings) - len(pending)}/{len(holdings)} notées · Score pondéré des positions notées et valorisées — {score_label}
     {missing}</header>
     <article><h2>Où affecter le prochain versement ?</h2>{_allocation(review, inputs, concentration)}</article>
-    <main><article><h2>À revoir en priorité</h2>{"<ul>" + items + "</ul>" if items else "Aucune position prioritaire identifiée."}
+    <main><article><h2>À revoir en priorité</h2>
+    <p>{review_count} positions notées C ou moins. Le modèle émet {sell_count} signaux de vente sur le portefeuille.</p>
+    {"<ul>" + items + "</ul>" if items else "Aucune position prioritaire identifiée."}
     <p>Comparer le maintien au produit net d’un allègement. Aucun montant de vente établi sans valorisation et poids cible.
     Une note faible ne mesure pas une perte.</p></article>
     <article><h2>Où se concentre le risque ?</h2>{exposure_html}</article></main>

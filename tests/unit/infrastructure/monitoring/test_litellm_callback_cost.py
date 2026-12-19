@@ -3,6 +3,7 @@
 import logging
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from finwiz.infrastructure.monitoring.litellm_callback import (
@@ -260,6 +261,7 @@ class TestOpenRouterPricingFallback:
         mocker.patch("litellm.cost_per_token", return_value=(0.0, 0.0))
         cb = TokenMonitorCallback()
 
+        mocker.patch("httpx.get", side_effect=httpx.ConnectError("offline"))
         cb.record_usage("x", _usage(100, 50), model="openrouter/google/gemini-3.7-flash")
 
         assert cb.crew_cost_known["x"] is False
@@ -279,6 +281,7 @@ class TestOpenRouterPricingFallback:
         spy = mocker.patch("litellm.cost_per_token", side_effect=Exception("no pricing for model"))
         cb = TokenMonitorCallback()
 
+        mocker.patch("httpx.get", side_effect=httpx.ConnectError("offline"))
         cb.record_usage("x", _usage(), model="openrouter/z-ai/glm-5.2")
 
         assert cb.crew_cost_known["x"] is False
@@ -369,3 +372,15 @@ class TestCachedPromptTokens:
 
         msgs = " ".join(r.message for r in caplog.records)
         assert "deep_analysis_stock: $0.0020 (1 calls, 1500 tokens, 700 cached)" in msgs
+
+
+def test_catalog_prices_cached_tokens_once_per_model(mocker):
+    mocker.patch("litellm.cost_per_token", return_value=(0, 0))
+    get = mocker.patch("httpx.get")
+    get.return_value.json.return_value = {"data": [{"id": "vendor/model", "pricing": {"prompt": "0.001", "completion": "0.002", "input_cache_read": "0.0001"}}]}
+    monitor = TokenMonitorCallback()
+    for _ in range(2):
+        monitor.record_usage("deep_analysis_crypto", _usage(100, 50, cached=80), model="openrouter/vendor/model")
+    get.assert_called_once()
+    assert monitor.total_cost == pytest.approx(2 * (0.02 + 0.1 + 0.008))
+    assert monitor.crew_cost_known["deep_analysis_crypto"]

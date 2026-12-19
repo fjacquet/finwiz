@@ -3,15 +3,23 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from finwiz.reporting.sections.common import score_summary
+from finwiz.schemas.hybrid_analysis.fact_pack import FactPack
 from finwiz.schemas.portfolio_review import Decision, PortfolioReview, PriceTargets
 from finwiz.scoring.grading_system import count_grade_distribution
 
 if TYPE_CHECKING:
     from finwiz.flow_state import FinwizState
+
+
+def restore_fact_pack(data: dict[str, Any]) -> FactPack:
+    """Refresh age before validating a serialized snapshot."""
+    freshness = FactPack.derive_freshness(datetime.fromisoformat(str(data["fetched_at"])))
+    return FactPack.model_validate({**data, "freshness": freshness})
 
 
 def _portfolio_decision(recommendation: str) -> Decision:
@@ -82,7 +90,7 @@ class ReportDataLoadingMixin:
                     "grade": result.get("grade") if ticker in graded else "N/A",
                     "rationale": result.get("rationale") or result.get("investment_rationale"),
                     "confidence": result.get("confidence", "high"),
-                    "fact_pack": result.get("fact_pack"),
+                    "fact_pack": result.get("fact_pack") or (result.get("qualitative") or {}).get("fact_pack"),
                     "cached": result.get("cached", False),
                     "composite_score": result.get("composite_score", 0.0),
                     "recommendation": result.get("recommendation", "HOLD"),
@@ -128,8 +136,12 @@ class ReportDataLoadingMixin:
                 holding.confidence = deep_result.get("confidence", "high")
                 holding.data_freshness = "recent" if deep_result.get("cached") else "fresh"
                 holding.grade_description = f"Note de synthèse {deep_result['grade']}"
-                if deep_result.get("fact_pack") is not None:
-                    holding.fact_pack = deep_result["fact_pack"]
+                pack = deep_result.get("fact_pack")
+                try:
+                    holding.fact_pack = restore_fact_pack(pack) if isinstance(pack, dict) else FactPack.model_validate(pack) if pack is not None else None
+                except (KeyError, ValueError):
+                    holding.fact_pack = None
+                    self.logger.warning("Invalid fact pack for %s", ticker)
 
                 # Update holding with deep analysis results
                 quant = deep_result.get("quantitative") or {}

@@ -92,7 +92,17 @@ schema is enforced by CrewAI's own strict `json_schema` `response_format`
 (`Task(response_model=...)`, see ADR-013), which wins over any provider
 `extra_body` override; there is no separate "JSON mode" to request. `max_tokens`
 is resolved by `_get_deep_analysis_max_tokens()` (`LLM_MAX_TOKENS_DEEP_ANALYSIS`,
-default 8192 -- see the source comment for how that default was measured).
+default 16384). BTC consumed 5639 reasoning tokens before reaching the old
+8192-token limit. The new budget covers reasoning and the structured response.
+
+When LiteLLM lacks a price for an OpenRouter model, FinWiz checks the public
+model catalog once per model per monitor. The estimate uses reported cached
+input tokens. Unknown prices still fail the cost check. Estimates do not
+reconstruct failed calls or replace provider invoices.
+
+If uv rejects the relative dependency cutoff, use a recent version. On macOS
+with Homebrew, check `/opt/homebrew/bin/uv --version` and run
+`/opt/homebrew/bin/uv run --frozen kickoff` (tested with uv 0.14.0).
 
 ### When to Disable
 

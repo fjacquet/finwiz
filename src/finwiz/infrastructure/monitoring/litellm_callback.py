@@ -8,6 +8,7 @@ helping diagnose token overflow issues.
 import contextvars
 from typing import Any
 
+import httpx
 import litellm
 from litellm.integrations.custom_logger import CustomLogger
 
@@ -46,6 +47,22 @@ def _price_candidates(model: str) -> list[str]:
     return candidates
 
 
+def _openrouter_rates(model: str) -> tuple[float, float, float] | None:
+    """Fetch public USD rates without sending prompts or credentials."""
+    try:
+        response = httpx.get("https://openrouter.ai/api/v1/models", timeout=5)
+        response.raise_for_status()
+        price = next(m["pricing"] for m in response.json()["data"] if m["id"] == model.removeprefix("openrouter/"))
+        prompt = float(price["prompt"])
+        completion = float(price["completion"])
+        cached = float(price.get("input_cache_read") or prompt)
+        if prompt > 0 and completion > 0 and cached >= 0:
+            return prompt, completion, cached
+    except (httpx.HTTPError, StopIteration, KeyError, ValueError, TypeError):
+        logger.warning("No public OpenRouter price for %s", model)
+    return None
+
+
 class TokenMonitorCallback(CustomLogger):
     """
     LiteLLM callback to monitor token usage and prompt sizes.
@@ -56,6 +73,7 @@ class TokenMonitorCallback(CustomLogger):
     def __init__(self):
         super().__init__()
         self.call_count = 0
+        self._rates: dict[str, tuple[float, float, float] | None] = {}
         self.total_cost: float = 0.0
         self.crew_costs: dict[str, float] = {}
         self.crew_tokens: dict[str, dict[str, int]] = {}
@@ -100,6 +118,39 @@ class TokenMonitorCallback(CustomLogger):
         model = kwargs.get("model", "unknown")
         logger.info(f"LLM call #{self.call_count} ({crew_name}): {model} cost=${cost:.4f} ({prompt_tokens}+{completion_tokens} tokens)")
 
+    def _estimate_cost(self, model: str, prompt_tokens: int, completion_tokens: int, cached_tokens: int) -> float | None:
+        for candidate in _price_candidates(model):
+            try:
+                prompt_cost, completion_cost = litellm.cost_per_token(
+                    model=candidate,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    cache_read_input_tokens=cached_tokens,
+                )
+            except Exception as exc:
+                # Expected for an unpriced id: try the next candidate, or stay honestly unknown.
+                logger.debug(f"No litellm price for {candidate}: {exc}")
+                continue
+            if prompt_cost + completion_cost == 0 and prompt_tokens + completion_tokens > 0:
+                # litellm returns (0.0, 0.0) instead of raising for an id missing from its cost map.
+                logger.debug(f"No litellm price for {candidate}: zero cost for non-zero tokens")
+                continue
+            cost = float(prompt_cost) + float(completion_cost)
+            if candidate != model and candidate not in self._priced_via_proxy:
+                self._priced_via_proxy.add(candidate)
+                logger.info(f"Pricing {model} via {candidate}: OpenRouter's rate may differ from the vendor's, so this cost is an estimate")
+            return cost
+
+        if not model.startswith("openrouter/"):
+            return None
+        if model not in self._rates:
+            self._rates[model] = _openrouter_rates(model)
+        rates = self._rates[model]
+        if not rates or cached_tokens > prompt_tokens:
+            return None
+        prompt, completion, cached = rates
+        return (prompt_tokens - cached_tokens) * prompt + completion_tokens * completion + cached_tokens * cached
+
     def record_usage(self, crew_name: str, token_usage: Any, model: str | None = None, *, cost_usd: float | None = None) -> None:
         """Record authoritative usage metrics for one crew kickoff or research call.
 
@@ -137,27 +188,7 @@ class TokenMonitorCallback(CustomLogger):
         if cost_usd is not None:
             cost = float(cost_usd)
         elif model:
-            for candidate in _price_candidates(model):
-                try:
-                    prompt_cost, completion_cost = litellm.cost_per_token(
-                        model=candidate,
-                        prompt_tokens=prompt_tokens,
-                        completion_tokens=completion_tokens,
-                        cache_read_input_tokens=cached_tokens,
-                    )
-                except Exception as exc:
-                    # Expected for an unpriced id: try the next candidate, or stay honestly unknown.
-                    logger.debug(f"No litellm price for {candidate}: {exc}")
-                    continue
-                if prompt_cost + completion_cost == 0 and prompt_tokens + completion_tokens > 0:
-                    # litellm returns (0.0, 0.0) instead of raising for an id missing from its cost map.
-                    logger.debug(f"No litellm price for {candidate}: zero cost for non-zero tokens")
-                    continue
-                cost = float(prompt_cost) + float(completion_cost)
-                if candidate != model and candidate not in self._priced_via_proxy:
-                    self._priced_via_proxy.add(candidate)
-                    logger.info(f"Pricing {model} via {candidate}: OpenRouter's rate may differ from the vendor's, so this cost is an estimate")
-                break
+            cost = self._estimate_cost(model, prompt_tokens, completion_tokens, cached_tokens)
 
         self.call_count += calls
         self.crew_calls[crew_name] = self.crew_calls.get(crew_name, 0) + calls

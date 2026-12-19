@@ -227,7 +227,8 @@ def _record_crew_usage(crew_name: str, result: Any) -> None:
 
         monitor = get_token_monitor()
         if monitor is not None:
-            monitor.record_usage(crew_name, token_usage, model=get_crew_model_string())
+            override = os.getenv("LLM_MODEL_DEEP_ANALYSIS", "").strip() if crew_name.startswith("deep_analysis_") else ""
+            monitor.record_usage(crew_name, token_usage, model=override or get_crew_model_string())
     except Exception as exc:  # pragma: no cover - defensive
         logger.debug(f"Cost tracking skipped for {crew_name}: {exc}")
 

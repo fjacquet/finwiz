@@ -89,7 +89,7 @@ logger = get_logger(__name__)
 # provider maximum: see _get_configured_llm for the observed distribution.
 # Overridable because the right value tracks the model and the prompt, both of
 # which change without touching this file.
-_DEFAULT_DEEP_ANALYSIS_MAX_TOKENS = 8192
+_DEFAULT_DEEP_ANALYSIS_MAX_TOKENS = 16_384
 
 
 def _get_deep_analysis_max_tokens() -> int:
@@ -257,15 +257,8 @@ class DeepAnalysisCrew:
         structured-output-capable model (e.g. ``openrouter/google/gemini-3-flash-preview``)
         independently of the global mini/standard slot. Unset → existing behavior.
         """
-        # Deep analysis needs a raised max_tokens regardless of model — full JSON output
-        # spans 5 sections, and the mini default (1024) truncates it. But 40960/61440 was
-        # far past what this crew ever emits: measured over the 2026-08-16 run, the
-        # crew-authored payload is ~800 tokens median, 4.5k at p90 and 5.1k at the largest
-        # holding. 8192 clears the observed maximum with room to spare while dropping the
-        # reservation to something proportionate. Raise it only against measured
-        # truncation -- a cap set below real output loses a holding's analysis silently,
-        # which is the failure this pipeline refuses.
-        #
+        # BTC exhausted 8192 tokens including 5639 reasoning tokens. Allow room
+        # for both reasoning and the largest measured JSON payload (~5100 tokens).
         # No provider "json_object" mode: CrewAI already sends the task's response_model as
         # a strict json_schema response_format, which wins over any extra_body override
         # (verified on the outbound request, 2026-09-20).
