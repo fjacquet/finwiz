@@ -28,6 +28,7 @@ def _make_holding(
     score: float = 0.7,
     weight: float | None = None,
     eur_value: float | None = None,
+    action: str = "HOLD",
 ) -> HoldingDecision:
     return HoldingDecision(
         ticker=ticker,
@@ -38,7 +39,7 @@ def _make_holding(
         composite_score=score,
         grade=grade,
         grade_description=f"Grade {grade}",
-        recommended_action="HOLD",
+        recommended_action=action,
         risk=RiskAssessmentStandardized(score=2.5, level="Medium"),
         rationale_bullets=["Solid"],
         crew_analysis_used="DeepAnalysisCrew",
@@ -49,8 +50,8 @@ def _make_holding(
 
 def _review() -> PortfolioReview:
     holdings = [
-        _make_holding("AAPL", "stock", "A", 0.9, weight=0.40, eur_value=4000.0),
-        _make_holding("MSFT", "stock", "D", 0.3, weight=0.20, eur_value=2000.0),
+        _make_holding("AAPL", "stock", "A", 0.9, weight=0.40, eur_value=4000.0, action="BUY - Analyse approfondie Python"),
+        _make_holding("MSFT", "stock", "D", 0.3, weight=0.20, eur_value=2000.0, action="SELL - Analyse approfondie Python"),
         _make_holding("VWCE", "etf", "B", 0.7, weight=0.30, eur_value=3000.0),
         _make_holding("BTC-USD", "crypto", "C", 0.5, weight=0.10, eur_value=1000.0),
     ]
@@ -108,7 +109,7 @@ def test_allocation_groups_ordered_by_class_weight_then_rows_by_weight() -> None
 def test_holdings_table_grouped_by_class_with_recommendation_counts() -> None:
     html = generate_holdings_analysis(_review().holdings)
     assert html.count('<details class="group"') == 3
-    # Stock group: AAPL (A -> BUY) + MSFT (D -> SELL).
+    # Stock group: AAPL decided BUY + MSFT decided SELL.
     assert "1 SELL" in html and "1 BUY" in html
     assert "2 positions" in html
     assert '<details class="group" open' not in html
