@@ -9,5 +9,5 @@ permissions:
   contents: read
 jobs:
   security:
-    uses: fjacquet/ci/.github/workflows/python-security.yml@v1.6.0
+    uses: fjacquet/ci/.github/workflows/python-security.yml@v1.6.1
     with: { python-version: "3.13" }
