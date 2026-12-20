@@ -40,7 +40,7 @@ def test_full_block_has_three_lines_and_caveat_first_on_page() -> None:
     block = _block(html)
     assert "VIX à 18,4 : marché normal." in block
     assert "L’indice monde est au-dessus de sa moyenne 200 jours (+4,2 % sur 3 mois)." in block
-    assert "62 % des titres de presse sur vos lignes sont positifs." in block
+    assert "Presse sur vos valeurs : 62 % de titres positifs parmi les titres tranchés (neutres exclus)." in block
     assert "Indicateurs de contexte, pas un signal d’achat ou de vente." in block
     assert html.index(_HEADING) < html.index("Où affecter le prochain versement")
 
@@ -48,7 +48,7 @@ def test_full_block_has_three_lines_and_caveat_first_on_page() -> None:
 def test_block_omits_missing_signals() -> None:
     block = _block(_page(MarketMood(vix=None, vix_label=None, above_200d=False, index_return_3m=None, bullish_share=None)))
     assert "L’indice monde est en dessous de sa moyenne 200 jours." in block
-    assert "VIX" not in block and "presse" not in block
+    assert "VIX" not in block and "Presse" not in block
 
 
 def test_block_absent_when_mood_is_none_or_empty() -> None:
@@ -59,3 +59,8 @@ def test_block_absent_when_mood_is_none_or_empty() -> None:
 def test_stress_wording_others_unchanged() -> None:
     assert "VIX à 38,0 : marché en stress." in _block(_page(MarketMood(vix=38.0, vix_label="stress")))
     assert "VIX à 12,0 : marché calme." in _block(_page(MarketMood(vix=12.0, vix_label="calme")))
+
+
+def test_vix_line_needs_label() -> None:
+    block = _block(_page(MarketMood(vix=18.0, above_200d=True)))
+    assert "VIX" not in block and "None" not in block

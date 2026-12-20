@@ -120,13 +120,13 @@ def _mood_block(market: MarketMood | None) -> str:
     if market is None:
         return ""
     lines = []
-    if market.vix is not None:
+    if market.vix is not None and market.vix_label is not None:
         lines.append(f"VIX à {market.vix:.1f}".replace(".", ",") + f" : marché {'en stress' if market.vix_label == 'stress' else market.vix_label}.")
     if market.above_200d is not None:
         trend = f" ({_pts(market.index_return_3m)} % sur 3 mois)" if market.index_return_3m is not None else ""
         lines.append(f"L’indice monde est {'au-dessus de' if market.above_200d else 'en dessous de'} sa moyenne 200 jours{trend}.")
     if market.bullish_share is not None:
-        lines.append(f"{round(market.bullish_share * 100)} % des titres de presse sur vos lignes sont positifs.")
+        lines.append(f"Presse sur vos valeurs : {round(market.bullish_share * 100)} % de titres positifs parmi les titres tranchés (neutres exclus).")
     if not lines:
         return ""
     body = "".join(f"<p>{line}</p>" for line in lines)

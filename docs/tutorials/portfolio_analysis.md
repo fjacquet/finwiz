@@ -161,7 +161,8 @@ Ce bloc, en tête de la page de décision, donne au plus trois indicateurs de
 contexte : le VIX avec son libellé (moins de 15 calme, 15 à 25 normal, 25 à 35
 tendu, 35 et plus stress), la position de l’indice monde (VWRA.L) par rapport à
 sa moyenne sur 200 jours avec son rendement sur 3 mois, et la part de titres de
-presse positifs sur vos lignes. Une ligne dont la donnée manque est omise ; sans
+presse positifs parmi les titres tranchés (les titres neutres sont exclus), sur
+vos valeurs, y compris celles simplement suivies. Une ligne dont la donnée manque est omise ; sans
 aucune donnée, le bloc disparaît. Ce sont des indicateurs de contexte, pas un
 signal d’achat ou de vente. La relecture locale n’affiche pas ce bloc.
 
