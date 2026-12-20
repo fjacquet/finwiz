@@ -197,13 +197,15 @@ def test_call_site_threads_portfolio_holdings_into_synthesis(mocker):
     mocker.patch.object(mixin, "_load_opportunity_shortlist", return_value=None)
     mocker.patch.object(mixin, "_read_live_cost_summary", return_value=None)
     mocker.patch.object(mixin, "_iter_enriched_records", return_value=iter([]))
-    mocker.patch("finwiz.reporting.python_report_generator.generate_python_report", return_value="output/report.html")
+    generate = mocker.patch("finwiz.reporting.python_report_generator.generate_python_report", return_value="output/report.html")
+    mocker.patch("finwiz.orchestrators.reporting.enrichment.collect_benchmark_gaps", return_value=["gap"])
 
     spy = mocker.spy(mixin, "_synthesize_portfolio_strategic")
 
     mixin._generate_python_report(portfolio_review, deep_analysis_results={})
 
     assert spy.call_args.kwargs["holdings"] == portfolio_review.holdings
+    assert generate.call_args.kwargs["benchmark_gaps"] == ["gap"]
 
 
 def test_programming_error_propagates_instead_of_being_logged_as_non_fatal(mocker):

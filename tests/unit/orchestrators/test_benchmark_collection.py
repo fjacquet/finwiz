@@ -79,3 +79,16 @@ def test_index_download_failure_returns_empty_list(mocker) -> None:
 def test_missing_own_series_skipped(mocker) -> None:
     mocker.patch.object(enrichment, "get_returns", side_effect=_fake_get_returns({"VWRA.L": _series(0.0005)}))
     assert collect_benchmark_gaps(_review(_holding("X", "USD"))) == []
+
+
+def test_crypto_uses_365_days(mocker) -> None:
+    mocker.patch.object(enrichment, "get_returns", side_effect=_fake_get_returns({"BTC-USD": _series(0.001), "VWRA.L": _series(0.0005)}))
+    spy = mocker.patch.object(enrichment, "benchmark_gap", wraps=enrichment.benchmark_gap)
+    collect_benchmark_gaps(_review(_holding("BTC-USD", "USD", asset_class="crypto")))
+    assert spy.call_args.args[-1] == 365
+
+
+def test_missing_index_skips_only_that_currency(mocker) -> None:
+    mocker.patch.object(enrichment, "get_returns", side_effect=_fake_get_returns({"AAA": _series(0.001), "BBB": _series(0.001), "VWRA.L": _series(0.0005)}))
+    gaps = collect_benchmark_gaps(_review(_holding("AAA", "USD"), _holding("BBB", "CHF")))
+    assert [g.ticker for g in gaps] == ["AAA"]

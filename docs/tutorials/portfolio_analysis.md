@@ -138,6 +138,17 @@ La synthèse est produite en Python à partir des résultats de l’exécution.
 Les notes servent à classer les dossiers à revoir. Un signal de vente issu
 de la note ne démontre ni une perte historique ni une surévaluation.
 
+### Lire le bloc « Vos lignes face à un ETF monde »
+
+Ce bloc compare chaque ligne notée à un ETF monde coté dans sa devise
+(VWRA.L, VWCE.DE, VWRL.SW ou VWRP.L). Les écarts sont des points de rendement
+cumulé sur 1, 3 et 5 ans : `+6,0` signifie six points de plus que l’indice,
+`−3,2` trois points et deux dixièmes de moins. Le tableau commence par le pire
+écart à 3 ans. Un tiret signale un historique insuffisant. La phrase de tête
+compte les lignes en retard sur 3 ans parmi celles qui ont une mesure. Un écart
+négatif déclenche une revue, pas un ordre. Sans données de marché, le bloc
+indique « Comparaison indisponible. ».
+
 ### Relecture locale
 
 Depuis la racine du projet, après une analyse complète, lancer la commande suivante.

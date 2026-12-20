@@ -138,6 +138,7 @@ class ReportEnrichmentMixin:
             holdings_insights=holdings_insights,
             opportunity_shortlist=opportunity_shortlist,
             cost_summary=cost_summary,
+            benchmark_gaps=collect_benchmark_gaps(portfolio_review),
         )
 
         self._write_posture_page(

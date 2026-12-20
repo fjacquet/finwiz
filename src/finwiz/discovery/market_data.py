@@ -178,7 +178,6 @@ def get_sectors(tickers: list[str], asset_class: str = "stock") -> dict[str, str
         return {}
 
     wanted = sorted({t.upper() for t in tickers if is_tradable(t)})
-
     out: dict[str, str | None] = {}
     missing: list[str] = []
     for t in wanted:
