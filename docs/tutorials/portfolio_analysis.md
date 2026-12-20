@@ -166,6 +166,14 @@ vos valeurs, y compris celles simplement suivies. Une ligne dont la donnée manq
 aucune donnée, le bloc disparaît. Ce sont des indicateurs de contexte, pas un
 signal d’achat ou de vente. La relecture locale n’affiche pas ce bloc.
 
+### Lire le bloc « À revoir en priorité »
+
+Ce bloc liste toutes les lignes notées D ou F, valorisées et à confiance élevée
+(plus de limite à trois). Sous chaque ligne, la meilleure piste de remplacement
+connue s’affiche avec son score face à celui de la ligne ; les lignes faibles
+sans piste sont nommées sous la liste. Une piste est un point de départ pour une
+revue, pas un ordre d’arbitrage. Les lignes en attente d’analyse n’y figurent pas.
+
 ### Relecture locale
 
 Depuis la racine du projet, après une analyse complète, lancer la commande suivante.
