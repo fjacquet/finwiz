@@ -1,10 +1,11 @@
 """Pure portfolio calculations. No provider, crew or filesystem access."""
 
 from collections import defaultdict
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from math import floor, isfinite, prod
+from operator import mul
 
-from finwiz.schemas.decisions import BenchmarkGap, CashFlow, Mandate, Valuation
+from finwiz.schemas.decisions import BenchmarkGap, CashFlow, Mandate, MarketMood, Valuation
 
 
 def allocate(values: dict[str, float], mandate: Mandate) -> tuple[dict[str, float], float, float]:
@@ -89,3 +90,23 @@ def benchmark_gap(ticker: str, benchmark: str, line: list[float], index: list[fl
             gap = prod(1 + r for r in line[-round(f * w_line) :]) - prod(1 + r for r in index[-round(f * w_index) :])
         gaps[years] = gap if gap is not None and isfinite(gap) else None
     return BenchmarkGap(ticker=ticker, benchmark=benchmark, gaps=gaps)
+
+
+def market_mood(vix: float | None, index_daily: list[float], bullish: int, bearish: int) -> MarketMood:
+    """Context signals; any non-finite input or result becomes None."""
+    vix = vix if vix is not None and isfinite(vix) else None
+    label = None if vix is None else "calme" if vix < 15 else "normal" if vix < 25 else "tendu" if vix < 35 else "stress"
+    above = None
+    if len(index_daily) >= 200:
+        levels = list(accumulate((1 + r for r in index_daily), mul, initial=1.0))
+        mean = sum(levels[-200:]) / 200
+        above = levels[-1] > mean if isfinite(mean) and isfinite(levels[-1]) else None
+    ret = prod(1 + r for r in index_daily[-63:]) - 1 if len(index_daily) >= 63 else None
+    total = bullish + bearish
+    return MarketMood(
+        vix=vix,
+        vix_label=label,
+        above_200d=above,
+        index_return_3m=ret if ret is not None and isfinite(ret) else None,
+        bullish_share=bullish / total if total and bullish >= 0 and bearish >= 0 else None,
+    )

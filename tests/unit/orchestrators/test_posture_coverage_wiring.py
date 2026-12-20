@@ -199,6 +199,7 @@ def test_call_site_threads_portfolio_holdings_into_synthesis(mocker):
     mocker.patch.object(mixin, "_iter_enriched_records", return_value=iter([]))
     generate = mocker.patch("finwiz.reporting.python_report_generator.generate_python_report", return_value="output/report.html")
     mocker.patch("finwiz.orchestrators.reporting.enrichment.collect_benchmark_gaps", return_value=["gap"])
+    mocker.patch("finwiz.orchestrators.reporting.enrichment.collect_market_mood", return_value="mood")
 
     spy = mocker.spy(mixin, "_synthesize_portfolio_strategic")
 
@@ -206,6 +207,7 @@ def test_call_site_threads_portfolio_holdings_into_synthesis(mocker):
 
     assert spy.call_args.kwargs["holdings"] == portfolio_review.holdings
     assert generate.call_args.kwargs["benchmark_gaps"] == ["gap"]
+    assert generate.call_args.kwargs["market"] == "mood"
 
 
 def test_programming_error_propagates_instead_of_being_logged_as_non_fatal(mocker):

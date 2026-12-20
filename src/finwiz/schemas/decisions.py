@@ -126,6 +126,16 @@ class BenchmarkGap(DecisionInput):
     gaps: dict[int, float | None]
 
 
+class MarketMood(DecisionInput):
+    """Context signals only: VIX, world index versus its 200-day mean, share of positive headlines."""
+
+    vix: float | None = None
+    vix_label: str | None = None
+    above_200d: bool | None = None
+    index_return_3m: float | None = None
+    bullish_share: float | None = None
+
+
 class DecisionInputs(DecisionInput):
     mandate: Mandate | None = None
     funds: dict[Text, Fund] = Field(default_factory=dict)
@@ -133,3 +143,4 @@ class DecisionInputs(DecisionInput):
     valuations: list[Valuation] = Field(default_factory=list)
     history: History | None = None
     benchmark_gaps: list[BenchmarkGap] = Field(default_factory=list)
+    market: MarketMood | None = None

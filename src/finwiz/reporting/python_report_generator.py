@@ -13,7 +13,7 @@ from typing import Any
 
 from finwiz.reporting.sections.common import score_summary
 from finwiz.reporting.sections.holdings import recommendation_counts
-from finwiz.schemas.decisions import BenchmarkGap, DecisionInputs
+from finwiz.schemas.decisions import BenchmarkGap, DecisionInputs, MarketMood
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 from finwiz.schemas.run_ledger import CoverageSummary, TrustBanner
 from finwiz.scoring.grading_system import REVIEW_GRADES
@@ -100,6 +100,7 @@ class PythonReportGenerator:
         opportunity_shortlist: Any = None,
         cost_summary: dict[str, Any] | None = None,
         benchmark_gaps: list[BenchmarkGap] | None = None,
+        market: MarketMood | None = None,
     ) -> str:
         """
         Generate comprehensive family financial plan HTML report.
@@ -158,7 +159,9 @@ class PythonReportGenerator:
         with open(report_path, "w", encoding="utf-8") as f:
             f.write(html_content)
 
-        (self.output_dir / "finwiz_decisions.html").write_text(decision_page(portfolio_review, DecisionInputs(benchmark_gaps=benchmark_gaps or [])), encoding="utf-8")
+        (self.output_dir / "finwiz_decisions.html").write_text(
+            decision_page(portfolio_review, DecisionInputs(benchmark_gaps=benchmark_gaps or [], market=market)), encoding="utf-8"
+        )
 
         generation_time = time.time() - start_time
 
@@ -464,6 +467,7 @@ def generate_python_report(
     opportunity_shortlist: Any = None,
     cost_summary: dict[str, Any] | None = None,
     benchmark_gaps: list[BenchmarkGap] | None = None,
+    market: MarketMood | None = None,
 ) -> str:
     """
     Convenience function to generate Python-based report.
@@ -487,4 +491,5 @@ def generate_python_report(
         opportunity_shortlist=opportunity_shortlist,
         cost_summary=cost_summary,
         benchmark_gaps=benchmark_gaps,
+        market=market,
     )

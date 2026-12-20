@@ -5,14 +5,15 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Iterator
+from math import isfinite
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from finwiz.analysis.fact_pack.render import to_rows
 from finwiz.discovery.market_data import get_returns
 from finwiz.orchestrators.reporting.data_loading import restore_fact_pack
-from finwiz.quantitative.decisions import benchmark_gap
-from finwiz.schemas.decisions import BenchmarkGap
+from finwiz.quantitative.decisions import benchmark_gap, market_mood
+from finwiz.schemas.decisions import BenchmarkGap, MarketMood
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 
 if TYPE_CHECKING:
@@ -43,6 +44,37 @@ def collect_benchmark_gaps(review: PortfolioReview) -> list[BenchmarkGap]:
             if (line := own.get(h.ticker.upper())) and (ref := index.get(benchmark.upper())):
                 gaps.append(benchmark_gap(h.ticker, benchmark, line, ref, 365 if asset_class == "crypto" else 252))
     return gaps
+
+
+def _fetch_vix() -> float | None:
+    """Last close of ^VIX, or None on any failure."""
+    try:
+        import yfinance as yf
+
+        close = float(yf.Ticker("^VIX").history(period="5d")["Close"].dropna().iloc[-1])
+    except Exception as e:
+        logger.warning("VIX fetch failed: %s", e)
+        return None
+    return close if isfinite(close) else None
+
+
+def collect_market_mood(holdings_sentiment: dict[str, dict] | None) -> MarketMood | None:
+    """VIX, world index trend and headline sentiment; None when no signal is available. Never raises."""
+    try:
+        index = get_returns(["VWRA.L"], "etf", period="1y").get("VWRA.L", [])
+    except Exception as e:
+        logger.warning("World index download failed: %s", e)
+        index = []
+
+    def count(key: str) -> int:
+        return sum(c for s in (holdings_sentiment or {}).values() if isinstance(s, dict) and isinstance(c := s.get(key), int) and c > 0)
+
+    try:
+        mood = market_mood(_fetch_vix(), index, count("bullish_count"), count("bearish_count"))
+    except Exception as e:
+        logger.warning("Market mood failed: %s", e)
+        return None
+    return mood if mood.model_dump(exclude_none=True) else None
 
 
 class ReportEnrichmentMixin:
@@ -139,6 +171,7 @@ class ReportEnrichmentMixin:
             opportunity_shortlist=opportunity_shortlist,
             cost_summary=cost_summary,
             benchmark_gaps=collect_benchmark_gaps(portfolio_review),
+            market=collect_market_mood(holdings_sentiment),
         )
 
         self._write_posture_page(
