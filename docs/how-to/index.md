@@ -22,14 +22,12 @@ How-to guides are **problem-oriented** recipes that show you how to accomplish s
 ### Performance Optimization
 
 - **[Batch Processing](BATCH_PROCESSING.md)** - High-performance portfolio analysis
-- **[Python Scoring Engine](PYTHON_SCORING_ENGINE.md)** - Deterministic scoring for speed
-- **[Performance Configuration](PERFORMANCE_CONFIGURATION.md)** - Advanced configuration
-- **[Performance Monitoring](PERFORMANCE_CONFIGURATION.md)** - Monitor and track performance
+- **[Python Scoring Engine](../explanations/PYTHON_SCORING_ENGINE.md)** - Deterministic scoring for speed
+- **[Performance](performance.md)** - Optimization modes, configuration and monitoring
 - **[Memory Management](MEMORY_MANAGEMENT.md)** - Optimize memory usage
 
 ### Analysis and Reporting
 
-- **[Deep Analysis Troubleshooting](deep_analysis_troubleshooting.md)** - Fix deep analysis issues
 - **[Template Configuration](template_configuration.md)** - Customize report templates
 
 ### Development
@@ -56,8 +54,8 @@ Start with these guides:
 Advanced usage guides:
 
 1. [Batch Processing](BATCH_PROCESSING.md)
-2. [Python Scoring Engine](PYTHON_SCORING_ENGINE.md)
-3. [Performance Configuration](PERFORMANCE_CONFIGURATION.md)
+2. [Python Scoring Engine](../explanations/PYTHON_SCORING_ENGINE.md)
+3. [Performance](performance.md)
 
 #### Developers
 
@@ -70,7 +68,7 @@ Development-focused guides:
 #### Getting Better Performance
 
 1. [Batch Processing](BATCH_PROCESSING.md) - 10-20x speedup
-2. [Python Scoring Engine](PYTHON_SCORING_ENGINE.md) - Deterministic scoring
+2. [Python Scoring Engine](../explanations/PYTHON_SCORING_ENGINE.md) - Deterministic scoring
 3. [Memory Management](MEMORY_MANAGEMENT.md) - Reduce memory usage
 
 #### Customizing FinWiz
@@ -80,7 +78,6 @@ Development-focused guides:
 #### Fixing Problems
 
 1. [Troubleshooting](troubleshooting.md) - General issues
-2. [Deep Analysis Troubleshooting](deep_analysis_troubleshooting.md) - Deep analysis problems
 
 ## How-To Guide Format
 

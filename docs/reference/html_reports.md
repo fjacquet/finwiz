@@ -31,6 +31,4 @@ Key entry points:
   (`_store_enriched_analysis()`) at analysis time.
 - `finwiz.reporting.css_styles.get_report_css()` — shared stylesheet.
 
-See [`docs/reference/integration/python_pipeline_integration.md`](integration/python_pipeline_integration.md)
-for how this fits into the flow, and [`docs/how-to/use_python_pipeline.md`](../how-to/use_python_pipeline.md)
-for running it.
+See [Deep Analysis](../explanations/deep_analysis.md) for how this fits into the flow.

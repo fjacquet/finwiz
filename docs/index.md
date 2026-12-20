@@ -59,7 +59,7 @@ Our documentation follows the [Diátaxis framework](https://diataxis.fr/) for cl
 
 - [Setup Environment](how-to/setup_environment.md) - Environment configuration
 - [Batch Processing](how-to/BATCH_PROCESSING.md) - High-performance portfolio analysis
-- [Python Scoring Engine](how-to/PYTHON_SCORING_ENGINE.md) - Deterministic scoring
+- [Python Scoring Engine](explanations/PYTHON_SCORING_ENGINE.md) - Deterministic scoring
 - [Template Configuration](how-to/template_configuration.md) - Customize reports
 
 ### 📖 [Reference](reference/index.md)
@@ -235,9 +235,8 @@ Professional-grade quantitative analysis framework:
 ### Key Features
 
 - [AI Minimalism](explanations/design_principles.md)
-- [Python Scoring Engine](how-to/PYTHON_SCORING_ENGINE.md)
+- [Python Scoring Engine](explanations/PYTHON_SCORING_ENGINE.md)
 - [Batch Processing](how-to/BATCH_PROCESSING.md)
-- [A+ Discovery](explanations/deep_analysis.md)
 
 ## System Requirements
 

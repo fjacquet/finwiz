@@ -565,5 +565,5 @@ This system enables FinWiz to scale from small portfolios to large institutional
 **Last Updated**: 2025-01-25
 **Related Documentation**:
 
-- [Performance Configuration Guide](PERFORMANCE_CONFIGURATION.md)
-- [Python Scoring Engine Documentation](PYTHON_SCORING_ENGINE.md)
+- [Performance Configuration Guide](performance.md)
+- [Python Scoring Engine Documentation](../explanations/PYTHON_SCORING_ENGINE.md)

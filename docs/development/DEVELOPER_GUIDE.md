@@ -1553,7 +1553,7 @@ The repo's other workflows are `docs.yml`, `extra-checks.yml`, `release.yml`,
 ## Additional Resources
 
 - [Operations Guide](../how-to/OPERATIONS_GUIDE.md) - Deployment, operations, and migration
-- [API Reference](../reference/API_REFERENCE.md) - API documentation
+- [API Reference](../reference/api/index.md) - API documentation
 - [Architecture Overview](../explanations/ARCHITECTURE.md) - System design
 - [Testing Guide](#testing) - Testing best practices
 

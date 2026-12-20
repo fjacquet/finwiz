@@ -422,9 +422,7 @@ Deep analysis merge complete: 5/5 holdings successfully merged with actual analy
 grep "crew_complete" logs/finwiz.log
 
 # Expected output:
-# {"crew": "StockCrew", "event": "crew_complete", "duration": 45.2}
-# {"crew": "ETFCrew", "event": "crew_complete", "duration": 38.5}
-# {"crew": "CryptoCrew", "event": "crew_complete", "duration": 42.1}
+# {"crew": "DeepAnalysisCrew", "event": "crew_complete", "duration": 45.2}
 ```
 
 #### Step 2: Verify Data Storage
@@ -837,7 +835,7 @@ def test_data_quality():
 ## Related Documentation
 
 - **[Data Quality and Flow Guide](DATA_QUALITY_AND_FLOW_GUIDE.md)**: Comprehensive data quality standards
-- **[API Reference](../reference/API_REFERENCE.md)**: Data quality component API documentation
+- **[API Reference](../reference/api/index.md)**: Data quality component API documentation
 - **[Developer Guide](../development/DEVELOPER_GUIDE.md)**: Development standards and patterns
 - **[Architecture Guide](ARCHITECTURE.md)**: System architecture overview
 
