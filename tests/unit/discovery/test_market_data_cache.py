@@ -62,3 +62,12 @@ def test_sectors_none_is_cached_not_refetched(mocker) -> None:
     fetch = mocker.patch.object(market_data, "_fetch_sectors", return_value={"BTC": "ShouldNotBeUsed"})
     assert market_data.get_sectors(["BTC"]) == {"BTC": None}  # disk membership wins
     fetch.assert_not_called()
+
+
+def test_returns_cache_is_period_aware(mocker) -> None:
+    fetch = mocker.patch.object(market_data, "_download_returns", return_value={"AAPL": [0.1]})
+    market_data.get_returns(["AAPL"], period="6mo")
+    fetch.return_value = {"AAPL": [0.1, 0.2, 0.3]}
+    assert market_data.get_returns(["AAPL"], period="5y") == {"AAPL": [0.1, 0.2, 0.3]}
+    assert fetch.call_count == 2
+    assert market_data.get_returns(["AAPL"], period="6mo") == {"AAPL": [0.1]}

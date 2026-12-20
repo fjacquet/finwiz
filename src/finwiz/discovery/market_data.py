@@ -83,11 +83,16 @@ def get_returns(
         return {}
 
     wanted = sorted({t.upper() for t in tickers if is_tradable(t)})
+
+    def key(t: str) -> str:
+        # Default period keeps the bare-ticker key so existing caches stay valid.
+        return t if period == "6mo" else f"{t}@{period}"
+
     out: dict[str, list[float]] = {}
     missing: list[str] = []
     for t in wanted:
-        if t in _returns_memo:
-            out[t] = _returns_memo[t]
+        if key(t) in _returns_memo:
+            out[t] = _returns_memo[key(t)]
         else:
             missing.append(t)
 
@@ -95,7 +100,7 @@ def get_returns(
         disk = _load_cache("returns")
         still_missing: list[str] = []
         for t in missing:
-            cached = disk.get(t)
+            cached = disk.get(key(t))
             if isinstance(cached, list):
                 try:
                     series = [float(x) for x in cached]
@@ -104,7 +109,7 @@ def get_returns(
                     # than aborting get_returns() and breaking the fail-soft path.
                     still_missing.append(t)
                     continue
-                _returns_memo[t] = series
+                _returns_memo[key(t)] = series
                 out[t] = series
             else:
                 still_missing.append(t)
@@ -114,10 +119,10 @@ def get_returns(
             disk_update = dict(disk)
             for t in still_missing:
                 series = fetched.get(t, [])
-                _returns_memo[t] = series
+                _returns_memo[key(t)] = series
                 if series:
                     out[t] = series
-                    disk_update[t] = series
+                    disk_update[key(t)] = series
             _save_cache("returns", disk_update)
 
     return out
@@ -173,6 +178,7 @@ def get_sectors(tickers: list[str], asset_class: str = "stock") -> dict[str, str
         return {}
 
     wanted = sorted({t.upper() for t in tickers if is_tradable(t)})
+
     out: dict[str, str | None] = {}
     missing: list[str] = []
     for t in wanted:
