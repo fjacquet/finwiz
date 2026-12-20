@@ -138,6 +138,23 @@ La synthèse est produite en Python à partir des résultats de l’exécution.
 Les notes servent à classer les dossiers à revoir. Un signal de vente issu
 de la note ne démontre ni une perte historique ni une surévaluation.
 
+### Trier et copier le tableau des positions
+
+Le tableau des positions est ouvert par défaut. Les lignes détenues (avec une
+quantité dans le CSV) sont en gras ; les autres sont des valeurs suivies.
+`Δ Objectif` et `Δ Protection` donnent l’écart entre le seuil et le cours, en
+pourcentage du cours : `+4,37 %` place l’objectif 4,37 % au-dessus, `−0,83 %`
+place la protection 0,83 % en dessous. Un écart minuscule signale un seuil
+technique très serré, pas une opportunité. La date des cours figure dans la
+phrase d’introduction.
+Chaque titre noté renvoie à sa page détaillée
+(`output/<classe>/<TICKER>_report.html`) ; une ligne en attente n’a pas de lien.
+
+Un clic sur un en-tête trie chaque tableau de la page, un second clic inverse
+l’ordre ; les lignes sans valeur (« — ») restent en bas. Le bouton « Copier le
+tableau » copie l’en-tête et les lignes visibles, séparés par des tabulations,
+avec un signe moins ASCII : le collage dans un tableur donne une colonne par champ.
+
 ### Lire le bloc « Vos lignes face à un ETF monde »
 
 Ce bloc compare chaque ligne détenue et notée (une valeur simplement suivie,

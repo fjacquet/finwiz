@@ -3,6 +3,7 @@
 from html import escape
 
 from finwiz.quantitative.decisions import allocate, compare_history, exposure, fair_values
+from finwiz.reporting.sections.holdings import _get_deep_analysis_link
 from finwiz.reporting.sections.portfolio_summary import _fmt_eur
 from finwiz.schemas.decisions import BenchmarkGap, DecisionInputs, MarketMood
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
@@ -41,7 +42,7 @@ def _allocation(review: PortfolioReview, inputs: DecisionInputs, concentration: 
     ]
     warning = f"À préciser avant toute opération — {', '.join(missing)}." if missing else f"Fiscalité à vérifier — {escape(mandate.tax_constraints or '')}."
     return f"""Simulation par poche sur {mandate.contribution_eur:,.2f} €. {warning}
-    <table><tr><th>Poche</th><th>Avant</th><th>Cible</th><th>Apport</th><th>Après</th></tr>{rows}</table>
+    <table><thead><tr><th>Poche</th><th>Avant</th><th>Cible</th><th>Apport</th><th>Après</th></tr></thead><tbody>{rows}</tbody></table>
     Frais {fees:.2f} € · Liquidités conservées {cash:.2f} € dont réserve {mandate.reserve_eur:.2f} €.
     Poids hors liquidités. Alternative possible — conserver le versement jusqu’à la prochaine revue."""
 
@@ -139,11 +140,13 @@ def _benchmark_block(review: PortfolioReview, gaps: list[BenchmarkGap]) -> str:
     if not gaps:
         return f"<p>Comparaison indisponible.</p>{note}"
     grades = {h.ticker.upper(): h.grade for h in review.holdings}
+    held = {h.ticker.upper() for h in review.holdings if h.quantity is not None}
+    by_ticker = {h.ticker.upper(): h for h in review.holdings}
     ranked = sorted(gaps, key=lambda g: (g.gaps.get(3) is None, g.gaps.get(3) or 0.0))
     known = [g.gaps[3] for g in ranked if g.gaps.get(3) is not None]
     behind = sum(v < 0 for v in known)
     rows = "".join(
-        f"<tr><td>{escape(g.ticker)}</td><td>{escape(grades.get(g.ticker.upper(), '—'))}</td><td>{escape(g.benchmark)}</td>"
+        f"<tr{_own(g.ticker.upper() in held)}><td>{_ticker(by_ticker.get(g.ticker.upper()), g.ticker)}</td><td>{escape(grades.get(g.ticker.upper(), '—'))}</td><td>{escape(g.benchmark)}</td>"
         + "".join(f"<td>{_pts(g.gaps.get(y))}</td>" for y in (1, 3, 5))
         + "</tr>"
         for g in ranked
@@ -160,18 +163,64 @@ def _benchmark_block(review: PortfolioReview, gaps: list[BenchmarkGap]) -> str:
     <table><thead><tr><th>Titre</th><th>Note</th><th>Indice</th><th>Écart 1 an</th><th>3 ans</th><th>5 ans</th></tr></thead><tbody>{rows}</tbody></table>{note}"""
 
 
+def _ticker(h: HoldingDecision | None, ticker: str) -> str:
+    """Link a graded line to its detailed report; a pending line has none to link to."""
+    if h is None or h.grade == "N/A":
+        return escape(ticker)
+    return f'<a href="{escape(_get_deep_analysis_link(h.ticker, h.asset_class))}">{escape(ticker)}</a>'
+
+
+def _own(held: bool) -> str:
+    return ' class="own"' if held else ""
+
+
+def _fr(value: float) -> str:
+    return f"{value:,.4f}".replace(",", "\u202f").replace(".", ",")
+
+
+def _gap(target: float | None, price: float | None) -> str:
+    """Distance from the price to a threshold, in percent of the price."""
+    if target is None or not price:
+        return "<td>—</td>"
+    gap = round((target - price) / price * 100, 4)
+    shown = f"{abs(gap):.2f}".replace(".", ",")
+    return f'<td data-v="{gap}" class="{"up" if gap > 0 else "down"}">{"+" if gap > 0 else "−"}{shown} %</td>'
+
+
+def _shown_targets(h: HoldingDecision) -> bool:
+    return bool(h.price_targets and h.grade != "N/A" and not h.has_currency_conflict)
+
+
 def _price_row(h: HoldingDecision) -> str:
     targets = h.price_targets
-    cells = "<td>—</td>" * 4
+    cells = "<td>—</td>" * 6
     if h.has_currency_conflict:
-        cells = '<td colspan="4">Devise à vérifier</td>'
-    elif targets and h.grade != "N/A":
-        quote = escape(str(targets.currency))
-        cells = f"<td>{targets.data_as_of:%d.%m.%Y}</td>"
-        for value in (targets.current_price, targets.buy_target_primary, targets.sell_target_primary):
-            cells += f"<td>{value:,.4f} {quote}</td>" if value is not None else "<td>—</td>"
+        cells = '<td colspan="6">Devise à vérifier</td>'
+    elif targets and _shown_targets(h):
+        price = targets.current_price
+        cells = f"<td>{escape(str(targets.currency))}</td>"
+        for value in (price, targets.buy_target_primary):
+            cells += f'<td data-v="{value}">{_fr(value)}</td>' if value is not None else "<td>—</td>"
+        cells += _gap(targets.buy_target_primary, price)
+        value = targets.sell_target_primary
+        cells += (f'<td data-v="{value}">{_fr(value)}</td>' if value is not None else "<td>—</td>") + _gap(value, price)
     grade = escape(h.grade) if h.grade != "N/A" else "En attente"
-    return f"<tr><td>{escape(h.ticker)}</td><td>{escape(h.asset_class)}</td><td>{grade}</td><td>{_fmt_eur(h.eur_value)}</td>{cells}</tr>"
+    value = f'<td data-v="{h.eur_value}">{_fmt_eur(h.eur_value)}</td>' if h.eur_value is not None else "<td>—</td>"
+    return f"<tr{_own(h.quantity is not None)}><td>{_ticker(h, h.ticker)}</td><td>{escape(h.asset_class)}</td><td>{grade}</td>{value}{cells}</tr>"
+
+
+def _positions_intro(holdings: list[HoldingDecision]) -> str:
+    """One quote date (or range) for the whole table, and the held-line convention."""
+    held = sum(h.quantity is not None for h in holdings)
+    lead = f"<b>En gras</b> — {held} {'ligne détenue' if held == 1 else 'lignes détenues'} ; les autres sont suivies sans quantité. " if held else ""
+    dates = sorted({h.price_targets.data_as_of.date() for h in holdings if h.price_targets and _shown_targets(h)})
+    if not dates:
+        when = ""
+    elif len(dates) == 1:
+        when = f"Cours de référence au {dates[0]:%d.%m.%Y}. "
+    else:
+        when = f"Cours de référence du {dates[0]:%d.%m.%Y} au {dates[-1]:%d.%m.%Y}. "
+    return f"<p>{lead}{when}Δ = écart au cours en % du cours. L’objectif est un scénario à 3–6 mois. La protection déclenche une revue. Aucun des deux ne constitue un ordre.</p>"
 
 
 def _priority_items(priorities: list[HoldingDecision], low_confidence: list[HoldingDecision]) -> str:
@@ -198,6 +247,40 @@ def _priority_items(priorities: list[HoldingDecision], low_confidence: list[Hold
     if len(bare) < len(priorities):
         after_list += "<p><small>Une piste est un point de départ pour une revue, pas un ordre d’arbitrage.</small></p>"
     return ("<ul>" + items + "</ul>" if items else "Aucune position prioritaire identifiée.") + after_list
+
+
+# Sort any table by a header click (numbers by data-v when present), copy it as tab-separated text
+# with an ASCII minus (not U+2212), so a spreadsheet reads a negative gap as a number.
+_TABLE_SCRIPT = """<script>
+document.querySelectorAll("table").forEach(t => {
+  const head = t.tHead.rows[0], body = t.tBodies[0];
+  const key = c => {
+    if (c.dataset.v !== undefined) return +c.dataset.v;
+    const n = c.textContent.replace(/[\\s\u202f€%]/g, "").replace("−", "-").replace(",", ".");
+    return n !== "" && !isNaN(n) ? +n : c.textContent.trim();
+  };
+  [...head.cells].forEach((th, i) => th.addEventListener("click", () => {
+    const dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+    [...head.cells].forEach(h => h.removeAttribute("aria-sort"));
+    th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending");
+    [...body.rows].sort((a, b) => {
+      const x = a.cells[i] ? key(a.cells[i]) : "", y = b.cells[i] ? key(b.cells[i]) : "";
+      if (typeof x === "number" && typeof y === "number") return dir * (x - y);
+      if (typeof x === "number") return -1;  // text ("—") always last
+      if (typeof y === "number") return 1;
+      return dir * String(x).localeCompare(String(y), "fr");
+    }).forEach(r => body.appendChild(r));
+  }));
+  const button = document.createElement("button");
+  button.className = "copy";
+  button.textContent = "Copier le tableau";
+  button.onclick = () => {
+    const text = [head, ...body.rows].map(r => [...r.cells].map(c => c.textContent.trim().replaceAll("−", "-")).join("\\t")).join("\\n");
+    navigator.clipboard.writeText(text).then(() => { button.textContent = "Copié ✓"; setTimeout(() => { button.textContent = "Copier le tableau"; }, 1500); });
+  };
+  t.before(button);
+});
+</script>"""
 
 
 def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None, *, provenance: str = "") -> str:
@@ -239,7 +322,10 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     header,article,details{{background:white;border-radius:12px;padding:1.1rem;margin-bottom:1rem;overflow:auto}}
     header{{background:#123746;color:white}}h1,h2,p{{margin:.4em 0}}h1{{font-size:2rem}}h2{{font-size:1.15rem;color:#006857}}
     main{{display:grid;grid-template-columns:1fr 1fr;gap:1rem}}small{{font-size:.9rem}}summary{{cursor:pointer;font-weight:650}}
-    table{{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}}td,th{{padding:.5rem;text-align:right;border-bottom:1px solid #d6e2df}}
+    table{{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.85rem}}td,th{{padding:.35rem .3rem;text-align:right;border-bottom:1px solid #d6e2df}}
+    td{{white-space:nowrap}}th{{cursor:pointer;user-select:none;vertical-align:bottom}}th[aria-sort=ascending]::after{{content:" ▲"}}th[aria-sort=descending]::after{{content:" ▼"}}
+    tr.own td{{font-weight:700}}td.up{{color:#0a7a4a}}td.down{{color:#b3261e}}
+    .copy{{float:right;font:inherit;font-size:.85rem;padding:.2rem .6rem;border:1px solid #9bb;border-radius:6px;background:#f6faf9;cursor:pointer}}
     td:first-child,th:first-child{{text-align:left}}@media(max-width:760px){{main{{display:block}}}}@media print{{article{{break-inside:avoid}}}}
     </style><header>FINWIZ &nbsp; / &nbsp; {review.as_of:%d.%m.%Y} &nbsp; / &nbsp; Valorisation en EUR · Devise du portefeuille {escape(review.base_currency)}
     <h1>{_fmt_eur(total if len(holdings) > len(unpriced) else None)} · {"sous-total valorisé" if unpriced else "portefeuille"}</h1>
@@ -258,7 +344,7 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     Pour un portefeuille mixte, pondérer les références par poche. Avant d’ajouter un ETF, comparer les doublons, les frais et l’écart de suivi avec le fonds déjà détenu.{_fund_options(inputs)}</article>
     <article><h2>Vos lignes face à un ETF monde</h2>{_benchmark_block(review, inputs.benchmark_gaps)}</article>
     <article><h2>Prix et performance</h2>{_metrics(inputs)}</article>
-    <details><summary>Voir les {len(holdings)} positions et leurs seuils techniques</summary>
-    <p>La date correspond aux cours de référence. L’objectif est un scénario à 3–6 mois. La protection déclenche une revue. Aucun des deux ne constitue un ordre.</p>
-    <table><thead><tr><th>Titre</th><th>Classe</th><th>Note</th><th>Valeur</th><th>Date</th><th>Cours</th><th>Objectif</th><th>Protection</th></tr></thead>
-    <tbody>{"".join(_price_row(h) for h in ranked)}</tbody></table></details><footer><small>{escape(provenance)}</small></footer></html>"""
+    <details open><summary>Voir les {len(holdings)} positions et leurs seuils techniques</summary>
+    {_positions_intro(holdings)}
+    <table><thead><tr><th>Titre</th><th>Classe</th><th>Note</th><th>Valeur</th><th>Devise</th><th>Cours</th><th>Objectif</th><th>Δ Objectif</th><th>Protection</th><th>Δ Protection</th></tr></thead>
+    <tbody>{"".join(_price_row(h) for h in ranked)}</tbody></table></details><footer><small>{escape(provenance)}</small></footer>{_TABLE_SCRIPT}</html>"""
