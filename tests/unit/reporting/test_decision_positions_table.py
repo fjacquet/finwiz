@@ -66,8 +66,8 @@ def test_missing_threshold_has_no_gap() -> None:
 def test_held_lines_are_marked_and_watched_values_are_not() -> None:
     review = _review(_holding("HELD", 10, 1000.0), _holding("SEEN", None, None))
     html = decision_page(review, DecisionInputs(benchmark_gaps=[BenchmarkGap(ticker="HELD", benchmark="VWRA.L", gaps={1: 0.01, 3: 0.02, 5: None})]))
-    assert html.count('<tr class="own"><td><a href="stock/HELD_report.html">HELD</a></td>') == 2
-    assert '<tr><td><a href="stock/SEEN_report.html">SEEN</a></td>' in _table(html)
+    assert html.count('<tr class="own"><td><a href="stock/HELD_report.html">HELD</a><a class="yf"') == 2
+    assert '<tr><td><a href="stock/SEEN_report.html">SEEN</a><a class="yf"' in _table(html)
     assert "1 lignes détenues" not in html and "1 ligne détenue" in html
 
 
@@ -92,5 +92,13 @@ def test_graded_tickers_link_to_their_detailed_report_and_pending_ones_do_not() 
     pending["grade"] = "N/A"
     review = _review(_holding("AAA", 10, 1000.0), pending)
     html = decision_page(review, DecisionInputs(benchmark_gaps=[BenchmarkGap(ticker="AAA", benchmark="VWRA.L", gaps={1: 0.01, 3: 0.02, 5: None})]))
-    assert html.count('<td><a href="stock/AAA_report.html">AAA</a></td>') == 2
-    assert "<td>WAIT</td>" in _table(html) and "WAIT_report" not in html
+    assert html.count('<td><a href="stock/AAA_report.html">AAA</a><a class="yf"') == 2
+    assert '<td>WAIT<a class="yf"' in _table(html) and "WAIT_report" not in html
+
+
+def test_every_ticker_links_to_yahoo_finance_without_changing_copied_text() -> None:
+    pending = _holding("^GSPC", 10, 500.0)
+    pending["grade"] = "N/A"
+    table = _table(decision_page(_review(_holding("AAA", 10, 1000.0), pending)))
+    assert '<a class="yf" href="https://finance.yahoo.com/quote/AAA" target="_blank" rel="noopener" title="AAA sur Yahoo Finance" aria-label="AAA sur Yahoo Finance"></a>' in table
+    assert 'href="https://finance.yahoo.com/quote/%5EGSPC"' in table

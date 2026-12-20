@@ -1,6 +1,7 @@
 """Standalone French decision brief. All financial inputs come from the caller."""
 
 from html import escape
+from urllib.parse import quote
 
 from finwiz.quantitative.decisions import allocate, compare_history, exposure, fair_values
 from finwiz.reporting.sections.holdings import _get_deep_analysis_link
@@ -164,10 +165,13 @@ def _benchmark_block(review: PortfolioReview, gaps: list[BenchmarkGap]) -> str:
 
 
 def _ticker(h: HoldingDecision | None, ticker: str) -> str:
-    """Link a graded line to its detailed report; a pending line has none to link to."""
+    """Link a graded line to its detailed report (a pending line has none), and every line to Yahoo Finance."""
+    label = escape(f"{ticker} sur Yahoo Finance")
+    # The arrow comes from CSS, so sorting and "Copier le tableau" still read the bare ticker.
+    yahoo = f'<a class="yf" href="https://finance.yahoo.com/quote/{quote(ticker, safe="")}" target="_blank" rel="noopener" title="{label}" aria-label="{label}"></a>'
     if h is None or h.grade == "N/A":
-        return escape(ticker)
-    return f'<a href="{escape(_get_deep_analysis_link(h.ticker, h.asset_class))}">{escape(ticker)}</a>'
+        return escape(ticker) + yahoo
+    return f'<a href="{escape(_get_deep_analysis_link(h.ticker, h.asset_class))}">{escape(ticker)}</a>{yahoo}'
 
 
 def _own(held: bool) -> str:
@@ -324,7 +328,7 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     main{{display:grid;grid-template-columns:1fr 1fr;gap:1rem}}small{{font-size:.9rem}}summary{{cursor:pointer;font-weight:650}}
     table{{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.85rem}}td,th{{padding:.35rem .3rem;text-align:right;border-bottom:1px solid #d6e2df}}
     td{{white-space:nowrap}}th{{cursor:pointer;user-select:none;vertical-align:bottom}}th[aria-sort=ascending]::after{{content:" ▲"}}th[aria-sort=descending]::after{{content:" ▼"}}
-    tr.own td{{font-weight:700}}td.up{{color:#0a7a4a}}td.down{{color:#b3261e}}
+    tr.own td{{font-weight:700}}a.yf{{text-decoration:none;margin-left:.25em;font-weight:400}}a.yf::after{{content:"↗"}}td.up{{color:#0a7a4a}}td.down{{color:#b3261e}}
     .copy{{float:right;font:inherit;font-size:.85rem;padding:.2rem .6rem;border:1px solid #9bb;border-radius:6px;background:#f6faf9;cursor:pointer}}
     td:first-child,th:first-child{{text-align:left}}@media(max-width:760px){{main{{display:block}}}}@media print{{article{{break-inside:avoid}}}}
     </style><header>FINWIZ &nbsp; / &nbsp; {review.as_of:%d.%m.%Y} &nbsp; / &nbsp; Valorisation en EUR · Devise du portefeuille {escape(review.base_currency)}

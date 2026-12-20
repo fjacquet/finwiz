@@ -149,6 +149,8 @@ technique très serré, pas une opportunité. La date des cours figure dans la
 phrase d’introduction.
 Chaque titre noté renvoie à sa page détaillée
 (`output/<classe>/<TICKER>_report.html`) ; une ligne en attente n’a pas de lien.
+La flèche ↗ à côté de chaque titre ouvre sa cotation sur Yahoo Finance dans un
+nouvel onglet ; elle n’entre ni dans le tri ni dans la copie.
 
 Un clic sur un en-tête trie chaque tableau de la page, un second clic inverse
 l’ordre ; les lignes sans valeur (« — ») restent en bas. Le bouton « Copier le
