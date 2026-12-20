@@ -103,5 +103,5 @@ def test_gap_rounding_to_zero_has_no_sign() -> None:
 
 def test_note_column_matches_ticker_case_insensitively() -> None:
     block = _block(_page([_g("aaa", 0.01), _g("ZZZ", 0.02)], "AAA"))
-    assert "<td>aaa</td><td>C</td>" in block
-    assert "<td>ZZZ</td><td>—</td>" in block
+    assert '<td><a href="stock/AAA_report.html">aaa</a><a class="yf"' in block
+    assert '<td>ZZZ<a class="yf"' in block

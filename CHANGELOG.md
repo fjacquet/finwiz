@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Decision page: every table sorts on a header click and has a « Copier le tableau » button (tab-separated, ASCII minus, pastes as columns). The positions table is open by default, adds `Δ Objectif` and `Δ Protection` (gap to the price, in % of the price), puts the currency in its own column and prices in French format, moves the quote date into its intro, and shows held lines (CSV `Quantity`) in bold, also in « Vos lignes face à un ETF monde ». Graded tickers in both tables link to their detailed report, and every ticker has a ↗ link to its Yahoo Finance quote (CSS arrow, so sorting and copying still read the bare ticker).
 - `make clean` now removes tool caches only (also `.hypothesis`, `.coverage`, `coverage.xml`, `site/`, `.dmypy.json`) and no longer walks `.venv`. It no longer deletes `output/` or the fact-pack and analysis caches: use `make clean-output`, `make clean-cache` or `make clean-all` (`cache/research` is always kept).
 
 ## [5.20.0] - 2026-12-20

@@ -267,7 +267,7 @@ def test_decision_page_is_repeatable_and_suppresses_conflicting_currency() -> No
     assert "0.680" in html
     assert "MSFT" in html and "non estimables" in html
     stock.native_currency = "USD"
-    assert "123.4500 USD" in decision_page(review)
+    assert '<td>USD</td><td data-v="100.0">100,0000</td><td data-v="123.45">123,4500</td>' in decision_page(review)
 
 
 def test_allocation_blocks_missing_prices_and_escapes_untrusted_text() -> None:
@@ -279,7 +279,8 @@ def test_allocation_blocks_missing_prices_and_escapes_untrusted_text() -> None:
     mandate = Mandate(contribution_eur=100, reserve_eur=20, fee_eur=1, targets={name: 1}, sleeves={h.ticker: name for h in review.holdings})
     inputs = DecisionInputs(mandate=mandate)
     html = decision_page(review, inputs)
-    assert "79.00 €" in html and "<script>" not in html
+    # The page carries exactly one script of its own; an injected name stays escaped.
+    assert "79.00 €" in html and "&lt;script&gt;" in html and html.count("<script>") == 1
     review.holdings[0].eur_value = None
     assert "Simulation suspendue" in decision_page(review, inputs)
 
@@ -303,6 +304,6 @@ def test_four_instruments_reconcile_in_both_reports(tmp_path) -> None:
     detail = (tmp_path / "finwiz_family_financial_plan.html").read_text()
     assert "2/4 valorisées" in summary and "3/4 notées" in summary
     assert "Analyse en attente — MSFT" in summary
-    assert summary.count("115.0000 USD") == summary.count("92.0000 USD") == 2
+    assert summary.count('<td data-v="115.0">115,0000</td>') == summary.count('<td data-v="92.0">92,0000</td>') == 2
     assert detail.count("115.00 USD") == detail.count("92.00 USD") == 2
     assert "0 SELL" in detail and "finwiz_decisions.html" in detail
