@@ -120,9 +120,16 @@ class History(DecisionInput):
         return self
 
 
+class BenchmarkGap(DecisionInput):
+    ticker: Text
+    benchmark: Text
+    gaps: dict[int, float | None]
+
+
 class DecisionInputs(DecisionInput):
     mandate: Mandate | None = None
     funds: dict[Text, Fund] = Field(default_factory=dict)
     options: list[FundOption] = Field(default_factory=list)
     valuations: list[Valuation] = Field(default_factory=list)
     history: History | None = None
+    benchmark_gaps: list[BenchmarkGap] = Field(default_factory=list)

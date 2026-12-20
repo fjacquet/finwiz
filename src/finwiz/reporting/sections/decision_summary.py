@@ -4,7 +4,7 @@ from html import escape
 
 from finwiz.quantitative.decisions import allocate, compare_history, exposure, fair_values
 from finwiz.reporting.sections.portfolio_summary import _fmt_eur
-from finwiz.schemas.decisions import DecisionInputs
+from finwiz.schemas.decisions import BenchmarkGap, DecisionInputs
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 from finwiz.scoring.grading_system import REVIEW_GRADES
 
@@ -108,6 +108,40 @@ def _metrics(inputs: DecisionInputs) -> str:
     return "".join(parts)
 
 
+def _pts(gap: float | None) -> str:
+    if gap is None:
+        return "—"
+    points = round(gap * 100, 1) + 0.0  # round first: a value that rounds to zero carries no sign
+    return (f"{points:+.1f}" if points else "0.0").replace("-", "−").replace(".", ",")
+
+
+def _benchmark_block(review: PortfolioReview, gaps: list[BenchmarkGap]) -> str:
+    """Holdings versus a world ETF: worst 3-year gap first, rows without one last."""
+    note = "<p><small>Écarts en points de rendement cumulé. Une performance passée ne prédit pas la suivante. Un écart négatif déclenche une revue, pas un ordre.</small></p>"
+    if not gaps:
+        return f"<p>Comparaison indisponible.</p>{note}"
+    grades = {h.ticker.upper(): h.grade for h in review.holdings}
+    ranked = sorted(gaps, key=lambda g: (g.gaps.get(3) is None, g.gaps.get(3) or 0.0))
+    known = [g.gaps[3] for g in ranked if g.gaps.get(3) is not None]
+    behind = sum(v < 0 for v in known)
+    rows = "".join(
+        f"<tr><td>{escape(g.ticker)}</td><td>{escape(grades.get(g.ticker.upper(), '—'))}</td><td>{escape(g.benchmark)}</td>"
+        + "".join(f"<td>{_pts(g.gaps.get(y))}</td>" for y in (1, 3, 5))
+        + "</tr>"
+        for g in ranked
+    )
+    if not known:
+        head = "Aucune ligne n’a 3 ans d’historique comparable."
+    elif behind == 0:
+        head = f"Aucune ligne sur {len(known)} ne fait moins bien que l’indice sur 3 ans."
+    elif behind == 1:
+        head = f"1 ligne sur {len(known)} fait moins bien que l’indice sur 3 ans."
+    else:
+        head = f"{behind} lignes sur {len(known)} font moins bien que l’indice sur 3 ans."
+    return f"""<p>{head}</p>
+    <table><thead><tr><th>Titre</th><th>Note</th><th>Indice</th><th>Écart 1 an</th><th>3 ans</th><th>5 ans</th></tr></thead><tbody>{rows}</tbody></table>{note}"""
+
+
 def _price_row(h: HoldingDecision) -> str:
     targets = h.price_targets
     cells = "<td>—</td>" * 4
@@ -180,6 +214,7 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     <article><h2>Quel indice comparer ?</h2>{"Référence choisie — " + escape(benchmark) + "." if benchmark else "Référence à choisir selon le mandat."}
     <p>Actions mondiales avec émergents — MSCI ACWI ou FTSE All-World. Marchés développés — MSCI World. Actions américaines — S&amp;P 500.</p>
     Pour un portefeuille mixte, pondérer les références par poche. Avant d’ajouter un ETF, comparer les doublons, les frais et l’écart de suivi avec le fonds déjà détenu.{_fund_options(inputs)}</article>
+    <article><h2>Vos lignes face à un ETF monde</h2>{_benchmark_block(review, inputs.benchmark_gaps)}</article>
     <article><h2>Prix et performance</h2>{_metrics(inputs)}</article>
     <details><summary>Voir les {len(holdings)} positions et leurs seuils techniques</summary>
     <p>La date correspond aux cours de référence. L’objectif est un scénario à 3–6 mois. La protection déclenche une revue. Aucun des deux ne constitue un ordre.</p>

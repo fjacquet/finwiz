@@ -9,13 +9,40 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from finwiz.analysis.fact_pack.render import to_rows
+from finwiz.discovery.market_data import get_returns
 from finwiz.orchestrators.reporting.data_loading import restore_fact_pack
+from finwiz.quantitative.decisions import benchmark_gap
+from finwiz.schemas.decisions import BenchmarkGap
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 
 if TYPE_CHECKING:
     from finwiz.flow_state import FinwizState
 
 logger = logging.getLogger(__name__)
+
+WORLD_ETF_BY_CURRENCY = {"USD": "VWRA.L", "EUR": "VWCE.DE", "CHF": "VWRL.SW", "GBP": "VWRP.L"}
+_CURRENCY_ALIASES = {"GBp": "GBP", "GBX": "GBP"}
+
+
+def collect_benchmark_gaps(review: PortfolioReview) -> list[BenchmarkGap]:
+    """Gap of each graded, held line (not a watched value) versus the world ETF quoted in its own currency (5y history)."""
+    lines: dict[str, list[tuple[HoldingDecision, str]]] = {}
+    for h in review.holdings:
+        currency = h.native_currency or (h.price_targets.currency if h.price_targets else "")
+        currency = _CURRENCY_ALIASES.get(currency, currency)
+        if h.quantity is not None and h.grade != "N/A" and currency in WORLD_ETF_BY_CURRENCY:
+            lines.setdefault(h.asset_class, []).append((h, currency))
+    index = get_returns(sorted(set(WORLD_ETF_BY_CURRENCY.values())), "etf", period="5y")
+    if not index:
+        return []
+    gaps = []
+    for asset_class, items in lines.items():
+        own = get_returns([h.ticker for h, _ in items], asset_class, period="5y")
+        for h, currency in items:
+            benchmark = WORLD_ETF_BY_CURRENCY[currency]
+            if (line := own.get(h.ticker.upper())) and (ref := index.get(benchmark.upper())):
+                gaps.append(benchmark_gap(h.ticker, benchmark, line, ref, 365 if asset_class == "crypto" else 252))
+    return gaps
 
 
 class ReportEnrichmentMixin:
@@ -111,6 +138,7 @@ class ReportEnrichmentMixin:
             holdings_insights=holdings_insights,
             opportunity_shortlist=opportunity_shortlist,
             cost_summary=cost_summary,
+            benchmark_gaps=collect_benchmark_gaps(portfolio_review),
         )
 
         self._write_posture_page(
