@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.0] - 2026-12-20
+
 ### Changed
 
 - Docs: 149 pages cut to 67. Removed completion reports (`docs/setup`, `docs/testing`), generic doc-governance pages (`docs/maintenance`), the stale Python-pipeline pages and merged plans/specs (kept: those an ADR or the Makefile cites, and December's). One page per subject: `how-to/troubleshooting.md`, `how-to/performance.md`, `how-to/llm_configuration.md`, `explanations/PYTHON_SCORING_ENGINE.md`. Every page is in the site navigation; plans and specs are excluded from the published site.
