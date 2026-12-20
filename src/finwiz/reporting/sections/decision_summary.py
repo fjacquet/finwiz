@@ -109,7 +109,10 @@ def _metrics(inputs: DecisionInputs) -> str:
 
 
 def _pts(gap: float | None) -> str:
-    return "—" if gap is None else f"{gap * 100:+.1f}".replace("-", "−").replace(".", ",")
+    if gap is None:
+        return "—"
+    points = round(gap * 100, 1) + 0.0  # round first: a value that rounds to zero carries no sign
+    return (f"{points:+.1f}" if points else "0.0").replace("-", "−").replace(".", ",")
 
 
 def _benchmark_block(review: PortfolioReview, gaps: list[BenchmarkGap]) -> str:
@@ -127,7 +130,15 @@ def _benchmark_block(review: PortfolioReview, gaps: list[BenchmarkGap]) -> str:
         + "</tr>"
         for g in ranked
     )
-    return f"""<p>{behind} lignes sur {len(known)} font moins bien que l’indice sur 3 ans.</p>
+    if not known:
+        head = "Aucune ligne n’a 3 ans d’historique comparable."
+    elif behind == 0:
+        head = f"Aucune ligne sur {len(known)} ne fait moins bien que l’indice sur 3 ans."
+    elif behind == 1:
+        head = f"1 ligne sur {len(known)} fait moins bien que l’indice sur 3 ans."
+    else:
+        head = f"{behind} lignes sur {len(known)} font moins bien que l’indice sur 3 ans."
+    return f"""<p>{head}</p>
     <table><thead><tr><th>Titre</th><th>Note</th><th>Indice</th><th>Écart 1 an</th><th>3 ans</th><th>5 ans</th></tr></thead><tbody>{rows}</tbody></table>{note}"""
 
 

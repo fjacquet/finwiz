@@ -25,12 +25,12 @@ _CURRENCY_ALIASES = {"GBp": "GBP", "GBX": "GBP"}
 
 
 def collect_benchmark_gaps(review: PortfolioReview) -> list[BenchmarkGap]:
-    """Gap of each graded holding versus the world ETF quoted in its own currency (5y history)."""
+    """Gap of each graded, held line (not a watched value) versus the world ETF quoted in its own currency (5y history)."""
     lines: dict[str, list[tuple[HoldingDecision, str]]] = {}
     for h in review.holdings:
         currency = h.native_currency or (h.price_targets.currency if h.price_targets else "")
         currency = _CURRENCY_ALIASES.get(currency, currency)
-        if h.grade != "N/A" and currency in WORLD_ETF_BY_CURRENCY:
+        if h.quantity is not None and h.grade != "N/A" and currency in WORLD_ETF_BY_CURRENCY:
             lines.setdefault(h.asset_class, []).append((h, currency))
     index = get_returns(sorted(set(WORLD_ETF_BY_CURRENCY.values())), "etf", period="5y")
     if not index:

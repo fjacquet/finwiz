@@ -26,6 +26,7 @@ def _holding(ticker: str, currency: str | None = "USD", grade: str = "B", asset_
         "recommended_action": "x",
         "risk": _RISK,
         "native_currency": currency,
+        "quantity": 10.0,
     }
 
 
@@ -92,3 +93,10 @@ def test_missing_index_skips_only_that_currency(mocker) -> None:
     mocker.patch.object(enrichment, "get_returns", side_effect=_fake_get_returns({"AAA": _series(0.001), "BBB": _series(0.001), "VWRA.L": _series(0.0005)}))
     gaps = collect_benchmark_gaps(_review(_holding("AAA", "USD"), _holding("BBB", "CHF")))
     assert [g.ticker for g in gaps] == ["AAA"]
+
+
+def test_watched_value_skipped(mocker) -> None:
+    mocker.patch.object(enrichment, "get_returns", side_effect=_fake_get_returns({"X": _series(0.001), "VWRA.L": _series(0.0005)}))
+    watched = _holding("X", "USD")
+    watched["quantity"] = None
+    assert collect_benchmark_gaps(_review(watched)) == []

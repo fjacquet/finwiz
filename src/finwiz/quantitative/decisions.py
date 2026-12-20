@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from itertools import pairwise
-from math import floor, prod
+from math import floor, isfinite, prod
 
 from finwiz.schemas.decisions import BenchmarkGap, CashFlow, Mandate, Valuation
 
@@ -79,9 +79,13 @@ def cumulative_return(daily: list[float], years: int, days_per_year: int = 252) 
 
 
 def benchmark_gap(ticker: str, benchmark: str, line: list[float], index: list[float], days_per_year: int = 252) -> BenchmarkGap:
-    """Line return minus index return per horizon; the index always trades 252 days a year."""
+    """Line return minus index return per horizon, both over the same span; the index trades 252 days a year."""
     gaps: dict[int, float | None] = {}
     for years in (1, 3, 5):
-        own, ref = cumulative_return(line, years, days_per_year), cumulative_return(index, years)
-        gaps[years] = None if own is None or ref is None else own - ref
+        w_line, w_index = days_per_year * years, 252 * years
+        f = min(len(line) / w_line, len(index) / w_index, 1.0)
+        gap = None
+        if f >= 0.9:
+            gap = prod(1 + r for r in line[-round(f * w_line) :]) - prod(1 + r for r in index[-round(f * w_index) :])
+        gaps[years] = gap if gap is not None and isfinite(gap) else None
     return BenchmarkGap(ticker=ticker, benchmark=benchmark, gaps=gaps)

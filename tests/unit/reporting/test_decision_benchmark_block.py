@@ -48,7 +48,7 @@ GAPS = [
 
 
 def test_block_counts_lines_behind_index() -> None:
-    assert "1 lignes sur 2 font moins bien que l’indice sur 3 ans." in _block(_page(GAPS, "AAA", "BBB", "CCC"))
+    assert "1 ligne sur 2 fait moins bien que l’indice sur 3 ans." in _block(_page(GAPS, "AAA", "BBB", "CCC"))
 
 
 def test_rows_sorted_worst_first() -> None:
@@ -73,3 +73,35 @@ def test_rest_of_page_unchanged_by_empty_inputs() -> None:
     without = decision_page(review, None)
     with_empty = decision_page(review, DecisionInputs(benchmark_gaps=[]))
     assert cut(without) == cut(with_empty) != without
+
+
+def _head(gaps: list[BenchmarkGap]) -> str:
+    return _block(_page(gaps, *[g.ticker for g in gaps])).split("</p>")[0]
+
+
+def _g(ticker: str, three: float | None) -> BenchmarkGap:
+    return BenchmarkGap(ticker=ticker, benchmark="W", gaps={1: None, 3: three, 5: None})
+
+
+def test_head_when_no_three_year_history() -> None:
+    assert "Aucune ligne n’a 3 ans d’historique comparable." in _head([_g("AAA", None)])
+
+
+def test_head_none_behind() -> None:
+    assert "Aucune ligne sur 2 ne fait moins bien que l’indice sur 3 ans." in _head([_g("AAA", 0.01), _g("BBB", 0.02)])
+
+
+def test_head_plural_behind() -> None:
+    gaps = [_g("AAA", -0.01), _g("BBB", -0.02), _g("CCC", 0.02)]
+    assert "2 lignes sur 3 font moins bien que l’indice sur 3 ans." in _head(gaps)
+
+
+def test_gap_rounding_to_zero_has_no_sign() -> None:
+    block = _block(_page([_g("AAA", -0.0001), _g("BBB", 0.0001)], "AAA", "BBB"))
+    assert "<td>0,0</td>" in block and "−0,0" not in block and "+0,0" not in block
+
+
+def test_note_column_matches_ticker_case_insensitively() -> None:
+    block = _block(_page([_g("aaa", 0.01), _g("ZZZ", 0.02)], "AAA"))
+    assert "<td>aaa</td><td>C</td>" in block
+    assert "<td>ZZZ</td><td>—</td>" in block
