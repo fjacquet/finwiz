@@ -59,7 +59,7 @@ After completing the beginner track:
 
 For power users and developers:
 
-1. [Python Scoring Engine](../how-to/PYTHON_SCORING_ENGINE.md) - Deterministic scoring
+1. [Python Scoring Engine](../explanations/PYTHON_SCORING_ENGINE.md) - Deterministic scoring
 2. [Developer Guide](../development/DEVELOPER_GUIDE.md) - Contribute to FinWiz
 
 ## Tutorial Format

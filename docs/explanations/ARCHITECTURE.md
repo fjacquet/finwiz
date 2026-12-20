@@ -156,5 +156,5 @@ These items, previously tracked as in progress, have since shipped:
 
 - [Python Scoring Engine](PYTHON_SCORING_ENGINE.md) - Detailed scoring methodology
 - [Data Flow](DATA_QUALITY_AND_FLOW_GUIDE.md) - Understand how data moves through the system
-- [Performance Configuration](../how-to/PERFORMANCE_CONFIGURATION.md) - Optimization settings
+- [Performance Configuration](../how-to/performance.md) - Optimization settings
 - AI Minimalism - Decision framework for AI vs Python

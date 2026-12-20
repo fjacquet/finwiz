@@ -33,7 +33,6 @@ Reference documentation is **information-oriented** material that provides detai
 
 ### Migration and Compatibility
 
-- **[Changelog](changelog.md)** - Version history
 
 ## Reference by Category
 

@@ -620,7 +620,7 @@ Monitor template rendering performance:
 `PerformanceMonitor` has no `log_template_render` method — its real API is
 `start_ticker_analysis` / `record_api_call` / `record_llm_call` /
 `complete_ticker_analysis` / `complete_portfolio_analysis` (see
-[Performance Configuration](PERFORMANCE_CONFIGURATION.md)). Time the call
+[Performance Configuration](performance.md)). Time the call
 directly instead:
 
 ```python
@@ -754,5 +754,5 @@ This template system enables FinWiz to generate high-quality reports at scale wh
 **Last Updated**: 2025-01-25
 **Related Documentation**:
 
-- [Python Scoring Engine Documentation](PYTHON_SCORING_ENGINE.md)
+- [Python Scoring Engine Documentation](../explanations/PYTHON_SCORING_ENGINE.md)
 - Deep Analysis Report Generator API

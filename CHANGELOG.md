@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Docs: 149 pages cut to 67. Removed completion reports (`docs/setup`, `docs/testing`), generic doc-governance pages (`docs/maintenance`), the stale Python-pipeline pages and merged plans/specs (kept: those an ADR or the Makefile cites, and December's). One page per subject: `how-to/troubleshooting.md`, `how-to/performance.md`, `how-to/llm_configuration.md`, `explanations/PYTHON_SCORING_ENGINE.md`. Every page is in the site navigation; plans and specs are excluded from the published site.
 - Decision page: new block "Vos lignes face à un ETF monde" with each held, graded line's 1, 3 and 5 year gap versus a world ETF in its own currency (same span on both sides, at least 90% of the period), worst 3-year gap first. The returns cache is now keyed by period.
 - Stop penalising beta below 1 in the risk score: defensive stocks and bond ETFs score higher.
 - Grade holdings by rank within their asset class (10+ holdings; smaller classes keep the absolute scale). SELL now needs the bottom decile plus an absolute score below 0.50 or an AI sell, and shows its reason. Review set narrowed to D and F; alternatives compare scores.

@@ -36,7 +36,6 @@ Explanations are **understanding-oriented** discussions that provide context and
 
 ### Integration Patterns
 
-- **[Python Pipeline](python_pipeline/overview.md)** - Pure Python analysis pipeline
 
 ### Reporting
 
@@ -44,8 +43,6 @@ Explanations are **understanding-oriented** discussions that provide context and
 
 ### Evolution and History
 
-- **[Test Structure Evolution](test_structure_evolution.md)** - Testing evolution
-- **[LLM Model Analysis 2025](llm_model_analysis_2025.md)** - LLM model comparison
 
 ## Explanation Categories
 
@@ -75,7 +72,6 @@ Detailed explanations of complex topics:
 1. [Deep Analysis](deep_analysis.md) - Deep analysis system
 2. [Investment Methodology](investment_methodology.md) - Investment analysis
 3. [Recommendation Engine](recommendation_engine.md) - Recommendations
-4. [Python Pipeline](python_pipeline/overview.md) - Pure Python analysis
 
 ### By User Type
 
@@ -95,7 +91,6 @@ Understand FinWiz's technical architecture:
 1. [Architecture Overview](ARCHITECTURE.md)
 2. [Orchestrator Interactions](ORCHESTRATOR_INTERACTIONS.md)
 3. [Python Scoring Engine](PYTHON_SCORING_ENGINE.md)
-4. [Test Structure Evolution](test_structure_evolution.md)
 
 #### For Architects
 

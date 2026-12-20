@@ -18,7 +18,7 @@ All requirements from previous documents have been migrated and adapted to align
 ## 2. Glossary
 
 - **FinWiz System**: The AI-powered financial research platform using CrewAI agents for investment analysis.
-- **Discovery Crews**: The `StockCrew`, `ETFCrew`, and `CryptoCrew` responsible for screening and identifying "top 10" new investment opportunities. **They are not used for analyzing existing portfolio holdings.**
+- **Discovery**: Python scoring that screens and ranks new investment opportunities (Phase 4). The `StockCrew`, `ETFCrew` and `CryptoCrew` this document originally assigned to discovery were deleted on 2026-09-07 (#187).
 - **Deep Analysis Crew**: The new, unified `DeepAnalysisCrew` responsible for comprehensive analysis of a **single ticker** from any asset class.
 - **Flow Orchestration**: The CrewAI Flow-based execution sequence managing crew dependencies and data passing.
 - **Data Integration System**: The components responsible for crew data sharing, consolidation, and freshness validation.
@@ -36,7 +36,7 @@ A single, unified `DeepAnalysisCrew` shall be created to handle in-depth analysi
 - **3.1.1. Single-Ticker Focus:** The crew must be designed to accept a single `ticker` and its `asset_class` as input and perform a deep analysis on only that asset. It must not enter loops or errors requesting a list of 10 tickers.
 - **3.1.2. Dynamic Tool Routing:** The crew shall dynamically select and use the appropriate set of tools (e.g., SEC analysis for stocks, on-chain metrics for crypto) based on the provided `asset_class` parameter.
 - **3.1.3. Standardized Output:** The crew's final output must conform to a unified `DeepAnalysisResult` Pydantic schema, including fields for scores (fundamental, technical, risk), a final grade (A+ to F), and data freshness timestamps.
-- **3.1.4. Clear Separation of Concerns:** The existing `StockCrew`, `EtfCrew`, and `CryptoCrew` are to be explicitly designated and documented as **discovery-only crews**. Their task descriptions must clearly state their purpose is to "screen and identify top 10 assets."
+- **3.1.4. Clear Separation of Concerns:** The existing `StockCrew`, `EtfCrew`, and `CryptoCrew` are to be explicitly designated and documented as **discovery-only crews**. Their task descriptions must clearly state their purpose is to "screen and identify top 10 assets." *(Superseded: these crews were deleted on 2026-09-07; discovery is Python scoring.)*
 
 ### Requirement 3.2: Corrected Flow Orchestration
 
@@ -99,7 +99,7 @@ The main execution flow shall be re-architected to follow the logical business s
 
 ### Requirement 4.5: Configuration & Management
 
-- **4.5.1. Feature Flag Control:** Key features, especially deep portfolio analysis and alternative matching, must be controllable via environment variables (e.g., `DEEP_PORTFOLIO_ANALYSIS=true/false`).
+- **4.5.1. Feature Flag Control:** Key features, especially deep portfolio analysis and alternative matching, must be controllable via environment variables (`FF_`-prefixed flags, see `config/features/definitions.py`). Deep analysis and discovery always run: the `DEEP_PORTFOLIO_ANALYSIS` and `INVESTMENT_DISCOVERY_ENABLED` switches were removed.
 - **4.5.2. Standardized Configuration:** All configuration, including API keys and feature flags, shall use a consistent, documented naming convention.
 
 ---

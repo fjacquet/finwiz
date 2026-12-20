@@ -162,6 +162,7 @@ nav:
       - Developer Guide: development/DEVELOPER_GUIDE.md
       - Quick Reference: QUICK_REFERENCE.md
       - Requirements: REQUIREMENTS.md
+      - Product Requirements: PRD.md
 
   - Tutorials:
       - tutorials/index.md
@@ -173,27 +174,65 @@ nav:
       - how-to/index.md
       - Operations Guide: how-to/OPERATIONS_GUIDE.md
       - Setup Environment: how-to/setup_environment.md
-      - Performance Optimization: how-to/PERFORMANCE_OPTIMIZATION_GUIDE.md
+      - LLM Configuration: how-to/llm_configuration.md
+      - Performance: how-to/performance.md
       - Memory Management: how-to/MEMORY_MANAGEMENT.md
-      - Deep Analysis Troubleshooting: how-to/deep_analysis_troubleshooting.md
       - Batch Processing: how-to/BATCH_PROCESSING.md
+      - Template Configuration: how-to/template_configuration.md
+      - Troubleshooting: how-to/troubleshooting.md
+      - Publish the Docs Site: how-to/github-pages-mkdocs.md
 
   - Reference:
       - reference/index.md
-      - API Reference: reference/API_REFERENCE.md
       - API:
           - API Overview: reference/api/index.md
+          - Crews: reference/api/crews.md
+          - Tools: reference/api/tools.md
+          - Schemas: reference/api/schemas.md
       - Schemas:
           - Schema Overview: reference/schemas/index.md
+          - Relationships: reference/schemas/relationships.md
+      - Quantitative Analysis: reference/quantitative_analysis.md
+      - HTML Reports: reference/html_reports.md
+      - SEC API: reference/sec_api_reference.md
 
   - Explanations:
       - explanations/index.md
       - Architecture Overview: explanations/ARCHITECTURE.md
+      - Orchestrator Interactions: explanations/ORCHESTRATOR_INTERACTIONS.md
       - Deep Analysis: explanations/deep_analysis.md
+      - Python Scoring Engine: explanations/PYTHON_SCORING_ENGINE.md
+      - Recommendation Engine: explanations/recommendation_engine.md
+      - Investment Methodology: explanations/investment_methodology.md
+      - Optimization Theory: explanations/optimization_theory.md
+      - Data Quality and Flow: explanations/DATA_QUALITY_AND_FLOW_GUIDE.md
+      - Report File Structure: explanations/REPORT_FILE_STRUCTURE.md
       - Design Principles: explanations/design_principles.md
+
+  - Decisions (ADR):
+      - ADR-001: adr/ADR-001-openrouter-llm-provider.md
+      - ADR-002: adr/ADR-002-perplexity-research-integration.md
+      - ADR-003: adr/ADR-003-ai-minimalism.md
+      - ADR-004: adr/ADR-004-sync-first-pipeline.md
+      - ADR-005: adr/ADR-005-reasoning-models-disabled.md
+      - ADR-006: adr/ADR-006-context-scoping-strategy.md
+      - ADR-007: adr/ADR-007-token-consumption-optimization.md
+      - ADR-008: adr/ADR-008-options-implied-scenario-probabilities.md
+      - ADR-009: adr/ADR-009-trust-spine.md
+      - ADR-010: adr/ADR-010-fact-pack-grounded-qualitative.md
+      - ADR-011: adr/ADR-011-tactical-price-targets-and-sell-levels.md
+      - ADR-012: adr/ADR-012-openrouter-research-provider.md
+      - ADR-013: adr/ADR-013-schema-as-prompt-and-strategic-first-qualify.md
+      - ADR-014: adr/ADR-014-crypto-market-data-sources.md
+      - ADR-015: adr/ADR-015-research-result-cache.md
 
   - Development:
       - Dependency Policy: development/dependencies.md
+
+# Working plans and specs stay in the repository, outside the published site
+exclude_docs: |
+  superpowers/
+  adr/ADR-000-template.md
 
 # Extra CSS/JS
 extra_css:

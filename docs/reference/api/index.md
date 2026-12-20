@@ -10,7 +10,6 @@ Complete API documentation for FinWiz crews, tools, and schemas.
 
 ## Quick Links
 
-- [Main API Reference](../API_REFERENCE.md)
 
 ## API Categories
 
@@ -47,7 +46,6 @@ New to the FinWiz API? Check out these resources:
 
 - [Getting Started Tutorial](../../tutorials/getting_started.md)
 - [First Analysis](../../tutorials/first_analysis.md)
-- [API Examples](../API_REFERENCE.md)
 
 ## API Design Principles
 
@@ -59,5 +57,3 @@ FinWiz APIs follow these principles:
 - **Documented**: Comprehensive docstrings and examples
 
 ---
-
-*For detailed API documentation, see the sections above or the [complete API reference](../API_REFERENCE.md).*

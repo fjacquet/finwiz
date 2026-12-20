@@ -264,48 +264,6 @@ memory_after = process.memory_info().rss / 1024 / 1024  # MB
 logger.info(f"Memory usage: {memory_after - memory_before:.2f} MB")
 ```
 
-## Integration Examples
-
-### Flow Integration
-
-Use crews within CrewAI Flows:
-
-```python
-from crewai.flow import Flow, start, listen
-
-
-class AnalysisFlow(Flow):
-    @start()
-    def analyze_stock(self):
-        crew = StockCrew()
-        result = crew.crew().kickoff(inputs={"ticker": "AAPL"})
-        return {"stock_analysis": result}
-
-    @listen("analyze_stock")
-    def generate_report(self, stock_data):
-        crew = ReportCrew()
-        result = crew.crew().kickoff(inputs={"analysis_results": [stock_data["stock_analysis"]], "report_type": "single_asset"})
-        return {"report": result}
-```
-
-### Batch Processing
-
-Process multiple assets efficiently:
-
-```python
-import asyncio
-
-
-async def analyze_portfolio(tickers):
-    crews = [StockCrew() for _ in tickers]
-
-    # Execute crews in parallel
-    tasks = [crew.crew().kickoff(inputs={"ticker": ticker}) for crew, ticker in zip(crews, tickers)]
-
-    results = await asyncio.gather(*tasks)
-    return dict(zip(tickers, results))
-```
-
 ## Troubleshooting
 
 ### Common Issues

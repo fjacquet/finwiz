@@ -103,7 +103,7 @@ def hello():
 ```markdown
 [Developer Guide](development/DEVELOPER_GUIDE.md)
 [Tutorial](tutorials/getting_started.md)
-[Reference](reference/API_REFERENCE.md)
+[Reference](reference/api/index.md)
 ```
 
 ### External Links
