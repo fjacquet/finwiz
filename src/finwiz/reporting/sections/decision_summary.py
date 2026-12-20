@@ -4,7 +4,7 @@ from html import escape
 
 from finwiz.quantitative.decisions import allocate, compare_history, exposure, fair_values
 from finwiz.reporting.sections.portfolio_summary import _fmt_eur
-from finwiz.schemas.decisions import BenchmarkGap, DecisionInputs
+from finwiz.schemas.decisions import BenchmarkGap, DecisionInputs, MarketMood
 from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 from finwiz.scoring.grading_system import REVIEW_GRADES
 
@@ -115,6 +115,24 @@ def _pts(gap: float | None) -> str:
     return (f"{points:+.1f}" if points else "0.0").replace("-", "−").replace(".", ",")
 
 
+def _mood_block(market: MarketMood | None) -> str:
+    """Context lines, each omitted when its signal is missing; nothing when no line remains."""
+    if market is None:
+        return ""
+    lines = []
+    if market.vix is not None:
+        lines.append(f"VIX à {market.vix:.1f}".replace(".", ",") + f" : marché {market.vix_label}.")
+    if market.above_200d is not None:
+        trend = f" ({_pts(market.index_return_3m)} % sur 3 mois)" if market.index_return_3m is not None else ""
+        lines.append(f"L’indice monde est {'au-dessus de' if market.above_200d else 'en dessous de'} sa moyenne 200 jours{trend}.")
+    if market.bullish_share is not None:
+        lines.append(f"{round(market.bullish_share * 100)} % des titres de presse sur vos lignes sont positifs.")
+    if not lines:
+        return ""
+    body = "".join(f"<p>{line}</p>" for line in lines)
+    return f"<article><h2>Humeur du marché</h2>{body}<p><small>Indicateurs de contexte, pas un signal d’achat ou de vente.</small></p></article>"
+
+
 def _benchmark_block(review: PortfolioReview, gaps: list[BenchmarkGap]) -> str:
     """Holdings versus a world ETF: worst 3-year gap first, rows without one last."""
     note = "<p><small>Écarts en points de rendement cumulé. Une performance passée ne prédit pas la suivante. Un écart négatif déclenche une revue, pas un ordre.</small></p>"
@@ -204,6 +222,7 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     <h1>{_fmt_eur(total if len(holdings) > len(unpriced) else None)} · {"sous-total valorisé" if unpriced else "portefeuille"}</h1>
     {len(holdings) - len(unpriced)}/{len(holdings)} valorisées · {len(holdings) - len(pending)}/{len(holdings)} notées · Score pondéré des positions notées et valorisées — {score_label}
     {missing}</header>
+    {_mood_block(inputs.market)}
     <article><h2>Où affecter le prochain versement ?</h2>{_allocation(review, inputs, concentration)}</article>
     <main><article><h2>À revoir en priorité</h2>
     <p>{review_count} positions notées C ou moins. Le modèle émet {sell_count} signaux de vente sur le portefeuille.</p>
