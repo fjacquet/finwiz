@@ -54,3 +54,8 @@ def test_block_omits_missing_signals() -> None:
 def test_block_absent_when_mood_is_none_or_empty() -> None:
     assert _HEADING not in _page(None)
     assert _HEADING not in _page(MarketMood(vix=None, vix_label=None, above_200d=None, index_return_3m=3.0, bullish_share=None))
+
+
+def test_stress_wording_others_unchanged() -> None:
+    assert "VIX à 38,0 : marché en stress." in _block(_page(MarketMood(vix=38.0, vix_label="stress")))
+    assert "VIX à 12,0 : marché calme." in _block(_page(MarketMood(vix=12.0, vix_label="calme")))

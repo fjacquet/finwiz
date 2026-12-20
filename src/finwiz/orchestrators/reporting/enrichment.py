@@ -65,8 +65,15 @@ def collect_market_mood(holdings_sentiment: dict[str, dict] | None) -> MarketMoo
     except Exception as e:
         logger.warning("World index download failed: %s", e)
         index = []
-    sentiments = (holdings_sentiment or {}).values()
-    mood = market_mood(_fetch_vix(), index, sum(s.get("bullish_count", 0) for s in sentiments), sum(s.get("bearish_count", 0) for s in sentiments))
+
+    def count(key: str) -> int:
+        return sum(c for s in (holdings_sentiment or {}).values() if isinstance(s, dict) and isinstance(c := s.get(key), int) and c > 0)
+
+    try:
+        mood = market_mood(_fetch_vix(), index, count("bullish_count"), count("bearish_count"))
+    except Exception as e:
+        logger.warning("Market mood failed: %s", e)
+        return None
     return mood if mood.model_dump(exclude_none=True) else None
 
 

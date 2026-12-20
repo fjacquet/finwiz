@@ -41,3 +41,9 @@ def test_get_returns_raising_gives_none(mocker) -> None:
     mocker.patch.object(enrichment, "_fetch_vix", return_value=None)
     mocker.patch.object(enrichment, "get_returns", side_effect=RuntimeError("boom"))
     assert collect_market_mood(None) is None
+
+
+def test_bad_sentiment_entries_count_as_zero(mocker) -> None:
+    _patch(mocker, 18.4, {})
+    mood = collect_market_mood({"AAA": {"bullish_count": None, "bearish_count": 2}, "BBB": "oops", "CCC": {"bullish_count": 2, "bearish_count": 0}})
+    assert mood is not None and mood.bullish_share == 0.5

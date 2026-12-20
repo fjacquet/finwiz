@@ -108,5 +108,5 @@ def market_mood(vix: float | None, index_daily: list[float], bullish: int, beari
         vix_label=label,
         above_200d=above,
         index_return_3m=ret if ret is not None and isfinite(ret) else None,
-        bullish_share=bullish / total if total else None,
+        bullish_share=bullish / total if total and bullish >= 0 and bearish >= 0 else None,
     )

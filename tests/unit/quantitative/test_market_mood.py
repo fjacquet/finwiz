@@ -33,3 +33,8 @@ def test_bullish_share_none_without_articles() -> None:
 def test_non_finite_inputs_become_none() -> None:
     mood = market_mood(float("nan"), [float("nan")] * 200, 0, 0)
     assert (mood.vix, mood.vix_label, mood.above_200d, mood.index_return_3m) == (None, None, None, None)
+
+
+def test_negative_count_gives_no_share() -> None:
+    assert market_mood(None, [], 3, -1).bullish_share is None
+    assert market_mood(None, [], -1, 3).bullish_share is None
