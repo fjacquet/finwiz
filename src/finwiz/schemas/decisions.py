@@ -126,3 +126,9 @@ class DecisionInputs(DecisionInput):
     options: list[FundOption] = Field(default_factory=list)
     valuations: list[Valuation] = Field(default_factory=list)
     history: History | None = None
+
+
+class BenchmarkGap(DecisionInput):
+    ticker: Text
+    benchmark: Text
+    gaps: dict[int, float | None]

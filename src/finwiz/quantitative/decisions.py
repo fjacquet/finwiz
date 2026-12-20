@@ -2,9 +2,9 @@
 
 from collections import defaultdict
 from itertools import pairwise
-from math import floor
+from math import floor, prod
 
-from finwiz.schemas.decisions import CashFlow, Mandate, Valuation
+from finwiz.schemas.decisions import BenchmarkGap, CashFlow, Mandate, Valuation
 
 
 def allocate(values: dict[str, float], mandate: Mandate) -> tuple[dict[str, float], float, float]:
@@ -68,3 +68,20 @@ def compare_history(points: list[CashFlow]) -> dict[str, float]:
         "fees": sum(p.fees for p in points[1:]),
         "turnover": sum(p.traded for p in points[1:]) / (sum(p.value for p in points) / len(points)),
     }
+
+
+def cumulative_return(daily: list[float], years: int, days_per_year: int = 252) -> float | None:
+    """Compounded return over the last `years` of trading days; None under 90% of the window."""
+    window = days_per_year * years
+    if len(daily) < 0.9 * window:
+        return None
+    return prod(1 + r for r in daily[-window:]) - 1
+
+
+def benchmark_gap(ticker: str, benchmark: str, line: list[float], index: list[float], days_per_year: int = 252) -> BenchmarkGap:
+    """Line return minus index return per horizon; the index always trades 252 days a year."""
+    gaps: dict[int, float | None] = {}
+    for years in (1, 3, 5):
+        own, ref = cumulative_return(line, years, days_per_year), cumulative_return(index, years)
+        gaps[years] = None if own is None or ref is None else own - ref
+    return BenchmarkGap(ticker=ticker, benchmark=benchmark, gaps=gaps)
