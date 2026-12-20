@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `make clean` now removes tool caches only (also `.hypothesis`, `.coverage`, `coverage.xml`, `site/`, `.dmypy.json`) and no longer walks `.venv`. It no longer deletes `output/` or the fact-pack and analysis caches: use `make clean-output`, `make clean-cache` or `make clean-all` (`cache/research` is always kept).
+
 ## [5.20.0] - 2026-12-20
 
 ### Changed

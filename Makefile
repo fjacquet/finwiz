@@ -1,6 +1,6 @@
 # FinWiz Development Makefile
 
-.PHONY: help install test test-verbose test-all test-integration lint lint-check format clean setup dev check check-unittest-mock check-file-size check-stage-contract gate cleanup fix-currencies mypy coverage coverage-report coverage-check docs-build docs-build-strict docs-serve docs-deploy docs-lint docs-validate docs-clean all ci sbom audit lint-complexity deadcode check-duplication
+.PHONY: help install test test-verbose test-all test-integration lint lint-check format clean clean-output clean-cache clean-all setup dev check check-unittest-mock check-file-size check-stage-contract gate cleanup fix-currencies mypy coverage coverage-report coverage-check docs-build docs-build-strict docs-serve docs-deploy docs-lint docs-validate docs-clean all ci sbom audit lint-complexity deadcode check-duplication
 
 # Default target
 help:
@@ -43,7 +43,10 @@ help:
 	@echo "  make coverage-check - Validate coverage meets threshold"
 	@echo ""
 	@echo "Maintenance:"
-	@echo "  make clean       - Clean cache directories (keeps cache/research)"
+	@echo "  make clean       - Tool caches only (keeps output/ and cache/)"
+	@echo "  make clean-output - Delete output/ and logs/ (run results)"
+	@echo "  make clean-cache - Delete cache/ except cache/research"
+	@echo "  make clean-all   - All three (still keeps cache/research)"
 	@echo "  make cleanup     - Full codebase cleanup"
 	@echo "  make cleanup-temp - Clean temporary files only"
 
@@ -174,13 +177,20 @@ gate:
 	uv run python scripts/run_gate.py output/run_summary.json
 
 # Cleanup
-clean:
-	rm -rf .mypy_cache .pytest_cache .ruff_cache htmlcov output logs
+clean:  ## Tool caches only (no paid artefacts): lint/test/coverage caches, site/, bytecode outside .venv
+	rm -rf .mypy_cache .pytest_cache .ruff_cache .hypothesis htmlcov site .coverage coverage.xml .dmypy.json
+	find . -path ./.venv -prune -o -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+	find . -path ./.venv -prune -o -name "*.pyc" -type f -delete
+	find . -path ./.venv -prune -o -name ".DS_Store" -type f -delete
+
+clean-output:  ## Delete output/ and logs/ (run reports, run_summary.json, run ledger: a paid run's results)
+	rm -rf output logs
+
+clean-cache:  ## Delete cache/ except cache/research (fact packs and analysis cache cost to rebuild)
 	# Keep cache/research: web-research answers cost ~$4.58 per full run to refetch (ADR-015).
 	find cache -mindepth 1 -maxdepth 1 ! -name research -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
-	find . -name "*.pyc" -delete
-	find . -name ".DS_Store" -delete
+
+clean-all: clean clean-output clean-cache  ## clean + clean-output + clean-cache (still keeps cache/research)
 
 cleanup-temp:
 	python scripts/cleanup_temp_files.py
