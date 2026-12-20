@@ -23,7 +23,7 @@ def _alt(ticker: str, score: float) -> dict:
     }
 
 
-def _holding(ticker: str, grade: str, value: float, score: float = 0.3, alts: tuple[dict, ...] = ()) -> dict:
+def _holding(ticker: str, grade: str, value: float, score: float = 0.3, alts: tuple[dict, ...] = (), confidence: str = "high") -> dict:
     return {
         "asset_class": "stock",
         "name": ticker,
@@ -36,7 +36,7 @@ def _holding(ticker: str, grade: str, value: float, score: float = 0.3, alts: tu
         "recommended_action": "x",
         "risk": {"score": 0.3, "level": "Low"},
         "eur_value": value,
-        "confidence": "high",
+        "confidence": confidence,
         "alternatives": list(alts),
     }
 
@@ -48,7 +48,8 @@ def _section(*holdings: dict) -> str:
 
 def test_alternative_shown_under_weak_holding() -> None:
     html = _section(_holding("WEAK", "D", 500.0, 0.3, (_alt("LOW", 0.5), _alt("BEST", 0.8123))))
-    assert "Piste de remplacement : BEST (score 0,81 contre 0,30)" in html
+    assert "Piste de remplacement : BEST (score de découverte 0,81)." in html
+    assert "contre" not in html
     assert "LOW (" not in html
     assert CAVEAT in html
     assert "sans piste de remplacement" not in html
@@ -77,3 +78,24 @@ def test_hold_grade_holding_shows_no_alternative() -> None:
     assert "Piste de remplacement" not in html
     assert "sans piste de remplacement" not in html
     assert CAVEAT not in html
+
+
+def test_low_confidence_weak_lines_are_named_not_listed() -> None:
+    html = _section(
+        _holding("AAA", "D", 900.0),
+        _holding("LOW1", "F", 800.0, confidence="low"),
+        _holding("LOW2", "D", 700.0, confidence="low"),
+    )
+    assert "<b>LOW1</b>" not in html
+    assert "1 ligne faible sans piste de remplacement : AAA." in html
+    assert "2 lignes faibles à confiance faible, non listées : LOW1, LOW2." in html
+
+
+def test_single_low_confidence_line_is_singular() -> None:
+    html = _section(_holding("LOW1", "F", 800.0, confidence="low"))
+    assert "1 ligne faible à confiance faible, non listée : LOW1." in html
+    assert "sans piste de remplacement" not in html
+
+
+def test_header_says_d_or_f() -> None:
+    assert "positions notées D ou F" in _section(_holding("AAA", "D", 900.0))

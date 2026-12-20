@@ -174,8 +174,8 @@ def _price_row(h: HoldingDecision) -> str:
     return f"<tr><td>{escape(h.ticker)}</td><td>{escape(h.asset_class)}</td><td>{grade}</td><td>{_fmt_eur(h.eur_value)}</td>{cells}</tr>"
 
 
-def _priority_items(priorities: list[HoldingDecision]) -> str:
-    """Weak lines with their best replacement lead, then the lines that have none."""
+def _priority_items(priorities: list[HoldingDecision], low_confidence: list[HoldingDecision]) -> str:
+    """Weak lines with their best replacement lead, then the lines that have none or are left out."""
     items = ""
     bare: list[str] = []
     for h in priorities:
@@ -183,14 +183,18 @@ def _priority_items(priorities: list[HoldingDecision]) -> str:
         lead = ""
         if h.alternatives:
             best = max(h.alternatives, key=lambda a: a.composite_score)
-            scores = f"score {best.composite_score:.2f} contre {h.composite_score:.2f}".replace(".", ",")
-            lead = f"<br><small>Piste de remplacement : {escape(best.ticker)} ({scores})</small>"
+            score = f"{best.composite_score:.2f}".replace(".", ",")  # discovery score: not comparable to the holding's grade
+            lead = f"<br><small>Piste de remplacement : {escape(best.ticker)} (score de découverte {score}).</small>"
         else:
             bare.append(h.ticker)
         items += f"<li><b>{escape(h.ticker)}</b> · {_fmt_eur(h.eur_value)} exposés · note {escape(h.grade)}<br><small>Avant tout allègement, {trigger}.</small>{lead}</li>"
     after_list = ""
     if bare:
         after_list += f"<p>{len(bare)} {'ligne faible sans piste' if len(bare) == 1 else 'lignes faibles sans piste'} de remplacement : {escape(', '.join(bare))}.</p>"
+    if low_confidence:
+        n = len(low_confidence)
+        names = escape(", ".join(h.ticker for h in low_confidence))
+        after_list += f"<p>{n} {'ligne faible à confiance faible, non listée' if n == 1 else 'lignes faibles à confiance faible, non listées'} : {names}.</p>"
     if len(bare) < len(priorities):
         after_list += "<p><small>Une piste est un point de départ pour une revue, pas un ordre d’arbitrage.</small></p>"
     return ("<ul>" + items + "</ul>" if items else "Aucune position prioritaire identifiée.") + after_list
@@ -218,8 +222,8 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     review_count = sum(h.grade in REVIEW_GRADES for h in holdings)
     sell_count = sum(h.decision == "SELL" and h.grade != "N/A" for h in holdings)
     ranked = sorted(holdings, key=lambda h: -(h.eur_value or 0))
-    priorities = [h for h in ranked if h.grade in {"D", "D+", "D-", "F"} and h.eur_value and h.confidence == "high"]
-    items = _priority_items(priorities)
+    weak = [h for h in ranked if h.grade in {"D", "D+", "D-", "F"} and h.eur_value]
+    items = _priority_items([h for h in weak if h.confidence == "high"], [h for h in weak if h.confidence != "high"])
     benchmark = inputs.mandate.benchmark if inputs.mandate else None
     missing = ""
     conflicts = sum(h.has_currency_conflict for h in holdings)
@@ -244,7 +248,7 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     {_mood_block(inputs.market)}
     <article><h2>Où affecter le prochain versement ?</h2>{_allocation(review, inputs, concentration)}</article>
     <main><article><h2>À revoir en priorité</h2>
-    <p>{review_count} positions notées C ou moins. Le modèle émet {sell_count} signaux de vente sur le portefeuille.</p>
+    <p>{review_count} positions notées D ou F. Le modèle émet {sell_count} signaux de vente sur le portefeuille.</p>
     {items}
     <p>Comparer le maintien au produit net d’un allègement. Aucun montant de vente établi sans valorisation et poids cible.
     Une note faible ne mesure pas une perte.</p></article>
