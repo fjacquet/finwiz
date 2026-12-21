@@ -422,7 +422,7 @@ dev = [
     "scipy-stubs>=1.18.1.1",
     "hypothesis>=6.177.1",
     "pre-commit>=4.6.2",
-    "ruff>=0.16.2,<1.0.0",
+    "ruff>=0.17.8,<1.0.0",
     "pytest>=9.2.0",
     "pytest-socket>=0.8.1",
 ]
