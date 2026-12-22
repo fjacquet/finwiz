@@ -174,7 +174,7 @@ async def openrouter_structured[T: BaseModel](
     prompt: str,
     schema: type[T],
     system: str,
-    search: SearchOptions | None = SearchOptions(),  # noqa: B008 -- frozen dataclass, safe as a default
+    search: SearchOptions | None = SearchOptions(),
     timeout: float = 60.0,
     api_key: str | None = None,
 ) -> ResearchResult[T] | None:
