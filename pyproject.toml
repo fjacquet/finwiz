@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "python-dotenv>=1.2.4",
-    "yfinance>=1.8.0",
+    "yfinance>=1.9.0",
     "ta-lib>=0.8.3.post1",
     "backtrader>=1.9.78.123",
     "pyportfolioopt>=1.6.0",
@@ -420,7 +420,7 @@ dev = [
     "types-psutil>=7.2.2.20261122",
     "pandas-stubs>=3.1.0.261029",
     "scipy-stubs>=1.18.1.1",
-    "hypothesis>=6.170.16",
+    "hypothesis>=6.177.1",
     "pre-commit>=4.6.2",
     "ruff>=0.16.2,<1.0.0",
     "pytest>=9.2.0",

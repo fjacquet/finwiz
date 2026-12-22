@@ -2,14 +2,6 @@
 
 Application bootstrapping and entry point for the FinWiz platform.
 
-## Directory Structure
-
-```
-core/
-├── __init__.py
-└── app_initializer.py    # Main entry point
-```
-
 ## Entry Points
 
 | File | Function | Purpose |
@@ -30,18 +22,3 @@ core/
    The process is force-terminated so third-party thread pools (CrewAI,
    LiteLLM, httpx) cannot block `threading._shutdown()`. Nothing written after
    a `kickoff()` call site will ever execute.
-
-## Usage
-
-```python
-from finwiz.core.app_initializer import kickoff
-
-kickoff()  # Runs the full analysis pipeline
-```
-
-## Related Modules
-
-- `finwiz.flows.orchestrator` — `FinwizFlow` created and executed by `kickoff()`
-- `finwiz.flow_state` — `FinwizState` created during bootstrap
-- `finwiz.config.settings` — Configuration loaded during init
-- `finwiz.validation.template` — Template variable validation at startup

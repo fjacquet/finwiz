@@ -8,28 +8,11 @@ live here (`stock_crew`, `etf_crew`, `crypto_crew`,
 `investment_discovery_crew`, `portfolio_rebalancing_crew`, `report_crew`)
 were deleted, along with `CrewFactory`.
 
-## Directory Structure
+## Notes
 
-```
-crews/
-├── deep_analysis/         # Per-holding deep analysis crew (the only crew that runs)
-│   ├── config/
-│   ├── deep_analysis.py   # Main deep analysis crew
-│   ├── performance_validation.py  # Performance validation logic
-│   └── tool_routing.py    # Dynamic tool selection
-└── helpers/               # Shared crew utilities
-    ├── llm_config.py      # LLM configuration utilities
-    ├── performance_validation.py
-    └── tool_routing.py
-```
-
-`context_preparation.py`, `data_extraction_helpers.py`, and `data_integration_helpers.py`
-were deleted — their only consumer, `report_crew/report_crew.py`, was deleted along with
-the rest of the crew subsystem (see `../../CLAUDE.md`). `llm_config.py` stays live
-(`get_crew_model_string()` backs `infrastructure/resilience/crew_execution.py`'s cost
-tracker); `tool_routing.py` and `performance_validation.py` here are stale duplicates of
-`deep_analysis/tool_routing.py` / `deep_analysis/performance_validation.py` — dead since
-before the crew subsystem was removed, tracked separately on issue #194.
+`helpers/llm_config.py` is live (`get_crew_model_string()` backs the cost tracker in
+`infrastructure/resilience/crew_execution.py`). `helpers/tool_routing.py` and
+`helpers/performance_validation.py` are dead duplicates of the `deep_analysis/` ones (#194).
 
 ## Major Entry Points
 
@@ -105,8 +88,3 @@ uv run pytest tests/unit/crews/test_deep_analysis_crew.py -v
 # Test all crews
 uv run pytest tests/unit/crews/ -v
 ```
-
-## Related Modules
-
-- `finwiz.tools.tool_factories` - Tool initialization
-- `finwiz.infrastructure.decorators.task_decorators` - Decorators for tasks

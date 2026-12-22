@@ -2,55 +2,6 @@
 
 Quantitative analysis using professional-grade libraries: TA-Lib, PyPortfolioOpt, QuantLib, Backtrader.
 
-## Directory Structure
-
-```
-quantitative/
-├── __init__.py                      # 35+ exports
-│
-├── # Core engines
-├── backtesting.py                   # BacktestingEngine, get_backtesting_engine()
-├── risk_manager.py                  # RiskManager (14 methods)
-├── cost_analyzer.py                 # CostAnalyzer (19 methods)
-├── performance.py                   # PerformanceAnalyzer, get_performance_analyzer()
-├── data.py                          # HistoricalDataManager, DataQualityValidator
-│
-├── # Backtesting subsystem
-├── backtesting_models.py            # BacktestingResult, PositionSizingMethod
-├── backtesting_strategies.py        # StrategyFramework, SimpleMovingAverageStrategy
-├── backtesting_performance.py       # Performance analysis
-├── backtesting_utils.py             # Backtest utilities
-│
-├── # Portfolio management
-├── rebalancing_history_tracker.py   # RebalancingHistoryTracker
-│
-├── # Risk, performance, screening
-├── risk_calculations.py             # Risk math
-├── risk_recommendations.py          # Risk reduction suggestions
-├── performance_metrics.py           # PerformanceMetrics
-├── tactical_pricing.py              # Tactical price targets (uses central's
-│                                     #  calculate_support_resistance_targets)
-│
-├── # Config
-├── config.py                        # Module config entry point
-├── config_manager.py                # Config management
-├── config_defaults.py               # Default config
-│
-├── technical/                       # Technical analysis (TA-Lib wrappers)
-│   ├── technical_indicators.py      # TALibWrappers (19 methods)
-│   ├── engine.py                    # TechnicalAnalysisEngine, calculate_technical_indicators()
-│   ├── basic_indicators.py          # SMA, EMA, RSI
-│   ├── advanced_indicators.py       # MACD, Bollinger, ATR
-│   ├── specialized_indicators.py    # Sector-specific indicators
-│   └── models.py                    # Indicator models
-│
-├── etf/                             # ETF-specific metrics
-│   └── etf_expense_fallback.py      # (etf_metrics.py moved to crewai-custom-tools; ETFAnalysisTool is agent-facing only)
-│
-└── risk/                            # Risk metrics
-    └── risk_metrics.py              # calculate_var(), calculate_cvar(), calculate_sharpe_ratio()
-```
-
 ## Entry Points
 
 | File | Class/Function | Purpose |
@@ -60,35 +11,3 @@ quantitative/
 | `cost_analyzer.py` | `CostAnalyzer` | Trading cost analysis |
 | `performance.py` | `PerformanceAnalyzer` | Performance attribution |
 | `technical/engine.py` | `TechnicalAnalysisEngine` | Technical indicator calculation |
-
-## Usage
-
-Backtesting is per-symbol and date-bounded.
-
-```python
-from finwiz.quantitative import BacktestingEngine, RiskManager
-
-engine = BacktestingEngine()
-result = engine.run_strategy_backtest(
-    strategy_class=MyStrategy,
-    symbol="AAPL",
-    start_date=start,
-    end_date=end,
-    strategy_params={...},  # optional
-    benchmark_symbol="SPY",  # optional
-)  # -> BacktestResult | None
-
-# Several strategies over one symbol
-results = engine.run_multi_strategy_backtest(
-    strategies=[(MyStrategy, {...}), (OtherStrategy, {...})],
-    symbol="AAPL",
-    start_date=start,
-    end_date=end,
-)
-```
-
-## Related Modules
-
-- `finwiz.tools.quantitative_analysis_tool` — CrewAI tool wrapper
-- `finwiz.schemas.quantitative` — Pydantic models for quant data
-- `finwiz.scoring` — Scoring algorithms using quant metrics

@@ -2,66 +2,10 @@
 
 This directory contains all Pydantic data models for the FinWiz platform. Every data structure used for validation, serialization, and API contracts is defined here.
 
-## Directory Structure
+## Notes
 
-```
-schemas/
-├── hybrid_analysis/           # Hybrid Python/AI analysis schemas
-│   ├── collected.py           # Raw collected inputs
-│   ├── enriched.py            # Enriched analysis results
-│   ├── fact_pack.py           # Researched fact pack
-│   ├── metadata.py            # Analysis metadata
-│   ├── qualitative.py         # AI-generated insights
-│   ├── quantitative.py        # Python-calculated metrics
-│   └── strategic.py           # AI-rated strategic frameworks
-├── integration/               # Data integration schemas
-│   └── models.py
-├── quantitative/              # Quantitative analysis schemas
-│   ├── backtesting.py         # Backtest result schemas
-│   ├── config_models.py       # Backtest, optimization configs
-│   ├── data.py                # Data loading schemas
-│   ├── enums.py               # Quantitative enums
-│   ├── models.py              # Metrics, results
-│   ├── portfolio.py           # Portfolio optimization schemas
-│   ├── risk.py                # Risk calculation schemas
-│   ├── screening.py           # Screening result schemas
-│   └── technical.py           # Technical analysis schemas
-├── rebalancing/               # Portfolio rebalancing schemas
-│   ├── analysis.py            # Analysis results
-│   ├── core.py                # Core data structures
-│   ├── enums.py               # Status enums
-│   ├── results.py             # Rebalancing results
-│   └── trades.py              # Trade recommendations
-├── tools/                     # Tool input/output schemas
-│   └── inputs.py
-│
-├── # Root-level schemas
-├── common.py                  # Shared schemas (RiskAssessment, etc.)
-├── crypto.py                  # Cryptocurrency schemas
-├── economic_calendar.py       # Economic event schemas
-├── etf.py                     # ETF schemas
-├── integration_models.py      # Integration data models (incl. DataSource)
-├── investment_discovery.py    # A+ discovery schemas
-├── macro.py                   # Macro context schemas
-├── newcomer_discovery.py      # NewcomerCandidate, PortfolioGapProfile
-├── perplexity.py              # Perplexity API schemas
-├── portfolio_processing.py    # Portfolio processing schemas
-├── portfolio_rebalancing.py   # Portfolio rebalancing schemas
-├── portfolio_review.py        # Portfolio review schemas
-├── portfolio_valuation.py     # Valuation schemas
-├── quantitative_crew.py       # Quantitative crew output schemas
-├── report.py                  # Report generation schemas
-├── run_ledger.py              # Per-run stage ledger records
-├── sentiment.py               # Sentiment schemas
-├── stage_contract.py          # Pipeline stage contract
-├── stock.py                   # Stock schemas
-├── stress_test.py             # Stress-scenario schemas
-└── validation.py              # Validation utilities
-```
-
-There is no `schemas/api/`, `data_lineage.py`, `feedback.py`, or `session.py`.
-`DataLineage` is a dataclass in `data/data_source_orchestrator.py`; `DataSource`
-is a Pydantic model in `integration_models.py`.
+`DataLineage` is a dataclass in `data/data_source_orchestrator.py`; `DataSource` is a
+Pydantic model in `integration_models.py`.
 
 ## Major Entry Points
 
@@ -178,10 +122,3 @@ uv run pytest tests/unit/schemas/test_deep_analysis_result_schema.py -v
 # Type checking
 uv run mypy src/finwiz/schemas/
 ```
-
-## Related Modules
-
-- `finwiz.crews` - Uses export schemas for output
-- `finwiz.validation` - Runtime validation logic
-- `finwiz.reporting` - Uses schemas for report generation
-- `finwiz.flow_state` - Flow state models

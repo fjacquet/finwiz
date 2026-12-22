@@ -53,30 +53,7 @@ when to wait. A reasoned decision to wait is valid. Work in this order:
 
 ## Quick Reference
 
-```bash
-# Run full portfolio analysis
-uv run kickoff
-
-# Install dependencies
-uv sync
-
-# Unit tests (default, excludes integration)
-make test
-
-# All quality checks (lint + test + unittest.mock check + docs validation + complexity + dead-code)
-make check
-
-# Run a single test
-uv run pytest tests/unit/data/adapters/test_base_adapter.py::test_name -v -s
-
-# Code quality
-make lint                              # ruff check --fix + ruff format
-make format                            # same as lint
-make mypy                              # uv run mypy src/finwiz
-
-# Coverage (65% minimum threshold)
-make coverage
-```
+Standard targets are in the `Makefile`. `make test` excludes integration tests; `make check` runs all quality gates.
 
 `make check` stops at the first failing target. After a failure, run the remaining targets
 by name (`make check-unittest-mock check-file-size docs-validate ...`) for the full picture.
@@ -87,40 +64,10 @@ there can come from a local draft, not from the diff.
 A code *fragment* in a python fence gets rewritten on every lint, dirtying the working
 tree of whatever branch is checked out. Fence fragments as `text` instead.
 
-## Project Overview
-
-FinWiz is an AI-powered financial analysis platform built with CrewAI. It analyzes portfolios of stocks, ETFs, and crypto using a hybrid approach: deterministic Python scoring ($0, <100ms) for quantitative analysis, and AI crews for qualitative insights only.
-
 ## Architecture
 
-### Execution Flow
-
-```
-main.py → core/app_initializer.py → flows/orchestrator.py (FinwizFlow)
-                                          │
-                                          ├── Phase 1: Data Validation (ValidationOrchestrator)
-                                          ├── Phase 2: Portfolio Review (ValidationOrchestrator)
-                                          ├── Phase 3: Deep Analysis per holding
-                                          │     └── analysis/stages/ (run_pipeline; see analysis/CLAUDE.md)
-                                          │           collect, quantify, fact_pack [Python, $0]
-                                          │           strategic (web research), qualify [AI crew, ~$0.05]
-                                          │           synthesize, emit [Python, $0]
-                                          ├── Phase 4: Discovery (Python scoring, $0 — NOT the crews)
-                                          ├── Phase 5: Alternative Matching
-                                          └── Phase 6: Reporting (ReportingOrchestrator)
-```
-
-### Key Components
-
-| Component | Location | Role |
-|-----------|----------|------|
-| Main flow | `flows/orchestrator.py` → `FinwizFlow(Flow[FinwizState])` | Coordinates all phases via orchestrator delegation |
-| Flow state | `flow_state.py` → `FinwizState` (Pydantic) | Type-safe state shared across flow phases |
-| Analysis pipeline | `analysis/stages/` (`run_pipeline`) | Python scoring + AI insights; `deep_analysis_pipeline.py` is a facade |
-| Scoring engine | `scoring/deep_analysis_scorer.py` → `DeepAnalysisScorer` | Composite: 40% fundamental, 30% technical, 30% risk |
-| Tool factories | `tools/tool_factories.py` | `get_stock_crew_tools()`, `get_etf_crew_tools()`, etc. |
-| Feature flags | `config/features/flags.py` → `is_feature_enabled()` | Environment-based feature toggles with circuit breakers |
-| Schemas | `schemas/` | All Pydantic models (hybrid_analysis, etc.) |
+Entry: `main.py` → `core/app_initializer.py` → `flows/orchestrator.py` (`FinwizFlow`).
+The analysis pipeline lives in `analysis/stages/` (`run_pipeline`). Phase 4 (Discovery) is Python scoring, not the crews.
 
 ### Crew Pattern
 
