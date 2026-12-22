@@ -2,32 +2,6 @@
 
 Configuration management — environment settings, feature flags, LLM config, and performance tuning.
 
-## Directory Structure
-
-```
-config/
-├── __init__.py                      # Exports: FinWizSettings, get_settings(), etc.
-├── settings.py                      # MAIN: FinWizSettings (Pydantic BaseSettings)
-├── batch_prefetch_config.py         # Batch processing configuration
-├── critical_fields_config.py        # Critical data field definitions by asset class
-├── portfolio_analysis_config.py     # Portfolio analysis settings
-├── resilience_config.py             # Retry, timeout, circuit breaker config
-├── yfinance_config.py               # Yahoo Finance configuration
-├── manager.py                       # Runtime config management
-│
-├── features/                        # Feature flag system
-│   ├── __init__.py
-│   ├── flags.py                     # FeatureFlags, is_feature_enabled(), get_feature_flags()
-│   ├── definitions.py               # create_default_flags() — all flag definitions
-│   └── evaluators.py                # Flag evaluation logic
-│
-├── llm/                             # LLM model configuration
-│   └── llm_config.py                # get_configured_llm(), get_llm_for_crew(), model capabilities
-│
-└── performance/                     # Performance tuning
-    └── performance_config.py        # OptimizationMode, mode predicates, batch sizing
-```
-
 ## Entry Points
 
 | File | Class/Function | Purpose |
@@ -54,19 +28,6 @@ MAX_RETRIES=3
 FF_PORTFOLIO_AWARE_DISCOVERY=false  # Feature flags use FF_ prefix
 ```
 
-## Usage
+## Notes
 
-```python
-from finwiz.config.settings import get_settings
-from finwiz.config.features.flags import is_feature_enabled
-
-settings = get_settings()
-if is_feature_enabled("portfolio_aware_discovery"):
-    # Nested model — the field is on HybridAnalysisSettings, not on FinWizSettings
-    time_budget = settings.hybrid_analysis.max_batch_processing_time_seconds
-```
-
-## Related Modules
-
-- `finwiz.core.app_initializer` — Loads config during bootstrap
-- `finwiz.crews.helpers.llm_config` — Crew-specific LLM helpers
+`max_batch_processing_time_seconds` is on the nested `settings.hybrid_analysis`, not on `FinWizSettings`.

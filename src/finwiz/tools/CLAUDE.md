@@ -2,60 +2,13 @@
 
 Custom CrewAI tools for financial data retrieval, analysis, and processing. Tools are how agents interact with external data and perform calculations.
 
-## Directory Structure
+## Notes
 
-```
-tools/
-├── tool_factories.py                # MAIN: get_stock/etf/crypto_crew_tools()
-├── finance_tools.py                 # Core research tool bundles (get_*_research_tools())
-├── logger.py                        # get_logger() — project-wide logging
-│
-├── # Data source tools (still local)
-├── alpha_vantage_tool.py            # AlphaVantageTool (company overview)
-├── twelve_data_tool.py              # TwelveDataIndicatorTool
-├── (Yahoo Finance, Perplexity search, ticker validation, Kraken, AlphaVantage
-├──  news sentiment, ChartImg, and DeFi metrics tools come from
-├──  crewai-custom-tools — see "Centralized tools" below)
-│
-├── # Analysis tools
-├── quantitative_analysis_tool.py       # QuantitativeAnalysisTool (crew-facing wrapper)
-├── quantitative_backtesting_analyzer.py    # perform_backtesting()
-├── quantitative_comprehensive_analyzer.py  # perform_comprehensive_analysis()
-├── quantitative_performance_analyzer.py    # perform_performance_analysis()
-├── quantitative_technical_analyzer.py      # perform_technical_analysis()
-├── backtesting_tool.py              # BacktestingResult/MarketRegime models
-├── portfolio_price_service.py       # Price lookups, PriceServiceError hierarchy
-├── portfolio_cache_service.py       # PortfolioCacheService
-├── standardized_sentiment_tool.py   # StandardizedSentimentAnalysisTool
-├── (ValuationTool/ETFAnalysisTool now come from crewai-custom-tools — see "Centralized tools" below)
-│
-├── # Enhanced tools (per-asset specialization)
-├── enhanced_crypto_tool.py          # EnhancedCryptoAnalysisTool
-├── enhanced_etf_tool.py             # Enhanced ETF analysis
-├── enhanced_sec_tool.py             # Enhanced SEC filing analysis
-├── (A+ scoring/screening tools — APlusScoringTool, APlusScreeningTool — and their
-├──  screening_criteria/screening_utils/screening_ranking modules now come from
-├──  crewai-custom-tools — see "Centralized tools" below)
-├── alternative_finder_tool.py       # Alternative investments
-├── sec_filing_url_generator.py      # SECFilingURLGenerator
-│
-├── # Reporting infrastructure
-├── robust_tool_wrapper.py           # RobustToolWrapper / make_tools_robust()
-├── _text_chunking.py                # TextChunk / chunk_text()
-│
-├── # Perplexity subsystem
-├── perplexity_logging.py
-├── perplexity_errors.py
-├── perplexity_analysis_integration.py
-├── perplexity_feature_utils.py
-├── perplexity_performance.py
-│
-├── # Subdirectories
-├── analysis/                        # Analysis coordination
-└── etf/                             # ETF data fetchers/analyzers
-    ├── etf_analyzers.py             # ETFAnalyzer
-    └── etf_data_fetchers.py         # ETFDataFetcher (9 methods)
-```
+Yahoo Finance, Perplexity search, ticker validation, Kraken, news sentiment, ChartImg, DeFi,
+valuation, ETF analysis and A+ scoring/screening tools come from `crewai-custom-tools` (see below).
+
+Always use the factories in `tool_factories.py`; never instantiate tools directly.
+Rate limiting and API key validation come from `crewai_custom_tools.core`.
 
 ## Entry Points
 
@@ -78,29 +31,6 @@ invented numbers tagged `sources == ["Fallback Data"]`. Any programmatic caller
 must check that marker and treat it as a failure. `data/adapters/crypto/
 coingecko_adapter.py` is the reference consumer. It also keys on the bare
 symbol, so `BTC-USD` must be normalized to `BTC` first.
-
-## Usage
-
-Always use factories, never instantiate tools directly:
-
-```python
-from finwiz.tools.tool_factories import get_stock_crew_tools
-
-tools = get_stock_crew_tools(include_quantitative=True)
-```
-
-
-Rate limiting and fail-fast API key validation are no longer local infrastructure —
-`crewai_custom_tools.core.rate_limiter` (provider-keyed token buckets, e.g.
-`"YahooFinance"`, `"AlphaVantage"`) and `crewai_custom_tools.core.keys.require_api_key()`
-cover both concerns for every central tool.
-
-## Related Modules
-
-- `finwiz.quantitative` — Quantitative analysis library
-- `finwiz.integration` — Data integration layer
-- `finwiz.schemas.tools.inputs` — Tool input schemas
-- `finwiz.crews` — Crews that use these tools
 
 ## Centralized tools (crewai-custom-tools)
 
