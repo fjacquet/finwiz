@@ -43,3 +43,9 @@ reason = "Vulnerable code path (Chroma server) is not used; FinWiz has no server
 id = "GHSA-xph7-9rjv-w5fr"  # CVE-2026-45831 — SimpleRBACAuthorizationProvider scope bypass
 ignoreUntil = 2026-12-01
 reason = "SimpleRBACAuthorizationProvider is server-side and is never instantiated in embedded use; no fix available; crewai-core transitive."
+
+# pillow: hard transitive (crewai -> pdfplumber), no fixed release yet (checked 2026-12-22).
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"  # CVE-2026-137940 — ImageMath integer division/modulo hardware exception (CVSS 5.7)
+ignoreUntil = 2027-03-01
+reason = "ImageMath is not used by FinWiz, crewai, crewai-custom-tools or pdfplumber; no fix available; transitive dependency."
