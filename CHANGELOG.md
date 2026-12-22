@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Trimmed derivable content from `CLAUDE.md` files and removed 19 unused generic agents from `.claude/agents/`.
+
 ## [5.21.0] - 2026-12-20
 
 ### Changed

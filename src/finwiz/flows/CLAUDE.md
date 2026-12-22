@@ -2,15 +2,9 @@
 
 CrewAI Flow orchestration — coordinates the multi-crew financial analysis pipeline.
 
-## Directory Structure
+## Notes
 
-```
-flows/
-├── orchestrator.py                  # MAIN: FinwizFlow, OrchestratorDependencies, plot()
-└── orchestrator_registry.py         # create_orchestrator() — the string-keyed lazy registry
-```
-
-**Note:** No `__init__.py` exists. Import directly from files.
+No `__init__.py` exists here. Import directly from the files.
 
 ## Entry Points
 
@@ -40,21 +34,3 @@ flows/
 - **Return Types**: All flow methods must return `dict[str, Any]`
 - **Orchestrator Delegation**: Flow methods delegate to orchestrators, don't contain business logic
 - **Lazy Loading**: Orchestrators are lazy-loaded via `@property`
-
-## Usage
-
-```bash
-crewai flow kickoff    # Run full pipeline
-```
-
-```python
-from finwiz.flows.orchestrator import FinwizFlow, plot
-
-plot()  # Visualize flow structure
-```
-
-## Related Modules
-
-- `finwiz.flow_state` — `FinwizState` Pydantic model
-- `finwiz.orchestrators` — Business logic orchestrators
-- `finwiz.analysis` — Functional analysis pipeline

@@ -2,15 +2,6 @@
 
 Discovery pipeline orchestrator that coordinates all discovery components into an end-to-end workflow.
 
-## Directory Structure
-
-```
-scoring/discovery/
-├── __init__.py                # Exports: NewcomerDiscoveryPipeline
-├── pipeline.py                # NewcomerDiscoveryPipeline: orchestrates discovery + enrichment + output
-└── portfolio_fit_scorer.py    # PortfolioFitScorer: marginal fit to current portfolio (gap-fill ranking)
-```
-
 ## Portfolio-Aware Opportunity Cascade
 
 When the ``portfolio_aware_discovery`` feature flag is enabled (default), the
@@ -26,15 +17,6 @@ Flag off → legacy signal-gated path.
 | File | Class | Purpose |
 |------|-------|---------|
 | `pipeline.py` | `NewcomerDiscoveryPipeline` | Orchestrates universe, screeners, scorer, enrichment, and output |
-
-## Usage
-
-```python
-from finwiz.scoring.discovery.pipeline import NewcomerDiscoveryPipeline
-
-pipeline = NewcomerDiscoveryPipeline("stock")
-result = pipeline.discover(session_id)  # session_id is required
-```
 
 ## Screener Wiring
 
@@ -54,10 +36,3 @@ through `NewcomerDiscoveryPipeline` unconditionally. A pipeline failure returns
 an empty, honestly-labelled result (`performance_metrics.method ==
 "newcomer_discovery_failed"`) — never mocked/invented data. The pipeline's own
 recall strategy is still governed by `portfolio_aware_discovery` (see above).
-
-## Related Modules
-
-- `finwiz.discovery` — Individual discovery components (universe, screeners, scorer)
-- `finwiz.schemas.newcomer_discovery` — Pydantic schemas for pipeline I/O
-- `finwiz.config.features.flags` — `is_feature_enabled("portfolio_aware_discovery")`
-- `finwiz.scoring.{stock,etf,crypto}_analyzer` — Callers that always route through the pipeline (no flag gate)

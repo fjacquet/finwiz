@@ -2,35 +2,6 @@
 
 This directory contains the data acquisition layer for fetching financial data from multiple external sources.
 
-## Directory Structure
-
-```
-data/
-├── adapters/                      # Data source adapters
-│   ├── base_adapter.py            # Base adapter interface + FundamentalData
-│   ├── yfinance_adapter.py        # Yahoo Finance (PRIMARY)
-│   ├── alpha_vantage_adapter.py   # Alpha Vantage
-│   ├── tiingo_adapter.py          # Tiingo
-│   ├── eod_adapter.py             # EOD Historical Data
-│   ├── economic_calendar_adapter.py
-│   ├── fear_greed_adapter.py
-│   ├── finnhub_news_adapter.py
-│   ├── fred_adapter.py
-│   ├── industry_averages.py       # Industry benchmark data
-│   └── crypto/                    # Crypto-specific adapters
-│       ├── base.py                # BaseCryptoAdapter + CryptoMarketData
-│       ├── coingecko_adapter.py   # CoinGecko (PRIMARY: price, market cap, supply)
-│       ├── kraken_adapter.py      # Kraken (price/volume cross-check + fallback)
-│       └── genesis.py             # Curated genesis-year table for age_years
-│
-├── __init__.py
-├── data_source_orchestrator.py    # MAIN: Multi-source orchestration (equities)
-├── crypto_source_orchestrator.py  # MAIN: Multi-source orchestration (crypto)
-├── fx_rates.py                    # Currency conversion
-├── news_utils.py                  # News fetch/normalize helpers
-└── sentiment_collector.py         # Sentiment aggregation
-```
-
 ## Two source orchestrators
 
 | Module | Asset classes | Shape |
@@ -71,49 +42,9 @@ one thread per holding. See ADR-014.
    └── Global exchanges, splits, dividends
 ```
 
-## Usage
+## Notes
 
-### DataSourceOrchestrator
-
-The orchestrator API is **async** and returns dataclasses, not dicts.
-
-```python
-from finwiz.data.data_source_orchestrator import DataSourceOrchestrator
-
-orchestrator = DataSourceOrchestrator()
-
-# Waterfall fetch across sources, with fallback
-result = await orchestrator.get_fundamental_data(ticker="AAPL", sector="Technology")
-
-# OrchestrationResult fields
-print(result.return_on_equity)
-print(result.debt_to_equity)
-print(result.revenue_growth)
-print(result.profit_margin)
-
-# Provenance
-print(result.confidence)  # 0.0-1.0
-print(result.sources_attempted)  # e.g. ["yfinance", "alpha_vantage"]
-print(result.lineage.to_dict())  # which source supplied which field
-print(result.is_complete())
-print(result.get_completeness_score())
-
-# Introspection
-orchestrator.get_available_adapters()
-orchestrator.get_adapter_info()
-```
-
-### Individual Adapters
-
-```python
-from finwiz.data.adapters.yfinance_adapter import YFinanceAdapter
-
-adapter = YFinanceAdapter()
-
-if adapter.is_available():
-    data = await adapter.get_fundamental_data("AAPL")  # -> FundamentalData
-    print(adapter.source_name, data.confidence, data.return_on_equity)
-```
+The orchestrator and adapter APIs are **async** and return dataclasses, not dicts.
 
 ## Adapter Interface
 
@@ -188,9 +119,3 @@ uv run pytest tests/unit/data/adapters/ -v
 # Integration tests (requires API keys)
 uv run pytest tests/integration/test_data_source_orchestrator.py -v -m integration
 ```
-
-## Related Modules
-
-- `finwiz.integration` - Data integration layer
-- `finwiz.tools` - Tools using data adapters
-- `finwiz.integration.batch_data_prefetcher` - Batch data fetching
