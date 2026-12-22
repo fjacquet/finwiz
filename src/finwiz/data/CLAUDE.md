@@ -44,7 +44,7 @@ one thread per holding. See ADR-014.
 
 ## Notes
 
-The orchestrator and adapter APIs are **async** and return dataclasses, not dicts.
+The equity orchestrator and its adapter APIs are **async** and return dataclasses, not dicts. Crypto adapters are sync (see above).
 
 ## Adapter Interface
 
