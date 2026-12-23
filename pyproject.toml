@@ -392,7 +392,7 @@ omit = [
     "src/finwiz/tools/perplexity_logging.py",
     "src/finwiz/tools/perplexity_performance.py",
     # litellm telemetry — LLM-specific, not deterministic.
-    "src/finwiz/infrastructure/monitoring/litellm_callback.py",
+    "src/finwiz/infrastructure/monitoring/cost_monitor.py",
 ]
 
 [tool.bandit]

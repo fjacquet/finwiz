@@ -49,11 +49,6 @@ def kickoff() -> None:
     exit_code = exit_code_for(Verdict.ERROR)
 
     try:
-        # Step 1: Validate template variables in crew configurations
-        from finwiz.validation import validate_template_variables_at_startup
-
-        validate_template_variables_at_startup()
-
         # Step 2: Initialize and validate configuration
         initialize_configuration()
 

@@ -13,9 +13,7 @@ from faker import Faker
 
 from finwiz.analysis import AnalysisContext
 from finwiz.analysis.deep_analysis_pipeline import (
-    _extract_qualitative,
     _generate_executive_summary,
-    _get_analysis_crew,
     _result_to_quantitative,
     analyze_holding,
     calculate_quantitative,
@@ -302,67 +300,7 @@ class TestCalculateQuantitative:
 class TestGenerateQualitative:
     """Tests for generate_qualitative function."""
 
-    def test_generate_qualitative_calls_crew(self, mocker, analysis_context, mock_quantitative_analysis, mock_qualitative_insights):
-        """Test that generate_qualitative calls the appropriate crew."""
-        # Disable MAXIMUM_SPEED mode to test AI crew path
-        mocker.patch(
-            "finwiz.config.performance.performance_config.is_maximum_speed_mode",
-            return_value=False,
-        )
-
-        mock_crew_instance = mocker.MagicMock()
-        mock_crew_result = mocker.MagicMock()
-        mock_crew_result.pydantic = mock_qualitative_insights
-        # The pipeline calls crew.kickoff() directly (wrapper's kickoff method)
-        mock_crew_instance.kickoff.return_value = mock_crew_result
-
-        mocker.patch(
-            "finwiz.analysis.stages.qualify._get_analysis_crew",
-            return_value=mock_crew_instance,
-        )
-
-        result = generate_qualitative(analysis_context, mock_quantitative_analysis)
-
-        mock_crew_instance.kickoff.assert_called_once()
-        assert result == mock_qualitative_insights
-
-    def test_generate_qualitative_passes_correct_inputs(self, mocker, analysis_context, mock_quantitative_analysis):
-        """Test that correct inputs are passed to crew."""
-        # Disable MAXIMUM_SPEED mode to test AI crew path
-        mocker.patch(
-            "finwiz.config.performance.performance_config.is_maximum_speed_mode",
-            return_value=False,
-        )
-
-        mock_crew_instance = mocker.MagicMock()
-        mock_crew_result = mocker.MagicMock()
-        mock_crew_result.pydantic = None
-        mock_crew_result.raw = "{}"
-
-        # The pipeline calls crew.kickoff() directly (wrapper's kickoff method)
-        mock_crew_instance.kickoff.return_value = mock_crew_result
-
-        mocker.patch(
-            "finwiz.analysis.stages.qualify._get_analysis_crew",
-            return_value=mock_crew_instance,
-        )
-        mocker.patch(
-            "finwiz.analysis.stages.qualify._extract_qualitative",
-            return_value=mocker.MagicMock(),
-        )
-
-        generate_qualitative(analysis_context, mock_quantitative_analysis)
-
-        call_args = mock_crew_instance.kickoff.call_args
-        inputs = call_args.kwargs["inputs"]
-
-        assert inputs["ticker"] == "AAPL"
-        assert inputs["asset_class"] == "stock"
-        assert inputs["company_name"] == "Apple Inc."
-        assert inputs["grade"] == "A"
-        assert inputs["composite_score"] == 0.82
-
-    def test_generate_qualitative_maximum_speed_mode_skips_crew(self, mocker, analysis_context, mock_quantitative_analysis):
+    def test_maximum_speed_mode_asks_no_model(self, mocker, analysis_context, mock_quantitative_analysis):
         """Test that MAXIMUM_SPEED mode skips AI crew and uses Python qualitative."""
         # Enable MAXIMUM_SPEED mode
         mocker.patch(
@@ -370,16 +308,11 @@ class TestGenerateQualitative:
             return_value=True,
         )
 
-        mock_crew_instance = mocker.MagicMock()
-        mocker.patch(
-            "finwiz.analysis.deep_analysis_pipeline._get_analysis_crew",
-            return_value=mock_crew_instance,
-        )
+        request = mocker.patch("finwiz.analysis.stages.qualify.request_qualitative")
 
         result = generate_qualitative(analysis_context, mock_quantitative_analysis)
 
-        # Crew should NOT be called in MAXIMUM_SPEED mode
-        mock_crew_instance.kickoff.assert_not_called()
+        request.assert_not_called()
 
         # Should return a valid QualitativeInsights object
         from finwiz.schemas.hybrid_analysis import QualitativeInsights
@@ -597,55 +530,6 @@ class TestAnalyzeHolding:
         assert result.ticker == "MSFT"
 
 
-class TestGetAnalysisCrew:
-    """Tests for _get_analysis_crew factory function."""
-
-    def test_get_deep_analysis_crew_for_stock(self, mocker):
-        """Test that stock asset class returns DeepAnalysisCrew."""
-        mock_crew = mocker.MagicMock()
-        mocker.patch(
-            "finwiz.crews.deep_analysis.deep_analysis.DeepAnalysisCrew",
-            return_value=mock_crew,
-        )
-
-        result = _get_analysis_crew("stock")
-        assert result == mock_crew
-
-    def test_get_deep_analysis_crew_for_etf(self, mocker):
-        """Test that etf asset class returns DeepAnalysisCrew."""
-        mock_crew = mocker.MagicMock()
-        mocker.patch(
-            "finwiz.crews.deep_analysis.deep_analysis.DeepAnalysisCrew",
-            return_value=mock_crew,
-        )
-
-        result = _get_analysis_crew("etf")
-        assert result == mock_crew
-
-    def test_get_deep_analysis_crew_for_crypto(self, mocker):
-        """Test that crypto asset class returns DeepAnalysisCrew."""
-        mock_crew = mocker.MagicMock()
-        mocker.patch(
-            "finwiz.crews.deep_analysis.deep_analysis.DeepAnalysisCrew",
-            return_value=mock_crew,
-        )
-
-        result = _get_analysis_crew("crypto")
-        assert result == mock_crew
-
-    def test_all_asset_classes_use_same_crew(self, mocker):
-        """Test that all asset classes use DeepAnalysisCrew."""
-        mock_crew = mocker.MagicMock()
-        mocker.patch(
-            "finwiz.crews.deep_analysis.deep_analysis.DeepAnalysisCrew",
-            return_value=mock_crew,
-        )
-
-        for asset_class in ["stock", "etf", "crypto", "bond", "commodity"]:
-            result = _get_analysis_crew(asset_class)
-            assert result == mock_crew
-
-
 class TestResultToQuantitative:
     """Tests for _result_to_quantitative helper."""
 
@@ -706,33 +590,3 @@ class TestGenerateExecutiveSummary:
         summary = _generate_executive_summary(mock_quantitative_analysis, mock_qualitative_insights)
 
         assert "Solidité face au risque 80%" in summary
-
-
-class TestExtractQualitative:
-    """Tests for _extract_qualitative helper."""
-
-    def test_extracts_pydantic_model_if_available(self, mocker, mock_qualitative_insights):
-        """Test that pydantic model is extracted when available."""
-        crew_result = mocker.MagicMock()
-        crew_result.pydantic = mock_qualitative_insights
-
-        result = _extract_qualitative(crew_result, mocker.MagicMock())
-
-        assert result == mock_qualitative_insights
-
-    def test_falls_back_to_validation_if_no_pydantic(self, mocker, mock_qualitative_insights):
-        """Test that validation is used when all extraction methods fail."""
-        crew_result = mocker.MagicMock()
-        crew_result.pydantic = None  # No pydantic model
-        crew_result.raw = "not valid json at all {"  # Invalid JSON that won't parse
-        crew_result.tasks_output = []  # Empty tasks output
-
-        mock_validate = mocker.patch(
-            "finwiz.validation.ai_output.validate_ai_output_with_retry",
-            return_value=mock_qualitative_insights,
-        )
-
-        result = _extract_qualitative(crew_result, mocker.MagicMock())
-
-        mock_validate.assert_called_once()
-        assert result == mock_qualitative_insights

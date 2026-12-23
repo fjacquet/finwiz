@@ -59,11 +59,11 @@ def _make_quant() -> Any:
     )
 
 
-def test_build_crew_inputs_with_fact_pack() -> None:
+def test_build_prompt_inputs_with_fact_pack() -> None:
     """When fact_pack is provided, it renders to a single pre-labeled prompt block."""
     from datetime import UTC, datetime
 
-    from finwiz.analysis._helpers import _build_crew_inputs
+    from finwiz.analysis._helpers import _build_prompt_inputs
     from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
     from finwiz.schemas.hybrid_analysis.fact_pack import EquityFacts, FactPack
 
@@ -85,7 +85,7 @@ def test_build_crew_inputs_with_fact_pack() -> None:
     quant = _make_quant()
     raw: dict = {"sector": "Tech", "industry": "Hardware"}
 
-    inputs = _build_crew_inputs(ctx, quant, raw, fact_pack=fp)
+    inputs = _build_prompt_inputs(ctx, quant, raw, fact_pack=fp)
     block = inputs["fact_pack_block"]
     assert "Independent — divested VMware Nov 2021" in block
     assert "Q4 earnings beat" in block
@@ -95,27 +95,27 @@ def test_build_crew_inputs_with_fact_pack() -> None:
     assert "0.92" in block
 
 
-def test_build_crew_inputs_without_fact_pack_substitutes_unknowns() -> None:
+def test_build_prompt_inputs_without_fact_pack_substitutes_unknowns() -> None:
     """When fact_pack=None, a fallback string makes the absence explicit to the AI."""
-    from finwiz.analysis._helpers import _build_crew_inputs
+    from finwiz.analysis._helpers import _build_prompt_inputs
     from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
 
     ctx = AnalysisContext(ticker="TEST", asset_class="stock", company_name="Test Corp")
     quant = _make_quant()
     raw: dict = {}
 
-    inputs = _build_crew_inputs(ctx, quant, raw, fact_pack=None)
+    inputs = _build_prompt_inputs(ctx, quant, raw, fact_pack=None)
     assert inputs["fact_pack_block"] == "Fact pack non disponible."
 
 
-def test_build_crew_inputs_asset_focus_per_asset_class() -> None:
-    from finwiz.analysis._helpers import _build_crew_inputs
+def test_build_prompt_inputs_asset_focus_per_asset_class() -> None:
+    from finwiz.analysis._helpers import _build_prompt_inputs
     from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
 
     quant = _make_quant()
-    stock = _build_crew_inputs(AnalysisContext(ticker="AAPL", asset_class="stock", company_name="Apple"), quant, {})
-    etf = _build_crew_inputs(AnalysisContext(ticker="VUSA.L", asset_class="etf", company_name="Vanguard"), quant, {})
-    crypto = _build_crew_inputs(AnalysisContext(ticker="BTC-USD", asset_class="crypto", company_name="Bitcoin"), quant, {})
+    stock = _build_prompt_inputs(AnalysisContext(ticker="AAPL", asset_class="stock", company_name="Apple"), quant, {})
+    etf = _build_prompt_inputs(AnalysisContext(ticker="VUSA.L", asset_class="etf", company_name="Vanguard"), quant, {})
+    crypto = _build_prompt_inputs(AnalysisContext(ticker="BTC-USD", asset_class="crypto", company_name="Bitcoin"), quant, {})
 
     assert stock["asset_focus"].startswith("Analyse une action")
     assert "Ne décris pas un émetteur" in etf["asset_focus"]
@@ -123,30 +123,30 @@ def test_build_crew_inputs_asset_focus_per_asset_class() -> None:
     assert len({stock["asset_focus"], etf["asset_focus"], crypto["asset_focus"]}) == 3
 
 
-def test_build_crew_inputs_unknown_asset_class_falls_back_to_stock_focus() -> None:
-    from finwiz.analysis._helpers import ASSET_FOCUS, _build_crew_inputs
+def test_build_prompt_inputs_unknown_asset_class_falls_back_to_stock_focus() -> None:
+    from finwiz.analysis._helpers import ASSET_FOCUS, _build_prompt_inputs
     from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
 
-    inputs = _build_crew_inputs(AnalysisContext(ticker="X", asset_class="bond", company_name="X"), _make_quant(), {})
+    inputs = _build_prompt_inputs(AnalysisContext(ticker="X", asset_class="bond", company_name="X"), _make_quant(), {})
     assert inputs["asset_focus"] == ASSET_FOCUS["stock"]
 
 
-def test_build_crew_inputs_strategic_block_defaults_to_unavailable() -> None:
-    from finwiz.analysis._helpers import _build_crew_inputs
+def test_build_prompt_inputs_strategic_block_defaults_to_unavailable() -> None:
+    from finwiz.analysis._helpers import _build_prompt_inputs
     from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
     from finwiz.analysis.strategic_render import UNAVAILABLE
 
-    inputs = _build_crew_inputs(AnalysisContext(ticker="X", asset_class="stock", company_name="X"), _make_quant(), {})
+    inputs = _build_prompt_inputs(AnalysisContext(ticker="X", asset_class="stock", company_name="X"), _make_quant(), {})
     assert inputs["strategic_block"] == UNAVAILABLE
 
 
-def test_build_crew_inputs_renders_strategic_block() -> None:
-    from finwiz.analysis._helpers import _build_crew_inputs
+def test_build_prompt_inputs_renders_strategic_block() -> None:
+    from finwiz.analysis._helpers import _build_prompt_inputs
     from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
     from finwiz.schemas.hybrid_analysis.strategic import StrategicAnalysis, SwotAnalysis
 
     strategic = StrategicAnalysis(swot=SwotAnalysis(strengths=["Marque forte"], strategic_score=0.7), five_forces=None)
-    inputs = _build_crew_inputs(AnalysisContext(ticker="X", asset_class="stock", company_name="X"), _make_quant(), {}, strategic=strategic)
+    inputs = _build_prompt_inputs(AnalysisContext(ticker="X", asset_class="stock", company_name="X"), _make_quant(), {}, strategic=strategic)
     assert inputs["strategic_block"].startswith("🧭 RECHERCHE STRATÉGIQUE")
     assert "Marque forte" in inputs["strategic_block"]
     assert "Porter : non disponible" in inputs["strategic_block"]
@@ -182,26 +182,26 @@ def _make_quant_no_fundamental() -> Any:
     )
 
 
-def test_build_crew_inputs_renders_missing_fundamental_score_as_unavailable() -> None:
+def test_build_prompt_inputs_renders_missing_fundamental_score_as_unavailable() -> None:
     """LIVE-6 (post-PR review, findings.md): a crypto holding with no surviving
     fundamental component must not feed the AI crew a fabricated 0.5 as if it
     had been measured -- the exact substitution this branch removes everywhere
     else. Matches _qualify_fallbacks.py's fund_score_str convention.
     """
-    from finwiz.analysis._helpers import _build_crew_inputs
+    from finwiz.analysis._helpers import _build_prompt_inputs
     from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
 
     ctx = AnalysisContext(ticker="BTC-USD", asset_class="crypto", company_name="Bitcoin")
-    inputs = _build_crew_inputs(ctx, _make_quant_no_fundamental(), {})
+    inputs = _build_prompt_inputs(ctx, _make_quant_no_fundamental(), {})
 
     assert inputs["fundamental_score"] == "indisponible"
 
 
-def test_build_crew_inputs_formats_present_fundamental_score() -> None:
-    from finwiz.analysis._helpers import _build_crew_inputs
+def test_build_prompt_inputs_formats_present_fundamental_score() -> None:
+    from finwiz.analysis._helpers import _build_prompt_inputs
     from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
 
     ctx = AnalysisContext(ticker="AAPL", asset_class="stock", company_name="Apple")
-    inputs = _build_crew_inputs(ctx, _make_quant(), {})
+    inputs = _build_prompt_inputs(ctx, _make_quant(), {})
 
     assert inputs["fundamental_score"] == "0.70"

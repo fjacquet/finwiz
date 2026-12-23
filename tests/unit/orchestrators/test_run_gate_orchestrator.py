@@ -4,7 +4,7 @@ Every fixture here is producer output, not prose. The portfolio review goes
 through ``save_review_json`` and back exactly as the flow writes and reads it,
 discovery through ``DiscoveryOrchestrator.check_investment_discovery``, coverage
 through a real ``RunLedger``, freshness through ``summarize_fact_pack_freshness``,
-cost through a real ``TokenMonitorCallback``, and the state is a real
+cost through a real ``CostMonitor``, and the state is a real
 ``FinwizState``. Hand-invented shapes -- ``SimpleNamespace(holdings=...)``,
 ``{"opportunities": [...]}`` -- are what let a gate that could never pass survive
 seven reviews: the fixture asserted a contract the collector satisfied and the
@@ -32,7 +32,7 @@ from finwiz.analysis.run_gate import exit_code_for
 from finwiz.analysis.stages._ledger import RunLedger
 from finwiz.config.settings import RunGateSettings
 from finwiz.flow_state import FinwizState
-from finwiz.infrastructure.monitoring.litellm_callback import TokenMonitorCallback
+from finwiz.infrastructure.monitoring.cost_monitor import CostMonitor
 from finwiz.orchestrators.discovery_orchestrator import DiscoveryOrchestrator
 from finwiz.orchestrators.portfolio_review_orchestrator import save_review_json
 from finwiz.orchestrators.reporting_orchestrator import ReportingOrchestrator
@@ -122,8 +122,8 @@ def _freshness(fresh: int = 0, recent: int = 0, stale: int = 0, missing: int = 0
 
 def _cost(*, priced: bool = True, crew: str = "deep_analysis_stock") -> dict[str, Any]:
     """The dict ``_log_post_flow_summaries`` puts on state: a real monitor's own summary."""
-    monitor = TokenMonitorCallback()
-    monitor.record_usage(crew, SimpleNamespace(prompt_tokens=200, completion_tokens=100, successful_requests=3), model="openai/gpt-4o-mini" if priced else None)
+    monitor = CostMonitor()
+    monitor.record_usage(crew, SimpleNamespace(prompt_tokens=200, completion_tokens=100, successful_requests=3), cost_usd=0.01 if priced else None)
     return monitor.get_cost_summary()
 
 
@@ -264,7 +264,7 @@ class TestCollectors:
         An unmeasured run is not proof of zero usage -- `log_cost_summary`'s own
         docstring says so -- and $0.00 over 0 calls must never read as fine.
         """
-        nothing_measured = TokenMonitorCallback().get_cost_summary()
+        nothing_measured = CostMonitor().get_cost_summary()
         assert nothing_measured == {"total_cost": 0.0, "call_count": 0, "per_crew": {}}
         assert cost_from(nothing_measured).available is False
 

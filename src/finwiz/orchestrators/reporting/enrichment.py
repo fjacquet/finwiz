@@ -240,7 +240,7 @@ class ReportEnrichmentMixin:
         report generation, so we read the monitor directly at report time.
         """
         try:
-            from finwiz.infrastructure.monitoring.litellm_callback import get_token_monitor
+            from finwiz.infrastructure.monitoring.cost_monitor import get_token_monitor
 
             monitor = get_token_monitor()
             if monitor is None:

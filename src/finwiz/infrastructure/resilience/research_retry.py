@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 # Process-wide cap on in-flight OpenRouter research calls. Floored at 1 for the
-# same reason as PERPLEXITY_CONCURRENCY: a 0 would spin _throttle_slot() forever
+# same reason as PERPLEXITY_CONCURRENCY: a 0 would spin throttle_slot() forever
 # and a negative value would raise out of BoundedSemaphore's constructor.
 RESEARCH_CONCURRENCY = max(1, int(os.getenv("RESEARCH_CONCURRENCY", "6")))
 
@@ -84,7 +84,7 @@ def get_research_semaphore() -> threading.BoundedSemaphore:
 
 
 @asynccontextmanager
-async def _throttle_slot() -> AsyncIterator[None]:
+async def throttle_slot() -> AsyncIterator[None]:
     """Hold one slot; poll without blocking so the loop stays free."""
     throttle = get_research_semaphore()
     while not throttle.acquire(blocking=False):
@@ -118,10 +118,15 @@ def has_perplexity_key() -> bool:
     return bool(os.getenv("PERPLEXITY_API_KEY") or os.getenv("PPLX_API_KEY"))
 
 
-def _record_cost(kind: str, result: ResearchResult[Any]) -> None:
-    """Attribute one research call to ``research_{kind}``; never raises."""
+def backoff_delay(attempt: int, base_delay: float = 1.0) -> float:
+    """Seconds to wait after failed attempt ``attempt`` (0-based): exponential with jitter, capped."""
+    return PerplexityFallbackManager.calculate_backoff_delay(attempt, base_delay, _MAX_BACKOFF_DELAY)
+
+
+def record_cost(name: str, result: ResearchResult[Any]) -> None:
+    """Attribute one OpenRouter call to ``name``; never raises."""
     try:
-        from finwiz.infrastructure.monitoring.litellm_callback import get_token_monitor
+        from finwiz.infrastructure.monitoring.cost_monitor import get_token_monitor
 
         monitor = get_token_monitor()
         if monitor is None:
@@ -129,15 +134,15 @@ def _record_cost(kind: str, result: ResearchResult[Any]) -> None:
         usage = SimpleNamespace(
             prompt_tokens=result.prompt_tokens, completion_tokens=result.completion_tokens, successful_requests=1, cached_prompt_tokens=result.cached_prompt_tokens
         )
-        monitor.record_usage(f"research_{kind}", usage, model=None, cost_usd=result.cost_usd)
+        monitor.record_usage(name, usage, cost_usd=result.cost_usd)
     except Exception as exc:  # pragma: no cover - defensive
-        logger.debug(f"Cost tracking skipped for research_{kind}: {exc}")
+        logger.debug(f"Cost tracking skipped for {name}: {exc}")
 
 
 def _record_cache_hit(kind: str) -> None:
     """Count one cache hit under ``research_{kind}``; never raises."""
     try:
-        from finwiz.infrastructure.monitoring.litellm_callback import get_token_monitor
+        from finwiz.infrastructure.monitoring.cost_monitor import get_token_monitor
 
         monitor = get_token_monitor()
         if monitor is not None:
@@ -156,7 +161,7 @@ async def _perplexity_fallback[T: BaseModel](
         return None
     logger.info(f"research_{kind}: {schema.__name__} answered by the Perplexity fallback")
     result: ResearchResult[T] = ResearchResult(data=data, citations=(), cost_usd=None, prompt_tokens=0, completion_tokens=0)
-    _record_cost(kind, result)
+    record_cost(f"research_{kind}", result)
     return result
 
 
@@ -235,7 +240,7 @@ async def _research_uncached[T: BaseModel](
     search = SearchOptions(recency_hint=search_recency_filter)
     for attempt in range(max_attempts):
         try:
-            async with _throttle_slot():
+            async with throttle_slot():
                 result = await openrouter_structured(prompt=prompt, schema=schema, system=system, search=search, timeout=timeout)
         except Exception as exc:
             logger.warning(f"research_{kind}: {schema.__name__} raised on attempt {attempt + 1}/{max_attempts}: {type(exc).__name__}")
@@ -244,11 +249,11 @@ async def _research_uncached[T: BaseModel](
         if result is not None:
             if attempt > 0:
                 logger.info(f"research_{kind}: {schema.__name__} succeeded on attempt {attempt + 1}/{max_attempts}")
-            _record_cost(kind, result)
+            record_cost(f"research_{kind}", result)
             return result
 
         if attempt < max_attempts - 1:
-            delay = PerplexityFallbackManager.calculate_backoff_delay(attempt, base_delay, _MAX_BACKOFF_DELAY)
+            delay = backoff_delay(attempt, base_delay)
             logger.warning(f"research_{kind}: {schema.__name__} returned no result (attempt {attempt + 1}/{max_attempts}); retrying in {delay:.1f}s")
             await asyncio.sleep(delay)
 

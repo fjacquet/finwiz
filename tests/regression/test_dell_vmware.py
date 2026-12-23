@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from finwiz.analysis._helpers import _build_crew_inputs
+from finwiz.analysis._helpers import _build_prompt_inputs
 from finwiz.schemas.hybrid_analysis.fact_pack import EquityFacts, FactPack
 
 pytestmark = pytest.mark.regression
@@ -77,7 +77,7 @@ def _build_dell_fact_pack() -> FactPack:
 
 
 def _make_analysis_context_for_dell(mocker: Any) -> Any:
-    """Mock AnalysisContext suitable for _build_crew_inputs."""
+    """Mock AnalysisContext suitable for _build_prompt_inputs."""
     ctx = mocker.MagicMock()
     ctx.ticker = "DELL"
     ctx.asset_class = "stock"
@@ -116,7 +116,7 @@ class TestDellVmwareRegression:
         raw = {"sector": "Technology", "industry": "Hardware"}
         fp = _build_dell_fact_pack()
 
-        inputs = _build_crew_inputs(ctx, quant, raw, fact_pack=fp)
+        inputs = _build_prompt_inputs(ctx, quant, raw, fact_pack=fp)
         # Concatenate ALL string values for phrase scanning
         haystack = " ".join(str(v) for v in inputs.values())
 
@@ -140,7 +140,7 @@ class TestDellVmwareRegression:
         quant = _make_quant(mocker)
         raw = {}
 
-        inputs = _build_crew_inputs(ctx, quant, raw, fact_pack=None)
+        inputs = _build_prompt_inputs(ctx, quant, raw, fact_pack=None)
         haystack = " ".join(str(v) for v in inputs.values())
 
         # No forbidden phrases (sanity)
@@ -148,11 +148,11 @@ class TestDellVmwareRegression:
             assert phrase not in haystack, f"Forbidden phrase '{phrase}' leaked"
 
         # Explicit absence indicator present. This is the literal
-        # `_helpers.py::_build_crew_inputs` emits for `inputs["fact_pack_block"]`
+        # `_helpers.py::_build_prompt_inputs` emits for `inputs["fact_pack_block"]`
         # when `fact_pack is None` — pinned here so a future change to that
         # string is caught rather than silently drifting this guard's teeth out.
         assert "Fact pack non disponible." in haystack
-        # `raw={}` is falsy, so `_build_crew_inputs` takes its `else` branch and
+        # `raw={}` is falsy, so `_build_prompt_inputs` takes its `else` branch and
         # defaults sector/industry to "Unknown" (capital U) — the second
         # absence signal this test pins, alongside the fact-pack one above.
         assert "Unknown" in haystack

@@ -17,7 +17,7 @@ from finwiz.config.batch_prefetch_config import get_batch_prefetch_config
 from finwiz.config.resilience_config import get_resilience_config
 from finwiz.flow_state import FinwizState, FlowStateManager
 from finwiz.flows.orchestrator_registry import create_orchestrator
-from finwiz.infrastructure.monitoring.litellm_callback import enable_token_monitoring
+from finwiz.infrastructure.monitoring.cost_monitor import enable_token_monitoring
 from finwiz.infrastructure.resilience.retry import create_retry_decorator
 from finwiz.integration.accessor import CrewDataAccessor
 from finwiz.integration.availability import DataAvailabilityTracker
@@ -324,7 +324,7 @@ class FinwizFlow(Flow[FinwizState]):
 
         # LLM cost summary (COST-01, COST-02)
         try:
-            from finwiz.infrastructure.monitoring.litellm_callback import get_token_monitor
+            from finwiz.infrastructure.monitoring.cost_monitor import get_token_monitor
 
             monitor = get_token_monitor()
             if monitor:

@@ -60,6 +60,6 @@ def test_feature_flags_singleton_is_reset():
 
 
 def test_token_monitor_singleton_is_reset():
-    import finwiz.infrastructure.monitoring.litellm_callback as llm
+    import finwiz.infrastructure.monitoring.cost_monitor as llm
 
     assert llm._token_monitor is None

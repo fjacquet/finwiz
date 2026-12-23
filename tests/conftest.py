@@ -143,7 +143,7 @@ def _isolate_global_state(monkeypatch):
     import finwiz.config.manager as _cfg
     import finwiz.config.resilience_config as _res
     import finwiz.config.settings as _settings
-    import finwiz.infrastructure.monitoring.litellm_callback as _llm
+    import finwiz.infrastructure.monitoring.cost_monitor as _llm
 
     # Clear config-driving env vars. API-key names are sourced from the code (not
     # duplicated); FINWIZ_-prefixed vars are cleared by scanning so new ones are

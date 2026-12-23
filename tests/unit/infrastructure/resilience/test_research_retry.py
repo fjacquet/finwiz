@@ -10,7 +10,7 @@ import time
 import pytest
 from pydantic import BaseModel
 
-from finwiz.infrastructure.monitoring.litellm_callback import TokenMonitorCallback
+from finwiz.infrastructure.monitoring.cost_monitor import CostMonitor
 from finwiz.infrastructure.research.openrouter_structured import Citation, ResearchResult
 from finwiz.infrastructure.resilience import research_retry
 from finwiz.infrastructure.resilience.research_retry import get_research_semaphore, research_with_retry
@@ -38,9 +38,9 @@ def _keys(monkeypatch):
 
 
 @pytest.fixture
-def monitor(mocker) -> TokenMonitorCallback:
-    cb = TokenMonitorCallback()
-    mocker.patch("finwiz.infrastructure.monitoring.litellm_callback.get_token_monitor", return_value=cb)
+def monitor(mocker) -> CostMonitor:
+    cb = CostMonitor()
+    mocker.patch("finwiz.infrastructure.monitoring.cost_monitor.get_token_monitor", return_value=cb)
     return cb
 
 
@@ -149,7 +149,7 @@ async def test_no_openrouter_key_skips_straight_to_fallback(mocker, monkeypatch)
 
 async def test_cost_recording_failure_never_breaks_the_call(mocker):
     mocker.patch(_CLIENT, new=mocker.AsyncMock(return_value=_result()))
-    mocker.patch("finwiz.infrastructure.monitoring.litellm_callback.get_token_monitor", side_effect=RuntimeError("monitor down"))
+    mocker.patch("finwiz.infrastructure.monitoring.cost_monitor.get_token_monitor", side_effect=RuntimeError("monitor down"))
 
     assert await research_with_retry(prompt="p", schema=_Payload, system="s") == _result()
 

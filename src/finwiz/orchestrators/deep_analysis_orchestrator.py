@@ -22,9 +22,9 @@ from typing import Any
 from uuid import uuid4
 
 from finwiz.analysis.fact_pack_freshness import summarize_fact_pack_freshness
+from finwiz.analysis.qualitative_request import AI_BUDGET_S
 from finwiz.analysis.stages._ledger import RunLedger
 from finwiz.flow_state import DeepAnalysisResult, FinwizState
-from finwiz.infrastructure.resilience.crew_execution import CREW_TIMEOUT
 from finwiz.orchestrators.deep_analysis_data_collector import DeepAnalysisDataCollector
 from finwiz.schemas.common import AssetClass
 from finwiz.tools.logger import get_logger
@@ -40,15 +40,14 @@ RETRY_HEADROOM_S = 300
 def _effective_holding_timeout() -> int:
     """Return the effective per-holding timeout, auto-raised when necessary.
 
-    The holding timeout must always exceed the crew attempt budget by at least
-    RETRY_HEADROOM_S so that the @stage retry triggered by an inner timeout has
-    room to complete before the outer _analyze_with_timeout kills the holding.
+    The holding timeout must exceed the AI budget by at least RETRY_HEADROOM_S, so
+    the other stages have room before _analyze_with_timeout gives the holding up.
 
     FINWIZ_HOLDING_TIMEOUT — outer per-holding budget (default 900 s)
-    FINWIZ_CREW_TIMEOUT    — inner crew attempt budget (default 600 s)
+    FINWIZ_CREW_TIMEOUT    — budget for the AI call, retries included (default 600 s)
     """
     configured = int(os.getenv("FINWIZ_HOLDING_TIMEOUT", "900"))
-    floor = CREW_TIMEOUT + RETRY_HEADROOM_S
+    floor = AI_BUDGET_S + RETRY_HEADROOM_S
     return max(configured, floor)
 
 
@@ -528,7 +527,7 @@ class DeepAnalysisOrchestrator:
         # Per-holding timeout - prevents one stuck ticker blocking all.
         # Default 900 s after the 2026-04-29 run (DELL succeeded at 1488 s,
         # asyncio.wait_for cannot interrupt sync crew.kickoff() in a thread).
-        # 2026-06-11: auto-raised to CREW_TIMEOUT + RETRY_HEADROOM_S when set
+        # 2026-06-11: auto-raised to AI_BUDGET_S + RETRY_HEADROOM_S when set
         # too low so the @stage retry has guaranteed headroom after an inner
         # crew-attempt timeout fires (root cause of 8 dropped holdings).
         configured_holding = int(os.getenv("FINWIZ_HOLDING_TIMEOUT", "900"))
@@ -536,7 +535,7 @@ class DeepAnalysisOrchestrator:
         if per_holding_timeout > configured_holding:
             self.logger.warning(
                 f"FINWIZ_HOLDING_TIMEOUT={configured_holding}s leaves no retry headroom over the crew budget "
-                f"({CREW_TIMEOUT}s); raising per-holding timeout to {per_holding_timeout}s"
+                f"({AI_BUDGET_S}s); raising per-holding timeout to {per_holding_timeout}s"
             )
 
         # Resolve prefetched_data once so the helper receives the value, not self

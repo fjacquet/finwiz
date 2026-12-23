@@ -7,7 +7,7 @@ Combines Python quantitative scoring ($0) with AI qualitative insights.
 Architecture:
     1. collect_raw_data(ctx) -> RawData         [Python tools]
     2. calculate_quantitative(ctx, raw) -> Quant   [$0 Python]
-    3. generate_qualitative(ctx, quant) -> Qual    [AI crew]
+    3. generate_qualitative(ctx, quant) -> Qual    [one LLM call]
     4. synthesize(ctx, quant, qual) -> Enriched    [Python]
 """
 
@@ -17,9 +17,6 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from finwiz.analysis._helpers import (
-    _get_analysis_crew,  # noqa: F401 — re-exported for test compatibility
-)
 from finwiz.analysis.stages import run_pipeline
 from finwiz.analysis.stages._qualify_fallbacks import _create_fallback_qualitative  # noqa: F401 — re-exported for callers/tests
 from finwiz.analysis.stages._synthesize_helpers import (  # noqa: F401
@@ -33,7 +30,6 @@ from finwiz.analysis.stages.collect import collect_raw_data  # noqa: F401 — re
 from finwiz.analysis.stages.emit import build_verdict  # noqa: F401
 from finwiz.analysis.stages.qualify import (  # noqa: F401
     _create_python_qualitative,
-    _extract_qualitative,
     _has_qualitative_content,
     _safe_strategic,
     generate_qualitative,

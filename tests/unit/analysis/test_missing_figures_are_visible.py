@@ -5,15 +5,13 @@ The case is real: with negative equity, Yahoo gives neither ROE nor debt/equity
 """
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import yaml
 
-import finwiz
-from finwiz.analysis._helpers import _build_crew_inputs
+from finwiz.analysis._helpers import _build_prompt_inputs
 from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
+from finwiz.analysis.qualitative_request import load_prompt
 from finwiz.analysis.stages._qualify_fallbacks import _create_python_qualitative
 from finwiz.analysis.stages.quantify import calculate_quantitative
 from finwiz.analysis.stages.synthesize import _apply_strategic_recompute, synthesize_enriched_analysis
@@ -21,8 +19,6 @@ from finwiz.data.data_source_orchestrator import OrchestrationResult
 from finwiz.orchestrators.deep_analysis_data_collector import DeepAnalysisDataCollector
 from finwiz.reporting.enriched_analysis_report_generator import generate_enriched_analysis_report
 from finwiz.schemas.hybrid_analysis.qualitative import ScenarioProbabilities
-
-TASKS = Path(finwiz.__file__).parent / "crews/deep_analysis/config/tasks.yaml"
 
 
 @pytest.fixture
@@ -68,10 +64,8 @@ def test_json_and_page_name_the_missing_figures(analysed):
 
 def test_the_prompt_names_the_missing_figures(analysed):
     ctx, raw, _, quant = analysed
-    inputs = _build_crew_inputs(ctx, quant, raw)
-    task = yaml.safe_load(TASKS.read_text(encoding="utf-8"))["deep_qualitative_analysis_task"]["description"]
-
-    prompt = task.format(**inputs)
+    inputs = _build_prompt_inputs(ctx, quant, raw)
+    prompt = load_prompt()["user"].format(**inputs)
 
     assert "never estimate" in prompt
     assert "roe, debt_to_equity" in prompt

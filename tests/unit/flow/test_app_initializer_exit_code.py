@@ -35,7 +35,6 @@ def _gate_flow(verdict: str | None) -> type[Flow[FinwizState]]:
 
 @pytest.fixture()
 def quiet_startup(mocker):
-    mocker.patch("finwiz.validation.validate_template_variables_at_startup")
     mocker.patch.object(app_initializer, "initialize_configuration")
     mocker.patch.object(app_initializer, "initialize_environment")
     mocker.patch.object(app_initializer.logging, "shutdown")
