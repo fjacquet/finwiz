@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pandas as pd
-from crewai.tools import BaseTool
+from crewai_custom_tools.core.base_tool import BaseTool
 from pydantic import BaseModel, Field
 
 # Lazy imports to avoid circular dependencies

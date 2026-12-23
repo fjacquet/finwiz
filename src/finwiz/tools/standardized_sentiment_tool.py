@@ -9,7 +9,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Any
 
-from crewai.tools import BaseTool
+from crewai_custom_tools.core.base_tool import BaseTool
 from pydantic import BaseModel
 
 # Import schemas from centralized location

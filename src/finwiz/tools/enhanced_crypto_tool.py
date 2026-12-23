@@ -10,8 +10,8 @@ import asyncio
 from datetime import datetime
 from typing import Any
 
-from crewai.tools import BaseTool
 from crewai_custom_tools import EnhancedCryptoAnalysisTool as CentralEnhancedCryptoAnalysisTool
+from crewai_custom_tools.core.base_tool import BaseTool
 from crewai_custom_tools.core.results import parse_tool_result
 from pydantic import BaseModel
 

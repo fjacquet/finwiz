@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 import requests
-from crewai.tools import BaseTool
+from crewai_custom_tools.core.base_tool import BaseTool
 from pydantic import BaseModel
 
 from finwiz.config.features.flags import get_feature_flags

@@ -280,8 +280,8 @@ sbom:  ## Generate a CycloneDX SBOM to dist/sbom.cdx.json (canonical path)
 	uv run cyclonedx-py environment --output-format JSON --output-file dist/sbom.cdx.json
 	@echo "SBOM written to dist/sbom.cdx.json"
 
-audit:  ## Scan installed dependencies for known vulnerabilities (chromadb allowlisted)
-	uv run pip-audit --ignore-vuln GHSA-f4j7-r4q5-qw2c
+audit:  ## Scan installed dependencies for known vulnerabilities
+	uv run pip-audit
 
 build:  ## Build distributable wheel/sdist
 	uv build
