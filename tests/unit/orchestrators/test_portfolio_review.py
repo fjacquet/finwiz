@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from crewai_custom_tools.core.results import ok
 
+from finwiz.orchestrators.portfolio_holdings_processor import PortfolioInputError
 from finwiz.orchestrators.portfolio_review_orchestrator import (
     build_portfolio_review,
     get_csv_paths,
@@ -178,19 +179,12 @@ class TestPortfolioReview:
         assert summary.total_holdings == 0
         assert len(review.holdings) == 0
 
-    async def test_should_handle_missing_csv_files(self, tmp_path, mocker):
-        """Test handling of missing CSV files."""
-        # Arrange
-        stock_csv = tmp_path / "nonexistent.csv"
+    async def test_missing_csv_file_stops_the_review(self, tmp_path, mocker):
+        """A missing file is an incomplete portfolio, not an empty one."""
+        mocker.patch("finwiz.orchestrators.portfolio_holdings_processor.TickerExistenceValidationTool")
 
-        mock_validator = mocker.patch("finwiz.orchestrators.portfolio_holdings_processor.TickerExistenceValidationTool")
-
-        # Act
-        review, summary = await build_portfolio_review(stock_csv=stock_csv)
-
-        # Assert
-        assert summary.total_holdings == 0
-        assert len(review.holdings) == 0
+        with pytest.raises(PortfolioInputError, match="nonexistent.csv"):
+            await build_portfolio_review(stock_csv=tmp_path / "nonexistent.csv")
 
     async def test_should_track_by_asset_class(self, tmp_path, mocker):
         """Test that holdings are tracked by asset class."""

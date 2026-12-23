@@ -51,6 +51,7 @@ def flow_with_recording_orchestrators(mocker):
     mocker.patch("finwiz.orchestrators.run_gate_orchestrator.RunGateOrchestrator")
 
     flow = FinwizFlow()
+    flow.state.portfolio_review_success = True  # what check_portfolio leaves behind on success
     parent = mocker.MagicMock()
 
     # Orchestrators are cached in `flow._orchestrators`, keyed by the short
@@ -152,6 +153,20 @@ class TestRunSequentialWorkflowPhases:
         await flow.run_sequential_workflow()
 
         flow.alternatives_orch.match_alternatives_after_discovery.assert_called_once_with({})
+
+    @pytest.mark.asyncio
+    async def test_failed_portfolio_review_stops_before_any_paid_phase(self, flow_with_recording_orchestrators):
+        """`check_portfolio` records its failure instead of raising; the flow must not carry on without a portfolio."""
+        flow, _parent = flow_with_recording_orchestrators
+        flow.state.portfolio_review_success = False
+        flow.state.portfolio_review_error = "stock.csv: file not found"
+
+        with pytest.raises(RuntimeError, match="stock.csv: file not found"):
+            await flow.run_sequential_workflow()
+
+        assert not flow.deep_analysis_orch.analyze_and_update_portfolio.called
+        assert not flow.discovery_orch.check_investment_discovery.called
+        assert not flow.reporting_orch.report.called
 
     @pytest.mark.asyncio
     async def test_deep_analysis_failure_still_logs_cost_summaries(self, flow_with_recording_orchestrators, mocker):

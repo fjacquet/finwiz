@@ -18,6 +18,7 @@ import math
 import os
 import time
 from collections import Counter
+from collections.abc import Iterable
 from operator import itemgetter
 from pathlib import Path
 from typing import Any, cast
@@ -44,19 +45,24 @@ from finwiz.scoring.grading_system import score_to_grade
 logger = logging.getLogger(__name__)
 
 
-def _parse_quantity(raw: str | None) -> float | None:
-    """Parse a CSV Quantity cell into a float; blank/invalid/non-finite -> None (debug-logged)."""
-    s = (raw or "").strip()
+class PortfolioInputError(ValueError):
+    """A holdings file that cannot be read completely."""
+
+
+def _parse_quantity(raw: str | None, extra: Iterable[str] | None = None) -> float | None:
+    """Parse a CSV Quantity cell. Blank means a watched value; anything else must be a finite number.
+
+    ``extra`` holds cells beyond the header: an unquoted ``1,5`` arrives as ``1`` plus ``5``.
+    """
+    s = ",".join([raw or "", *(extra or [])]).strip().rstrip(",")
     if not s:
         return None
     try:
         value = float(s)
     except ValueError:
-        logger.debug("Ignoring unparseable Quantity value %r", s)
-        return None
+        value = math.nan
     if not math.isfinite(value):
-        logger.debug("Ignoring non-finite Quantity value %r", s)
-        return None
+        raise ValueError(repr(s))
     return value
 
 
@@ -114,25 +120,28 @@ class PortfolioHoldingsProcessor:
         Returns:
             List of all raw holdings from all CSV files
 
+        Raises:
+            PortfolioInputError: If a given file is missing or cannot be read completely
+
         """
         all_holdings: list[RawHolding] = []
 
         # Load stocks
-        if stock_csv and stock_csv.exists():
+        if stock_csv:
             logger.info(f"Loading stock holdings from {stock_csv}")
             stocks = self._read_csv_holdings(stock_csv, "stock")
             all_holdings.extend(stocks)
             logger.info(f"Loaded {len(stocks)} stock holdings")
 
         # Load ETFs
-        if etf_csv and etf_csv.exists():
+        if etf_csv:
             logger.info(f"Loading ETF holdings from {etf_csv}")
             etfs = self._read_csv_holdings(etf_csv, "etf")
             all_holdings.extend(etfs)
             logger.info(f"Loaded {len(etfs)} ETF holdings")
 
         # Load crypto
-        if crypto_csv and crypto_csv.exists():
+        if crypto_csv:
             logger.info(f"Loading crypto holdings from {crypto_csv}")
             cryptos = self._read_csv_holdings(crypto_csv, "crypto")
             all_holdings.extend(cryptos)
@@ -155,13 +164,19 @@ class PortfolioHoldingsProcessor:
         Returns:
             List of raw holdings from the CSV
 
+        Raises:
+            PortfolioInputError: Naming the file and every line that cannot be read
+
         """
         holdings: list[RawHolding] = []
         skipped: list[str] = []
+        bad_lines: list[str] = []
 
         try:
             with path.open(newline="", encoding="utf-8") as f:
                 reader = csv.DictReader(f, restkey="_extra")
+                if "Ticker" not in (reader.fieldnames or []):
+                    raise PortfolioInputError(f"{path}: no 'Ticker' column; expected a comma-separated file with a header")
                 for line_num, row in enumerate(reader, start=2):  # Start at 2 (header is line 1)
                     name = (row.get("Name") or "").strip()
                     ticker = self.normalize_ticker(row.get("Ticker") or "", asset_class=asset_class)
@@ -173,7 +188,7 @@ class PortfolioHoldingsProcessor:
                     if extra and len(extra) == 1 and currency.upper() == f"YAHOO:{ticker.upper()}" and active_raw.isalpha() and len(active_raw) == 3:
                         currency, active_raw, quantity_raw = active_raw.upper(), (quantity_raw or "").strip().lower(), extra[0]
                         logger.warning("CSV line %s: recovered repeated ticker for %s", line_num, ticker)
-                    quantity = _parse_quantity(quantity_raw)
+                        extra = None
 
                     # Log every row we encounter
                     logger.debug(f"CSV line {line_num}: name='{name}', ticker='{ticker}', currency='{currency}', active='{active_raw}', asset_class='{asset_class}'")
@@ -186,6 +201,12 @@ class PortfolioHoldingsProcessor:
                     # Skip inactive rows (delisted, insufficient history, etc.)
                     if active_raw == "false":
                         skipped.append(ticker or name)
+                        continue
+
+                    try:
+                        quantity = _parse_quantity(quantity_raw, extra)
+                    except ValueError as e:
+                        bad_lines.append(f"line {line_num} ({ticker or name}): {e}")
                         continue
 
                     # Create holding even if data is incomplete
@@ -201,8 +222,11 @@ class PortfolioHoldingsProcessor:
                         )
                     )
 
-        except Exception as e:
-            logger.error(f"Error reading CSV file {path}: {e}", exc_info=True)
+        except (OSError, UnicodeDecodeError, csv.Error) as e:
+            raise PortfolioInputError(f"{path}: cannot be read: {e}") from e
+
+        if bad_lines:
+            raise PortfolioInputError(f"{path}: unreadable quantity or extra column, write 1000 or 1.5 without separators: {'; '.join(bad_lines)}")
 
         if skipped:
             logger.info(

@@ -213,6 +213,9 @@ class FinwizFlow(Flow[FinwizState]):
         logger.info("PHASE 2: Portfolio Review")
         logger.info("=" * 80)
         await self.validation_orch.check_portfolio()
+        if not self.state.portfolio_review_success:
+            # Nothing below means anything without a portfolio, and phase 3 is paid for.
+            raise RuntimeError(f"Portfolio review failed: {self.state.portfolio_review_error}")
 
         # Phase 3: Deep Analysis (analyzes the loaded holdings)
         # Always runs — no env-var gate. The orchestrator raises RuntimeError
