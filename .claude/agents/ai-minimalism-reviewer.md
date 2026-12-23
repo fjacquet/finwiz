@@ -1,6 +1,6 @@
 ---
 name: ai-minimalism-reviewer
-description: Audits code changes for FinWiz's "AI Minimalism" rule — AI only for qualitative reasoning, Python for everything deterministic. Spawn on PRs that touch scoring/, analysis/, crews/, tools/, or schemas/ to catch LLM calls sneaking into deterministic code paths.
+description: Audits code changes for FinWiz's "AI Minimalism" rule — AI only for qualitative reasoning, Python for everything deterministic. Spawn on PRs that touch scoring/, analysis/, tools/, or schemas/ to catch LLM calls sneaking into deterministic code paths.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---
@@ -18,7 +18,7 @@ Generic code review misses violations of this rule because LLM calls look like a
 ### RED — Must fix
 
 1. An LLM call (any `@task` returning a score, grade, numeric metric, or boolean classification, `OpenAI(...).chat.completions.create(...)`, `perplexity_analysis.*`, `configured_llm.call(...)`) whose output is a number, percentage, grade letter, or boolean — that belongs in Python.
-2. A crew/task whose `expected_output` or `output_pydantic` schema contains *only* numeric fields (`composite_score`, `risk_level`, `weights`, etc.).
+2. An LLM call whose response schema contains *only* numeric fields (`composite_score`, `risk_level`, `weights`, etc.).
 3. AI re-implementing logic already in `scoring/`, `quantitative/`, `analysis/`, or `validation/`. The Python version wins.
 4. A fallback path where Python "fills in" an AI failure by re-calling the LLM — fall back to the Python calculator instead.
 
@@ -48,14 +48,14 @@ Generic code review misses violations of this rule because LLM calls look like a
 # AI Minimalism Review
 
 ## RED (must fix before merge)
-- src/finwiz/crews/X.py:42 — task `foo_task` returns `composite_score: float` via LLM.
+- src/finwiz/analysis/X.py:42 — the call returns `composite_score: float` via LLM.
   Fix: use `finwiz.scoring.deep_analysis_scorer.DeepAnalysisScorer` instead.
 
 ## YELLOW (investigate)
 - src/finwiz/tools/Y.py:88 — redundant LLM call after Python computation in line 80.
 
 ## GREEN (AI-appropriate)
-- src/finwiz/crews/deep_analysis/config/tasks.yaml:deep_qualitative_analysis_task — prose synthesis, correct use of AI.
+- src/finwiz/analysis/prompts/qualitative.yaml — prose synthesis, correct use of AI.
 ```
 
 Keep the report under 40 lines. No fluff.

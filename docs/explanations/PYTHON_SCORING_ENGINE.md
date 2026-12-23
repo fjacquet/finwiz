@@ -182,7 +182,7 @@ def generate_recommendation(self, composite_score: float, grade: str) -> str:
 
 ### Flow Integration
 
-The Python scoring engine integrates with CrewAI Flow through convenience functions:
+The Python scoring engine integrates with the flow through convenience functions:
 
 `scoring/__init__.py` exports one name: `DeepAnalysisScorer`.
 `generate_python_report` is not among them — it lives in
@@ -276,7 +276,7 @@ orchestrator level, where each holding gets its own thread and event loop.
 - **Integration Functions**: Flow-compatible convenience functions
 - **Flow Integration**: `FinwizFlow` Phase 3 calls
   `deep_analysis_orch.analyze_and_update_portfolio()`, which drives the
-  deterministic collect/quantify stages. The AI crew runs only as the
+  deterministic collect/quantify stages. The LLM call runs only as the
   qualitative stage — the Python-first integration this document once listed as
   a gap has been closed.
 
@@ -723,7 +723,7 @@ def test_should_produce_identical_results_for_same_input():
 ## Further Reading
 
 - Implementation Tasks - Detailed implementation plan
-- [Flow Architecture](ARCHITECTURE.md) - CrewAI Flow integration patterns
+- [Flow Architecture](ARCHITECTURE.md) - flow integration
 - [Validation Framework](design_principles.md) - Data quality assurance
 
 ---

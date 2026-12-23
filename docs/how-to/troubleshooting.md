@@ -10,11 +10,11 @@ Comprehensive troubleshooting guide for common FinWiz issues and their solutions
 
 ## Overview
 
-This guide covers common issues you may encounter when using FinWiz, including CrewAI Flow errors, template rendering problems, schema mismatches, and data structure issues.
+This guide covers common issues you may encounter when using FinWiz, template rendering problems, schema mismatches, and data structure issues.
 
 ---
 
-## CrewAI Flow Execution Errors
+## Flow Execution Errors
 
 ### Schema Validation Failures
 
@@ -26,14 +26,13 @@ This guide covers common issues you may encounter when using FinWiz, including C
 Validation failed for output/stock/AAPL_default.json against DeepAnalysisCrewExport
 ```
 
-**Root Cause**: Python analyzer output doesn't match CrewAI schema structure
+**Root Cause**: Python analyzer output doesn't match the schema
 
 **Solution**: Use the correct schema for Python-based analysis
 
 The system now supports both schemas:
 
 - `PythonDeepAnalysisResult` - For Python-based deep analysis
-- `DeepAnalysisCrewExport` - For CrewAI crew analysis
 
 The consolidator automatically detects which schema to use based on the `crew_name` field.
 
@@ -43,43 +42,6 @@ The consolidator automatically detects which schema to use based on the `crew_na
 # Check that all analyses validate
 grep "Validation failed" logs/flow_execution.log
 # Should return no results
-```
-
----
-
-### Investment Discovery Crew Initialization Failure
-
-**Problem**: Discovery crew fails to initialize with `KeyError: True`
-
-**Symptoms**:
-
-```
-KeyError: True
-  in CrewAI task variable mapping
-```
-
-**Root Cause**: Invalid `output_json: true` in task configuration
-
-**Explanation**:
-
-- `output_json` should be a Pydantic model class name (e.g., `output_pydantic: FeedbackLearningResult`)
-- OR omitted entirely for JSON file output
-- Setting it to `true` (boolean) causes CrewAI to look for a model named `True`
-
-**Solution**: Remove or fix the `output_json` configuration
-
-```yaml
-# WRONG
-feedback_learning_task:
-  output_json: true  # ❌ Invalid
-
-# CORRECT (Option 1: Use Pydantic model)
-feedback_learning_task:
-  output_pydantic: FeedbackLearningResult
-
-# CORRECT (Option 2: Omit for JSON file output)
-feedback_learning_task:
-  output_file: "output/discovery/feedback_learning_report.json"
 ```
 
 ---
@@ -119,69 +81,6 @@ cat output/reports/*/consolidated_report.json | jq '.deep_analyses | length'
 
 ## Template Rendering Issues
 
-### Handling CrewAI Output Format Mismatches
-
-**Problem**: HTML templates render with empty/default values despite having rich data in JSON
-
-**Symptoms**:
-
-- Discovery date shows as "N/A"
-- Total opportunities shows as 0
-- Candidate details are missing
-
-**Root Cause**: Data structure mismatch between JSON format and template expectations
-
-CrewAI outputs use nested structure:
-
-```json
-{
-  "raw_output": "...",
-  "json_dict": null,
-  "pydantic": {
-    "opportunities": [...],      // <-- Actual data here
-    "analysis_date": "2025-10-27T00:00:00Z"
-  }
-}
-```
-
-Templates looking for data at root level instead of inside `pydantic` field.
-
-**Solution**: Extract data from the `pydantic` field before use. There is
-no `template_renderer.py` or `render_discovery_latest` method in the
-codebase — the real unwrapping logic lives in
-`src/finwiz/orchestrators/reporting/data_loading.py:78-94`, which
-branches on cache format (`{"analysis": {...}}`), CrewAI format
-(`{"pydantic": {...}}`), and direct/enriched format:
-
-```python
-# src/finwiz/orchestrators/reporting/data_loading.py (actual code, condensed)
-if "analysis" in data and isinstance(data["analysis"], dict):
-    analysis_data = data["analysis"]  # cache format
-elif "pydantic" in data and isinstance(data["pydantic"], dict):
-    analysis_data = data["pydantic"]  # CrewAI format
-else:
-    analysis_data = data  # direct or enriched format
-```
-
-**Field Mapping Fixes**:
-
-- `discovery_date` → `analysis_date` (with fallback)
-- `discovery_criteria` → `screening_criteria` (with fallback)
-- Add `market_context` and `data_sources` fields
-
-**Date Parsing**:
-
-```python
-# Parse discovery date if it's a string
-discovery_date_str = data.get("analysis_date") or data.get("discovery_date")
-if discovery_date_str and isinstance(discovery_date_str, str):
-    from dateutil import parser
-
-    discovery_date = parser.parse(discovery_date_str)
-```
-
----
-
 ### Template Schema Compatibility
 
 **Problem**: Template crashes when rendering different schema types
@@ -210,7 +109,6 @@ class DeepAnalysisCrewExport(CrewExportBase):
     risk_assessment: RiskAssessmentStandardized  # Nested object
     # RiskAssessmentStandardized.score is 0-5 scale, not 0-10 (see
     # src/finwiz/schemas/common.py:41 — there is no `risk_score` attribute)
-
 
 # Python Schema (PythonDeepAnalysisResult)
 class PythonDeepAnalysisResult(BaseModel):
@@ -965,7 +863,6 @@ Analysis takes longer than expected (> 2 seconds per holding).
    # Cache market data to avoid redundant API calls
    from functools import lru_cache
 
-
    @lru_cache(maxsize=1000)
    def get_cached_data(ticker, date):
        return fetch_market_data(ticker, date)
@@ -1018,7 +915,6 @@ Memory usage increases significantly during analysis.
    def analyze_holdings_generator(holdings):
        for holding in holdings:
            yield analyze_holding(holding)
-
 
    # Process one at a time
    for result in analyze_holdings_generator(holdings):

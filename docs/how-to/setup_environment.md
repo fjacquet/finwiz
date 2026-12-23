@@ -81,15 +81,13 @@ Configure these required API keys in your `.env` file:
 
 ```bash
 # Required API Keys
-OPENAI_API_KEY=your_openai_key_here
-SERPER_API_KEY=your_serper_key_here
+OPENROUTER_API_KEY=your_openrouter_key_here
 ALPHA_VANTAGE_API_KEY=your_alpha_vantage_key_here
 ```
 
 **How to get API keys:**
 
 - **OpenAI**: [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
-- **Serper**: [serper.dev](https://serper.dev/)
 - **Alpha Vantage**: [alphavantage.co/support/#api-key](https://www.alphavantage.co/support/#api-key)
 
 ### 3. Optional API Keys
@@ -313,7 +311,6 @@ CACHE_COMPRESSION=true         # Enable cache compression
 
 ```bash
 # API rate limiting
-CREW_MAX_RPM=20               # CrewAI rate limit
 YAHOO_FINANCE_RATE_LIMIT=60   # Yahoo Finance calls per minute
 ```
 
@@ -353,8 +350,7 @@ FINWIZ_INTEGRATION_LOG_LEVEL=INFO
 
 | Variable                | Required | Description              |
 | ----------------------- | -------- | ------------------------ |
-| `OPENAI_API_KEY`        | Yes      | OpenAI API access        |
-| `SERPER_API_KEY`        | Yes      | Web search functionality |
+| `OPENROUTER_API_KEY`    | Yes      | Every LLM call           |
 | `ALPHA_VANTAGE_API_KEY` | Yes      | Financial data           |
 | `TWELVE_DATA_API_KEY`   | No       | Technical indicators     |
 | `X-CMC_PRO_API_KEY` | No       | Crypto data              |
@@ -375,9 +371,9 @@ FINWIZ_INTEGRATION_LOG_LEVEL=INFO
 | Variable                        | Default (code fallback) | Description                              |
 | ------------------------------- | ----------------------- | ---------------------------------------- |
 | `FF_PERPLEXITY_RESEARCH`        | `true`   | Web research for sentiment / gap-fill (circuit breaker)          |
-| `FF_STOCK_ANALYSIS`             | `true`   | Stock analysis crew                                     |
-| `FF_ETF_ANALYSIS`               | `true`   | ETF analysis crew                                       |
-| `FF_CRYPTO_ANALYSIS`            | `true`   | Crypto analysis crew                                    |
+| `FF_STOCK_ANALYSIS`             | `true`   | Stock analysis                                          |
+| `FF_ETF_ANALYSIS`               | `true`   | ETF analysis                                            |
+| `FF_CRYPTO_ANALYSIS`            | `true`   | Crypto analysis                                         |
 | `FF_QUANTITATIVE_ANALYSIS`      | `true`   | Quantitative analysis (percentage rollout)              |
 | `FF_QUANTITATIVE_BACKTESTING`   | `true`   | Strategy backtesting (circuit breaker)                  |
 | `FF_INVESTMENT_DISCOVERY`       | `true`   | A+ investment discovery (percentage rollout)            |
@@ -409,7 +405,7 @@ uv pip install --force-reinstall .
 
 ```bash
 # Check API keys are set
-env | grep -E "(OPENAI|SERPER|ALPHA_VANTAGE)_API_KEY"
+env | grep -E "(OPENROUTER|ALPHA_VANTAGE)_API_KEY"
 
 # Test API connectivity
 # (no such script — check API keys by running the flow and reading the logs)

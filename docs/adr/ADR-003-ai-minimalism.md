@@ -57,7 +57,7 @@ no longer describe the code:
   decile of its class.
 
 Still true: the AI never computes or overwrites a number, and Python combines
-the ratings and makes the decision. See ADR-017.
+the ratings and makes the decision. See ADR-019.
 
 ## References
 

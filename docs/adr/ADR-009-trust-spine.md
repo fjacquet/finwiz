@@ -86,8 +86,9 @@ the per-holding stages; four failures outside them could still end with exit 0:
 a missing or partly read holdings CSV, an unreadable quantity, a fallback price
 labelled USD whatever its currency, and a report that crashed while the previous
 HTML stayed in place. These now stop the run, drop the price, or fail the gate's
-`report` check. Two limits remain: `timeout_s` is not enforced for synchronous
-stages, and equity fundamentals still fall back to industry averages.
+`report` check. One limit remains: `timeout_s` is not enforced for synchronous
+stages. Industry averages, which passed for company figures, were removed the same
+day (ADR-014).
 
 ## References
 

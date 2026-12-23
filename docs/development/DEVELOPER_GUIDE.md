@@ -8,7 +8,7 @@ Comprehensive guide for developers contributing to or extending FinWiz.
 2. [Development Setup](#development-setup)
 3. [Code Organization](#code-organization)
 4. [Core Patterns](#core-patterns)
-5. [Creating Custom Crews](#creating-custom-crews)
+5. [Adding an LLM Call](#adding-an-llm-call)
 6. [Testing](#testing)
 7. [Performance Optimization](#performance-optimization)
 8. [Contributing](#contributing)
@@ -18,14 +18,14 @@ Comprehensive guide for developers contributing to or extending FinWiz.
 
 ### System Design
 
-FinWiz follows a modular, microservices-inspired architecture built on CrewAI's agent framework.
+FinWiz follows a modular, microservices-inspired architecture orchestrated by one plain Python class.
 
 ```mermaid
 flowchart TD
-    Flow["Flow Orchestrator<br/>(CrewAI Flow - Pydantic State)"]
+    Flow["Flow Orchestrator<br/>(plain class - Pydantic state)"]
 
     Orch["Orchestrators (Business Logic)<br/>• Validation / Portfolio Review<br/>• Deep Analysis<br/>• Discovery<br/>• Alternative Matching<br/>• Reporting"]
-    Crews["Crews (AI)<br/>• Deep Analysis (the only crew — see #187)"]
+    Crews["LLM calls<br/>• Qualitative analysis<br/>• Web research"]
 
     Scoring["Scoring Engine (Python)<br/>• Deep Analysis<br/>• Portfolio<br/>• Risk"]
     Tools["Tools<br/>• Quantitative<br/>• Sentiment<br/>• Technical<br/>• Data Access"]
@@ -55,7 +55,6 @@ flowchart TD
 def calculate_score(self) -> Task:
     return Task(description="Calculate composite score using AI", agent=self.analyst())
 
-
 # ✅ CORRECT: Use Python for calculations
 from finwiz.scoring.deep_analysis_scorer import DeepAnalysisScorer
 
@@ -79,7 +78,6 @@ score = scorer.calculate_composite_score(ticker, asset_class, data)
 ```python
 from pydantic import BaseModel, Field, field_validator
 
-
 class StockAnalysis(BaseModel):
     """Stock analysis output schema."""
 
@@ -94,7 +92,6 @@ class StockAnalysis(BaseModel):
         if not v or len(v) > 10:
             raise ValueError("Invalid ticker symbol")
         return v.upper()
-
 
 # Use in crew output
 @task
@@ -122,7 +119,6 @@ snapshot offline. See the [decision report guide](../tutorials/portfolio_analysi
 
 ```python
 import concurrent.futures
-
 
 def analyze_portfolio_concurrent(holdings: list[str]) -> dict[str, Any]:
     """Analyze multiple holdings concurrently."""
@@ -153,11 +149,10 @@ def analyze_portfolio_concurrent(holdings: list[str]) -> dict[str, Any]:
 
 ```python
 # Analysis (AI) — the qualify stage of analyze_holding()'s pipeline
-class DeepAnalysisCrew:
+def request_qualitative(inputs, asset_class):
     @task
     def analyze_task(self) -> Task:
         return Task(description="Analyze {ticker}", output_pydantic=DeepAnalysisCrewExport, agent=self.analyst())
-
 
 # Presentation (Python/Jinja2) — the live per-holding HTML path
 from finwiz.reporting.enriched_analysis_report_generator import EnrichedAnalysisReportGenerator
@@ -170,8 +165,7 @@ html_path = generator.generate_and_save_report(enriched_analysis, output_path="o
 
 ```
 src/finwiz/
-├── crews/                          # AI Agent Crews
-│   ├── deep_analysis/              # Per-holding deep analysis — the only crew
+├── deep_analysis/              # Per-holding deep analysis — the only crew
 │   │   ├── deep_analysis.py       # @agent, @task, @crew decorators
 │   │   └── config/
 │   │       ├── agents.yaml        # Agent definitions
@@ -187,7 +181,7 @@ src/finwiz/
 │   ├── deep_analysis_pipeline.py  # Facade only
 │   └── stages/                    # The six real stages
 │
-├── flows/                          # CrewAI Flow Orchestration
+├── flows/                          # Flow Orchestration
 │   ├── orchestrator.py            # FinwizFlow — main workflow coordination
 │   ├── orchestrator_registry.py
 │
@@ -228,10 +222,9 @@ src/finwiz/
 │   └── transformation.py          # Data transformation
 │
 ├── tools/                          # Custom Financial Tools
-│   ├── tool_factories.py          # Centralized tool initialization
 │   ├── quantitative_analysis_tool.py
 │   ├── standardized_sentiment_tool.py
-│   └── analysis/, etf/, rebalancing/, reporting/
+│   └── analysis/, rebalancing/, reporting/
 │
 ├── schemas/                        # Pydantic Data Models
 │   ├── crew_exports.py            # CrewExportBase, DeepAnalysisCrewExport — the only two left
@@ -265,11 +258,10 @@ src/finwiz/
 │   │                              #   task_decorators.py
 │   ├── caching/                   # manager.py, ttl_config.py
 │   ├── resilience/                # retry, Perplexity throttle
-│   ├── logging/, monitoring/, health/, json/, time/
+│   ├── logging/, monitoring/, health/, time/
 │
 ├── config/                         # Configuration
 │   ├── features/flags.py          # is_feature_enabled() — feature flags
-│   ├── llm/llm_config.py
 │   └── performance/performance_config.py
 │
 └── validation/                     # Validation Infrastructure
@@ -346,25 +338,6 @@ make check
 
 ## Code Organization
 
-### Crew Structure
-
-Every crew follows this standardized structure:
-
-```
-crews/{crew_name}/
-├── {crew_name}.py              # Main crew implementation
-└── config/
-    ├── agents.yaml             # Agent configurations
-    └── tasks.yaml              # Task definitions
-```
-
-`deep_analysis` (`src/finwiz/crews/deep_analysis/`) is the only crew left —
-the tutorial that used to live here walked through `stock_crew`, deleted
-2026-09-07 along with the rest of the per-asset-type crew subsystem (see
-root `CLAUDE.md`'s "Crew Pattern" section and #187). See
-`src/finwiz/crews/deep_analysis/deep_analysis.py` and its `config/` directory
-for a live example of this structure.
-
 ### Flow Architecture
 
 FinWiz uses CrewAI Flow for orchestration with Pydantic state management.
@@ -387,14 +360,12 @@ from crewai.flow.flow import Flow, start
 from pydantic import BaseModel, Field
 from typing import Any
 
-
 class FinwizState(BaseModel):
     """Type-safe flow state."""
 
     session_id: str = Field(default="")
     portfolio_review: dict[str, Any] = Field(default_factory=dict)
     deep_analysis_results: dict[str, Any] = Field(default_factory=dict)
-
 
 class FinwizFlow(Flow[FinwizState]):
     """Main FinWiz orchestration flow."""
@@ -445,74 +416,6 @@ deleted in #193.
    ran (see `CLAUDE.md`'s "Crew Pattern" section)
 5. ❌ NEVER use `self.inputs` (deprecated)
 
-### Tool Factories Pattern
-
-Centralized tool initialization eliminates code duplication.
-
-**File**: `src/finwiz/tools/tool_factories.py`
-
-> Generic tools now come from the `crewai-custom-tools` package rather than
-> local finwiz code — see [Centralized tools package](dependencies.md#centralized-tools-package)
-> and `src/finwiz/tools/CLAUDE.md` before adding a new tool.
-
-```python
-from typing import List
-from crewai.tools import BaseTool
-
-
-def get_stock_crew_tools(
-    include_quantitative: bool = True,
-    include_valuation: bool = True,
-) -> list[BaseTool]:
-    """Get standardized tool set for stock analysis."""
-
-    tools: list[BaseTool] = []
-
-    # Core research tools (always included)
-    tools.extend(get_stock_research_tools())
-
-    # Optional quantitative analysis
-    if include_quantitative:
-        tools.append(get_quantitative_analysis_tool())
-
-    # Optional valuation tool (DCF, P/E, technical targets)
-    if include_valuation:
-        tools.append(get_valuation_tool())
-
-    return tools
-
-
-def get_etf_crew_tools(
-    include_quantitative: bool = True,
-    include_etf_analysis: bool = True,
-    prefetched_data: dict | None = None,
-) -> list[BaseTool]:
-    """Get standardized tool set for ETF analysis."""
-
-    tools: list[BaseTool] = []
-
-    tools.extend(get_etf_research_tools())
-
-    if include_quantitative:
-        tools.append(get_quantitative_analysis_tool())
-
-    if include_etf_analysis:
-        tools.append(get_etf_analysis_tool())
-
-    return tools
-```
-
-There is no `include_rag` parameter on any factory, and no `DataFetcherTool`,
-`ETFAnalyzerTool` or `RAGSearchTool` class anywhere in the tree. Each factory
-also accepts `prefetched_data`, which lets a bulk prefetch feed the crew
-instead of every tool refetching.
-
-Despite their names, `get_stock_crew_tools()` and `get_etf_crew_tools()` are
-still live — the `stock_crew`/`etf_crew` packages they were originally built
-for were deleted (#187), but `deep_analysis`, the only remaining crew, calls
-them through `crews/helpers/tool_routing.py`, keyed off `asset_class` rather
-than a per-asset-type crew.
-
 ## Core Patterns
 
 ### 1. Task Execution Pattern
@@ -522,13 +425,11 @@ Use decorators to make async/sync execution explicit.
 ```python
 from finwiz.infrastructure.decorators.task_decorators import async_task, sync_task
 
-
 @async_task
 @task
 def research_task(self) -> Task:
     """Research can run asynchronously."""
     return Task(config=self.tasks_config["research"], agent=self.researcher())
-
 
 @sync_task  # Final task MUST be sync
 @task
@@ -545,8 +446,7 @@ Use `CrewLogger` for consistent logging across crews.
 from finwiz.infrastructure.logging.helpers import CrewLogger
 import time
 
-
-class DeepAnalysisCrew:
+def request_qualitative(inputs, asset_class):
     def __init__(self):
         super().__init__()
         self.logger = CrewLogger("DeepAnalysisCrew")
@@ -575,7 +475,6 @@ All crew outputs use Pydantic schemas for validation.
 from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 
-
 class DeepAnalysisCrewExport(BaseModel):
     """Deep analysis export schema."""
 
@@ -601,12 +500,10 @@ class DeepAnalysisCrewExport(BaseModel):
             raise ValueError("Invalid ticker symbol")
         return v.upper()
 
-
 # Use in crew
 @task
 def analysis_task(self) -> Task:
     return Task(description="Analyze ticker", output_pydantic=DeepAnalysisCrewExport, agent=self.analyst())
-
 
 # Save to file
 export = DeepAnalysisCrewExport(...)
@@ -624,7 +521,6 @@ Use Jinja2 templates (NO AI) for report generation.
 ```python
 from jinja2 import Environment, FileSystemLoader
 from pathlib import Path
-
 
 class DeepAnalysisReportGenerator:
     """Generate an HTML report from a single DeepAnalysisResult."""
@@ -706,212 +602,16 @@ instead — see "Clean Separation" above.)
 
 {% endraw %}
 
-## Creating Custom Crews
+## Adding an LLM Call
 
-### Step-by-Step Guide
+1. Write a Pydantic model in `schemas/` for the answer. Its field descriptions are
+   prompt text: in French, with a length target.
+2. Call `research_with_retry` (web-grounded) or `openrouter_request` (plain).
+3. Record the cost with `record_cost("<name>", result)`.
+4. Decide what an outage and an unusable answer each do to the holding, and test both.
+5. Test with `httpx.MockTransport`, as in `tests/unit/analysis/test_qualitative_request.py`.
 
-#### 1. Create Crew Directory
-
-```bash
-mkdir -p src/finwiz/crews/my_custom_crew/config
-```
-
-#### 2. Create Crew Implementation
-
-**File**: `src/finwiz/crews/my_custom_crew/my_custom_crew.py`
-
-```python
-from crewai import Agent, Crew, Task, agent, crew, task
-from finwiz.tools.tool_factories import get_stock_crew_tools
-from finwiz.infrastructure.decorators.task_decorators import async_task, sync_task
-from finwiz.infrastructure.logging.helpers import CrewLogger
-
-
-class MyCustomCrew:
-    """Custom crew for specific analysis."""
-
-    def __init__(self):
-        self.logger = CrewLogger("MyCustomCrew")
-        self.agents_config = self._load_agents_config()
-        self.tasks_config = self._load_tasks_config()
-
-    def _load_agents_config(self) -> dict:
-        """Load agents configuration from YAML."""
-        import yaml
-        from pathlib import Path
-
-        config_path = Path(__file__).parent / "config" / "agents.yaml"
-        with open(config_path, "r") as f:
-            return yaml.safe_load(f)
-
-    def _load_tasks_config(self) -> dict:
-        """Load tasks configuration from YAML."""
-        import yaml
-        from pathlib import Path
-
-        config_path = Path(__file__).parent / "config" / "tasks.yaml"
-        with open(config_path, "r") as f:
-            return yaml.safe_load(f)
-
-    @agent
-    def analyst(self) -> Agent:
-        """Primary analyst agent."""
-        return Agent(config=self.agents_config["analyst"], tools=get_stock_crew_tools(), reasoning=True, max_reasoning_attempts=3, allow_delegation=False, max_rpm=20, verbose=True)
-
-    @final_reporter
-    @agent
-    def reporter(self) -> Agent:
-        """Final report generator."""
-        return Agent(config=self.agents_config["reporter"], tools=[], reasoning=False, verbose=True)
-
-    @async_task
-    @task
-    def analysis_task(self) -> Task:
-        """Main analysis task."""
-        return Task(config=self.tasks_config["analysis"], agent=self.analyst())
-
-    @sync_task
-    @task
-    def report_task(self) -> Task:
-        """Generate final report."""
-        return Task(config=self.tasks_config["report"], output_pydantic=MyCustomExport, output_json=True, agent=self.reporter())
-
-    @crew
-    def crew(self) -> Crew:
-        """Create crew with configured agents and tasks."""
-        return Crew(agents=[self.analyst(), self.reporter()], tasks=[self.analysis_task(), self.report_task()], process=Process.sequential, verbose=True)
-```
-
-#### 3. Create Agent Configuration
-
-**File**: `src/finwiz/crews/my_custom_crew/config/agents.yaml`
-
-```yaml
-analyst:
-  role: "Custom Analysis Specialist"
-  goal: "Perform specialized analysis of {ticker}"
-  backstory: |
-    You are an expert in custom financial analysis with deep domain knowledge.
-
-reporter:
-  role: "Report Generator"
-  goal: "Create structured reports from analysis"
-  backstory: |
-    You excel at creating clear, actionable reports from complex analysis.
-```
-
-#### 4. Create Task Configuration
-
-**File**: `src/finwiz/crews/my_custom_crew/config/tasks.yaml`
-
-```yaml
-analysis:
-  description: |
-    Perform custom analysis of {ticker}.
-
-    Analysis Requirements:
-    1. Custom metric calculation
-    2. Specialized data collection
-    3. Domain-specific evaluation
-
-  expected_output: |
-    Comprehensive analysis with:
-    - Custom metrics
-    - Specialized findings
-    - Actionable insights
-
-  agent: analyst
-  async_execution: true
-
-report:
-  description: |
-    Generate final report for {ticker}.
-
-    Create structured output with all findings.
-
-  expected_output: "Structured report with recommendations"
-  output_pydantic: "MyCustomExport"
-  output_json: true
-  agent: reporter
-  async_execution: false
-```
-
-#### 5. Create Export Schema
-
-**File**: `src/finwiz/schemas/crew_exports.py` (add to existing)
-
-```python
-class MyCustomExport(BaseModel):
-    """Custom crew export schema."""
-
-    ticker: str = Field(..., description="Ticker symbol")
-    custom_metric: float = Field(..., ge=0.0, le=1.0)
-    recommendation: str = Field(...)
-    reasoning: str = Field(..., min_length=50)
-```
-
-#### 6. Add Tests
-
-**File**: `tests/unit/crews/test_my_custom_crew.py`
-
-```python
-import pytest
-from finwiz.crews.my_custom_crew.my_custom_crew import MyCustomCrew
-from finwiz.schemas.crew_exports import MyCustomExport
-
-
-def test_crew_initialization():
-    """Test crew initializes correctly."""
-    crew = MyCustomCrew()
-    assert crew is not None
-    assert crew.logger is not None
-
-
-def test_agents_configuration(mocker):
-    """Test agents are configured correctly."""
-    crew = MyCustomCrew()
-
-    analyst = crew.analyst()
-    assert analyst is not None
-    assert len(analyst.tools) > 0
-    assert analyst.reasoning is True
-
-    reporter = crew.reporter()
-    assert reporter is not None
-    assert len(reporter.tools) == 0  # Final reporter has no tools
-
-
-@pytest.mark.integration
-def test_crew_execution(mocker):
-    """Test crew executes successfully."""
-    # Mock expensive operations
-    mocker.patch("finwiz.tools.tool_factories.get_stock_crew_tools")
-
-    crew = MyCustomCrew()
-
-    result = crew.crew().kickoff(inputs={"ticker": "TEST", "asset_class": "stock"})
-
-    # Validate result
-    assert result is not None
-    export = MyCustomExport(**result.model_dump())
-    assert export.ticker == "TEST"
-```
-
-#### 7. Integrate with Flow
-
-**File**: `src/finwiz/flows/orchestrator.py` (modify)
-
-`FinwizFlow` has no `@listen(...)` chain — add the call directly inside
-`run_sequential_workflow()`, at the point in the phase sequence where it
-belongs:
-
-```python
-from finwiz.crews.my_custom_crew.my_custom_crew import MyCustomCrew
-
-crew = MyCustomCrew()
-result = crew.crew().kickoff(inputs={"ticker": ticker, "asset_class": "stock"})
-custom_analysis = result.model_dump()
-```
+Do not add an agent framework where one request with a schema does the job (ADR-017).
 
 ## Testing
 
@@ -925,11 +625,9 @@ FinWiz uses **pytest** with **pytest-mock** for all testing.
 # ❌ WRONG: unittest.mock
 from unittest.mock import Mock, patch
 
-
 def test_example():
     with patch("module.function") as mock_fn:
         ...
-
 
 # ✅ CORRECT: pytest-mock
 def test_example(mocker):
@@ -942,8 +640,7 @@ def test_example(mocker):
 ```
 tests/
 ├── unit/                          # Unit tests (< 3 minutes)
-│   ├── crews/                     # Crew tests
-│   │   ├── test_deep_analysis_crew.py
+│   ├── test_deep_analysis_crew.py
 │   │   └── test_deep_analysis_prompt.py
 │   ├── tools/                     # Tool tests
 │   │   ├── test_quantitative_analysis_tool.py
@@ -968,24 +665,20 @@ tests/
 ```python
 import pytest
 
-
 @pytest.mark.unit
 def test_unit_example():
     """Fast unit test."""
     pass
-
 
 @pytest.mark.integration
 def test_integration_example():
     """Integration test requiring API keys."""
     pass
 
-
 @pytest.mark.slow
 def test_slow_example():
     """Slow-running test."""
     pass
-
 
 @pytest.mark.performance
 def test_performance_example():
@@ -1014,18 +707,15 @@ pytest -m "not slow"
 import pytest
 from finwiz.scoring.deep_analysis_scorer import DeepAnalysisScorer
 
-
 @pytest.fixture
 def scorer():
     """Provide scorer instance."""
     return DeepAnalysisScorer()
 
-
 @pytest.fixture
 def stock_data():
     """Provide sample stock data."""
     return {"roe": 0.25, "debt_to_equity": 0.3, "revenue_growth": 0.15, "profit_margin": 0.22, "pe_ratio": 28.5, "current_ratio": 1.1}
-
 
 def test_calculate_composite_score(scorer, stock_data):
     """Test composite score calculation."""
@@ -1035,12 +725,10 @@ def test_calculate_composite_score(scorer, stock_data):
     assert 0.0 <= result.composite_score <= 1.0
     assert result.recommendation in ["BUY", "HOLD", "SELL"]
 
-
 def test_invalid_asset_class(scorer, stock_data):
     """Test handling of invalid asset class."""
     with pytest.raises(ValueError, match="Invalid asset_class"):
         scorer.calculate_composite_score(ticker="AAPL", asset_class="invalid", data=stock_data)
-
 
 # Real bands: A+ >= 0.95, A >= 0.85, B+ >= 0.80, B >= 0.75,
 #             C+ >= 0.70, C >= 0.65, D >= 0.50, F < 0.50
@@ -1075,7 +763,6 @@ removed along with the crew subsystem (see #187 and
 import pytest
 from finwiz.integration.accessor import CrewDataAccessor
 
-
 def test_get_discovery_data(mocker, tmp_path):
     """Read discovery's persisted output, with the on-disk artifact mocked."""
     mocker.patch.object(
@@ -1088,7 +775,6 @@ def test_get_discovery_data(mocker, tmp_path):
     data = accessor.get_discovery_data()
 
     assert data["discovery_result"]["asset_type"] == "stock"
-
 
 def test_missing_data_returns_none(tmp_path):
     """Missing on-disk data reads back as None, not as zeros."""
@@ -1103,14 +789,6 @@ level. Its accessors are `get_discovery_data()`, `get_consolidated_data()`
 and the `check_data_availability()` / `get_stale_data_warnings()` freshness
 helpers. Note that missing data returns `None` rather than an empty dict, so
 callers can distinguish "not produced" from "produced but empty".
-
-#### Testing Crews
-
-`deep_analysis` is the only crew — see `tests/unit/crews/test_deep_analysis_crew.py`
-for a live example of testing it (agent/task config loading, tool
-assignment per asset class, `max_iter`/timeout behavior), rather than the
-`StockCrew`/`StockCrewExport` example that used to be here (both deleted,
-see #187).
 
 ### Test Coverage
 
@@ -1160,52 +838,12 @@ def analyst(self) -> Agent:
         max_reasoning_attempts=3,
     )
 
-
 # ❌ BAD: High-volume execution
 @agent
 def validator(self) -> Agent:
     return Agent(
         reasoning=True,  # Will execute 66+ times - too slow
         max_reasoning_attempts=3,
-    )
-```
-
-#### Planning (`planning=True`)
-
-**When to Enable**:
-
-- 4+ agents AND 6+ tasks AND ≤3 runs
-- Complex workflows with dependencies
-- Strategic planning required
-
-**When to Disable**:
-
-- High-volume executions
-- Single-agent crews
-- Simple sequential workflows
-
-**Example**:
-
-```python
-# ✅ GOOD: Complex workflow, single run
-@crew
-def crew(self) -> Crew:
-    return Crew(
-        agents=[self.analyst(), self.researcher(), self.validator(), self.reporter()],
-        tasks=[...],  # 6+ tasks
-        planning=True,  # Complex, runs once
-        process=Process.sequential,
-    )
-
-
-# ❌ BAD: High-volume execution
-@crew
-def crew(self) -> Crew:
-    return Crew(
-        agents=[self.analyst()],
-        tasks=[self.analyze()],
-        planning=True,  # Will run 66 times - unnecessary overhead
-        process=Process.sequential,
     )
 ```
 
@@ -1232,7 +870,6 @@ def coordinator(self) -> Agent:
         allow_delegation=True,  # Manages other agents
         max_rpm=10,
     )
-
 
 # ❌ BAD: Specialist agent
 @agent
@@ -1315,10 +952,8 @@ def analyze_stock(ticker: str, data: dict[str, Any]) -> dict[str, Any]:
     """Analyze stock with type hints."""
     return {"ticker": ticker}
 
-
 # ❌ WRONG: Old syntax
 from typing import Dict, Any, Optional
-
 
 def analyze_stock(ticker: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return {"ticker": ticker}

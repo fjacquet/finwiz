@@ -104,14 +104,15 @@ The supported entry point is:
 uv run kickoff
 ```
 
-To analyse a specific holding, pass parameters through CrewAI's own inputs
-mechanism, which populates `FinwizState` before any `@start()` method runs:
+To try FinWiz on one or two holdings, point the three CSV variables at small
+files. Run it from a copy of the project if you want to keep your last report:
+`output/` is overwritten.
 
-```python
-from finwiz.flows.orchestrator import FinwizFlow
-from finwiz.flow_state import FinwizState
-
-FinwizFlow(state=FinwizState()).kickoff(inputs={"ticker": "AAPL", "asset_class": "stock"})
+```bash
+PORTFOLIO_STOCK_CSV=/tmp/mini/stock.csv \
+PORTFOLIO_ETF_CSV=/tmp/mini/etf.csv \
+PORTFOLIO_CRYPTO_CSV=/tmp/mini/crypto.csv \
+uv run kickoff
 ```
 
 ### Portfolio Analysis
@@ -266,7 +267,7 @@ rm -rf cache/*
 
 ```bash
 # Solution: Check rate limiting configuration
-# Reduce max_rpm in crew configuration
+# Lower RESEARCH_CONCURRENCY
 # Add delays between API calls
 ```
 
@@ -286,7 +287,7 @@ export CACHE_BACKEND=file
 Once you have FinWiz running successfully:
 
 1. **Learn Portfolio Analysis**: See [Portfolio Analysis Tutorial](portfolio_analysis.md)
-2. **Understand Deep Analysis**: Read about the [Deep Analysis Crew](../explanations/deep_analysis.md)
+2. **Understand Deep Analysis**: Read about the [deep analysis](../explanations/deep_analysis.md)
 3. **Explore Configuration**: Check the [Configuration Guide](../how-to/setup_environment.md)
 4. **Review API Reference**: Browse the [API Documentation](../reference/api/index.md)
 

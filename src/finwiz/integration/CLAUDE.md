@@ -1,6 +1,6 @@
 # Integration Module
 
-Crew data integration layer — manages data flow between CrewAI crews, caches, and external sources.
+Data integration layer: manages data flow between phases, caches and external sources. "Crew" in names is historical.
 
 ## Entry Points
 
@@ -8,7 +8,7 @@ Crew data integration layer — manages data flow between CrewAI crews, caches, 
 |------|---------------|---------|
 | `manager.py` | `CrewDataIntegrationManager` | Central coordinator for crew data flow |
 | `accessor.py` | `CrewDataAccessor` | Read-only access to crew data |
-| `batch_data_prefetcher.py` | `BatchDataPreFetcher` | Prefetch data in bulk before crew execution |
+| `batch_data_prefetcher.py` | `BatchDataPreFetcher` | Prefetch data in bulk before the analysis |
 
 ## Notes
 

@@ -57,12 +57,6 @@ def _emit_pending(ctx: StageContext, reason: str | None = None) -> DeepAnalysisR
     Used by run_pipeline when collect/quantify/qualify/synthesize emit FAILED — the
     pipeline cannot produce a real verdict so it emits a flagged placeholder that
     the report renderer maps to 'Analyse en attente'. Mirrors the v0.3.0 fix.
-
-    No circuit-breaker-specific phrasing here: crew_execution.py now waits out
-    the breaker's cooldown and retries the crew instead of failing the holding
-    (Task 2, 2026-08-16), so a breaker event no longer reaches this function as
-    a distinct ``reason`` — it either resolves after the wait or surfaces as
-    whatever error the retried crew itself raised.
     """
     if reason:
         pending_rationale = f"Analyse en attente — ne pas décider sur ce holding. {reason}"

@@ -1,6 +1,6 @@
 # Memory Management for Batch Processing
 
-This document describes the memory management system for batch data pre-fetching and crew execution in FinWiz.
+This document describes the memory management system for batch data pre-fetching and holding analysis in FinWiz.
 
 ## Data Source Priority
 
@@ -51,7 +51,7 @@ The memory management system ensures that batch processing stays within acceptab
    - Provides memory metrics and cleanup methods
 
 3. **Flow Integration** (to be implemented in Flow orchestrator)
-   - Monitors memory during crew execution
+   - Monitors memory during holding analysis
    - Cleans up cache after Flow completion
    - Includes memory metrics in performance reports
 
@@ -113,86 +113,6 @@ is_valid = memory_manager.validate_memory_constraints()
 
 # Clean up cache
 cleanup_result = memory_manager.cleanup_cache()
-```
-
-### Flow Integration Example
-
-```python
-from finwiz.integration.batch_data_prefetcher import BatchDataPreFetcher
-from finwiz.infrastructure.monitoring.memory_manager import get_memory_manager
-
-
-class FinwizFlow(Flow[FinwizState]):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.memory_manager = None
-        self.prefetcher = None
-
-    # Called from run_sequential_workflow(), after check_portfolio() —
-    # FinwizFlow has no @listen(...) chain, only imperative calls between phases.
-    def execute_deep_analysis_with_prefetch(self) -> dict[str, Any]:
-        """Execute deep analysis with batch pre-fetching and memory monitoring."""
-
-        # Initialize prefetcher with memory management
-        session_id = self.state.session_id
-        self.prefetcher = BatchDataPreFetcher(
-            session_id=session_id,
-            enable_alpha_vantage=False,  # Yahoo Finance only for speed
-        )
-
-        # Get memory manager reference
-        self.memory_manager = self.prefetcher.memory_manager
-
-        # Monitor memory at start
-        self.memory_manager.monitor_memory("deep-analysis-start")
-
-        # Get holdings to analyze
-        holdings = self._get_underperforming_holdings()
-        tickers = [h["ticker"] for h in holdings]
-
-        # Pre-fetch all data in batch
-        logger.info(f"Pre-fetching data for {len(tickers)} holdings...")
-        prefetched_data = self.prefetcher.prefetch_all_data(tickers)
-
-        # Monitor memory after pre-fetch
-        self.memory_manager.monitor_memory("pre-fetch-complete")
-
-        # Execute crews with pre-fetched data
-        results = {}
-        for ticker in tickers:
-            ticker_data = prefetched_data.get(ticker, {})
-
-            # Create and execute crew with pre-fetched data
-            crew = DeepAnalysisCrew()
-            crew.set_prefetched_data(ticker_data)
-            result = crew.crew().kickoff(inputs={"ticker": ticker})
-            results[ticker] = result
-
-            # Monitor memory periodically
-            if len(results) % 10 == 0:
-                self.memory_manager.monitor_memory(f"crew-execution-{len(results)}")
-
-        # Monitor memory after all crews complete
-        self.memory_manager.monitor_memory("all-crews-complete")
-
-        # Get memory metrics for reporting
-        memory_metrics = self.prefetcher.get_memory_metrics()
-
-        # Validate memory constraints
-        if not self.prefetcher.validate_memory_constraints():
-            logger.warning("Memory constraints were exceeded during execution")
-
-        # Store metrics in state
-        self.state.batch_prefetch_metrics = {"memory": memory_metrics, "tickers_analyzed": len(results), "successful": sum(1 for r in results.values() if r.get("success", False))}
-
-        return {"results": results, "memory_metrics": memory_metrics}
-
-    def cleanup(self):
-        """Clean up resources after Flow completion."""
-        if self.prefetcher:
-            logger.info("Cleaning up batch prefetch cache...")
-            cleanup_result = self.prefetcher.cleanup_cache()
-            logger.info(f"Cache cleanup complete: {cleanup_result['files_removed']} files, {cleanup_result['disk_freed_mb']} MB freed")
 ```
 
 ## Memory Monitoring
@@ -365,7 +285,7 @@ metrics = prefetcher.get_memory_metrics()
 
 If memory usage is high:
 
-1. **Check batch size**: Reduce number of concurrent crews
+1. **Check batch size**: Reduce number of holdings analysed at once
 2. **Disable Alpha Vantage**: Use Yahoo Finance only
 3. **Monitor stages**: Identify which stage uses most memory
 4. **Force garbage collection**: Call `gc.collect()` between stages
@@ -406,7 +326,6 @@ def test_memory_monitoring(tmp_path):
     sample2 = manager.monitor_memory("stage-2")
     assert sample2["peak_mb"] >= sample1["memory_mb"]
 
-
 def test_cache_cleanup(tmp_path):
     """Test cache cleanup functionality."""
     manager = MemoryManager(session_id="test-123")
@@ -420,7 +339,6 @@ def test_cache_cleanup(tmp_path):
     result = manager.cleanup_cache()
     assert result["success"]
     assert not cache_dir.exists()
-
 
 def test_memory_constraints():
     """Test memory constraint validation."""

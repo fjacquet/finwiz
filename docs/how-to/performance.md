@@ -1,6 +1,6 @@
 ---
 title: "Performance Optimization Guide"
-description: "Performance optimizations for FinWiz's DeepAnalysisCrew for faster, cost-effective analysis"
+description: "Performance optimizations for FinWiz's holding analysis for faster, cost-effective analysis"
 category: "how-to"
 tags:
   - "performance"
@@ -13,14 +13,14 @@ date: "2025-10-26"
 
 # Performance Optimization Guide
 
-This guide documents the performance optimizations available in FinWiz's DeepAnalysisCrew for faster, more cost-effective analysis.
+This guide documents the performance optimizations available in FinWiz's holding analysis for faster, more cost-effective analysis.
 
 ## Overview
 
-FinWiz includes two configurable performance optimizations for the DeepAnalysisCrew:
+FinWiz includes two configurable performance optimizations for the holding analysis:
 
 1. **Phase 1: gpt-4o-mini for Risk Assessment** - Use faster, cheaper LLM for risk calculations
-2. **Phase 2: Minimal Tool Set** - Reduce tool initialization overhead for risk assessor
+2. **Phase 2: Minimal Tool Set** - no effect any more: `USE_MINIMAL_RISK_TOOLS` is still read, but there is no agent to give tools to (ADR-017)
 
 Both optimizations are **enabled by default** and can be configured via environment variables.
 
@@ -79,26 +79,10 @@ consumed via `self.perf_config.should_use_mini_model()`:
 risk_assessment_use_mini = os.getenv("RISK_ASSESSMENT_USE_MINI", "true").lower() == "true"
 ```
 
-```python
-# In src/finwiz/crews/deep_analysis/deep_analysis.py
-deep_model = os.getenv("LLM_MODEL_DEEP_ANALYSIS", "").strip() or None
-if self.perf_config.should_use_mini_model():
-    return get_configured_llm(model_override=deep_model, model_type="mini", max_tokens=_get_deep_analysis_max_tokens())
-return get_configured_llm(model_override=deep_model, model_type="standard", max_tokens=_get_deep_analysis_max_tokens())
-```
-
-`get_configured_llm` no longer takes a `force_json_object` parameter. The task's
-schema is enforced by CrewAI's own strict `json_schema` `response_format`
-(`Task(response_model=...)`, see ADR-013), which wins over any provider
-`extra_body` override; there is no separate "JSON mode" to request. `max_tokens`
-is resolved by `_get_deep_analysis_max_tokens()` (`LLM_MAX_TOKENS_DEEP_ANALYSIS`,
-default 16384). BTC consumed 5639 reasoning tokens before reaching the old
-8192-token limit. The new budget covers reasoning and the structured response.
-
-When LiteLLM lacks a price for an OpenRouter model, FinWiz checks the public
-model catalog once per model per monitor. The estimate uses reported cached
-input tokens. Unknown prices still fail the cost check. Estimates do not
-reconstruct failed calls or replace provider invoices.
+`analysis/qualitative_request.py` reads it. `LLM_MODEL_DEEP_ANALYSIS` overrides both
+models. The reply cap is `LLM_MAX_TOKENS_DEEP_ANALYSIS` (16384 by default): one BTC
+analysis used 5639 reasoning tokens before writing anything, so a cap of 8192 cut it.
+Costs are the exact figures OpenRouter returns.
 
 If uv rejects the relative dependency cutoff, use a recent version. On macOS
 with Homebrew, check `/opt/homebrew/bin/uv --version` and run
@@ -119,79 +103,6 @@ export RISK_ASSESSMENT_USE_MINI=true
 
 # Disable
 export RISK_ASSESSMENT_USE_MINI=false
-```
-
-## Phase 2: Minimal Tool Set for Risk Assessor
-
-### Description
-
-The risk assessor uses a minimal, focused tool set instead of the full tool set to reduce initialization overhead and improve startup time.
-
-### Benefits
-
-- **Reduced Overhead**: Faster tool initialization
-- **Faster Startup**: Quicker agent startup time
-- **Focused Tools**: Only essential risk calculation tools loaded
-
-### Minimal Tool Set
-
-The minimal tool set includes only essential tools for risk assessment:
-
-1. **QuantitativeAnalysisTool** - Core risk metrics (VaR, CVaR, volatility, Sharpe ratio)
-2. **TickerExistenceValidationTool** - Ticker validation
-3. **Asset-Specific Tool** - One of:
-   - `EnhancedSECAnalysisTool` (for stocks)
-   - `EnhancedETFAnalysisTool` (for ETFs)
-   - `EnhancedCryptoAnalysisTool` (for crypto)
-
-### Implementation
-
-`_get_minimal_risk_tools` is a module-level function in
-`src/finwiz/crews/deep_analysis/tool_routing.py`, not a method on
-`deep_analysis.py` — it takes no `self` and accepts an optional
-`prefetched_data` parameter for batch mode:
-
-```python
-# In src/finwiz/crews/deep_analysis/tool_routing.py
-def _get_minimal_risk_tools(
-    asset_class: str,
-    prefetched_data: dict[str, dict[str, Any]] | None = None,
-) -> list[Any]:
-    """Get minimal tool set for risk assessment only (Phase 2 optimization)."""
-    tools: list[Any] = []
-
-    # Always include quantitative analysis (core risk metrics)
-    tools.append(QuantitativeAnalysisTool(asset_class=asset_class, prefetched_data=prefetched_data))
-
-    # Always include ticker validation
-    tools.append(TickerExistenceValidationTool())
-
-    # Asset-specific tool
-    if asset_class == "stock":
-        tools.append(EnhancedSECAnalysisTool())
-    elif asset_class == "etf":
-        tools.append(EnhancedETFAnalysisTool())
-    elif asset_class == "crypto":
-        tools.append(EnhancedCryptoAnalysisTool())
-
-    return tools
-```
-
-### When to Disable
-
-- Need full tool set for comprehensive analysis
-- Debugging tool-related issues
-- Comparative analysis with baseline results
-- Custom tool requirements
-
-### Configuration
-
-```bash
-# Enable (default)
-export USE_MINIMAL_RISK_TOOLS=true
-
-# Disable
-export USE_MINIMAL_RISK_TOOLS=false
 ```
 
 ## Performance Testing
@@ -618,7 +529,7 @@ print(f"Success rate: {summary['success_rate_pct']:.1f}%")
 | ----------------------------- | ------- | ------------------------------------- | ------------------------------------ |
 | `BATCH_PREFETCH_ENABLED`      | `true`  | Enable batch data pre-fetching        | 10-20x speedup                       |
 | `BATCH_PREFETCH_MIN_HOLDINGS` | `10`    | Min holdings to trigger batch mode    | Avoids overhead for small portfolios |
-| `DEEP_ANALYSIS_BATCH_SIZE`    | `10`    | Concurrent crew execution batch size  | Balances speed vs memory             |
+| `DEEP_ANALYSIS_BATCH_SIZE`    | `10`    | Holdings analysed at once  | Balances speed vs memory             |
 | `ENABLE_ALPHA_VANTAGE`        | `false` | Use Alpha Vantage as secondary source | Adds ~13 min for 66 tickers          |
 
 #### Batch Size Optimization
@@ -703,74 +614,6 @@ memory, and it never feeds back into batch sizing.
   on all holdings without the prefetched cache
 - Detailed logging of failure reasons
 - Graceful degradation without data loss
-
-### CrewAI Integration
-
-#### Crew Configuration by Mode
-
-Different optimization modes configure CrewAI crews differently:
-
-```python
-def configure_crew_for_mode(mode: OptimizationMode) -> Dict[str, Any]:
-    """Configure CrewAI crew based on optimization mode."""
-
-    if mode == OptimizationMode.MAXIMUM_SPEED:
-        return {
-            "reasoning": False,  # Disable reasoning for speed
-            "planning": False,  # Disable planning for speed
-            "allow_delegation": False,  # Disable delegation for speed
-            "max_rpm": 30,  # Higher rate limit
-            "llm": "gpt-4o-mini",  # Faster, cheaper model
-        }
-
-    elif mode == OptimizationMode.BALANCED:
-        return {
-            "reasoning": True,  # Enable reasoning for quality
-            "planning": False,  # Disable planning for speed
-            "allow_delegation": False,  # Disable delegation for speed
-            "max_rpm": 20,  # Standard rate limit
-            "llm": "gpt-4o-mini",  # Balanced model
-        }
-
-    else:  # BASELINE
-        return {
-            "reasoning": True,  # Full reasoning enabled
-            "planning": True,  # Full planning enabled
-            "allow_delegation": True,  # Full delegation enabled
-            "max_rpm": 15,  # Conservative rate limit
-            "llm": "gpt-4",  # Highest quality model
-        }
-```
-
-#### Tool Set Configuration
-
-Optimize tool sets based on performance mode:
-
-```python
-def get_tools_for_mode(mode: OptimizationMode, asset_class: str) -> List[BaseTool]:
-    """Get optimized tool set based on performance mode."""
-
-    if mode == OptimizationMode.MAXIMUM_SPEED:
-        # Minimal tool set for speed
-        return [
-            TickerExistenceValidationTool(),
-            QuantitativeAnalysisTool(asset_class=asset_class),
-            # Skip expensive tools like detailed sentiment analysis
-        ]
-
-    elif mode == OptimizationMode.BALANCED:
-        # Balanced tool set
-        return [
-            TickerExistenceValidationTool(),
-            QuantitativeAnalysisTool(asset_class=asset_class),
-            StandardizedSentimentTool(),
-            # Include key tools but skip expensive ones
-        ]
-
-    else:  # BASELINE
-        # Full tool set for comprehensive analysis
-        return get_full_tool_set(asset_class)
-```
 
 ### Performance Benchmarks
 
@@ -1050,8 +893,8 @@ logger.info(f"Expected mode: {expected_mode}")
 and `RISK_ASSESSMENT_SPEEDUP_COMPLETE.md` do not exist anywhere in this
 repository.
 
-- **Source Code**: `src/finwiz/crews/deep_analysis/deep_analysis.py`, `src/finwiz/crews/deep_analysis/tool_routing.py`, `src/finwiz/config/performance/performance_config.py`
-- **Operations Guide**: `docs/how-to/OPERATIONS_GUIDE.md` (Deep Analysis Crew section)
+- **Source Code**: `src/finwiz/analysis/qualitative_request.py`, `src/finwiz/config/performance/performance_config.py`
+- **Operations Guide**: `docs/how-to/OPERATIONS_GUIDE.md` (Deep Analysis section)
 - **Developer Guide**: `docs/development/DEVELOPER_GUIDE.md` (Performance Optimization section)
 
 ---

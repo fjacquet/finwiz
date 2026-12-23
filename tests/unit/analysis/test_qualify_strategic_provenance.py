@@ -2,7 +2,7 @@
 
 `strategic_analysis` (SWOT/Porter) is a Python-gathered field, filled
 only by `gather_strategic_analysis` via `stages/__init__.py:107-108`. No agent
-or task config under `src/finwiz/crews/` prompts for it. If the LLM-facing
+or prompt file asks for it. If the LLM-facing
 bridging schema (`_QualitativeInsightsRaw`) still declares the field, the
 model fills it unprompted whenever it recognizes the company — and a
 hallucinated SWOT is indistinguishable downstream from a researched

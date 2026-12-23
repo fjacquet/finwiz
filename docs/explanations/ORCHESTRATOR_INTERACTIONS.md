@@ -118,7 +118,7 @@ sequenceDiagram
     participant Flow
     participant Deep as DeepAnalysisOrchestrator
     participant Pipeline as analyze_holding()
-    participant DAC as DeepAnalysisCrew
+    participant DAC as qualitative_request
     participant State as FinwizState
 
     Flow->>Deep: analyze_and_update_portfolio()
@@ -126,7 +126,7 @@ sequenceDiagram
     par For each holding, concurrently
         Deep->>Pipeline: analyze_holding(ticker, asset_class, company_name)
         Note over Pipeline: collect -> quantify -> fact_pack -> qualify -> synthesize -> emit
-        Pipeline->>DAC: qualify stage: run the deep_analysis crew
+        Pipeline->>DAC: qualify stage: one LLM request
         DAC-->>Pipeline: Qualitative insights
         Pipeline-->>Deep: (DeepAnalysisResult, EnrichedAnalysis)
     end
@@ -465,7 +465,7 @@ Discovery's three `check_*` calls are sequential today, not parallel — see
 
 - Use state for persistent data
 - Return data for downstream listeners
-- Use error handling orchestrator for crew execution
+- Use error handling orchestrator for LLM and data failures
 - Keep orchestrators focused on single responsibility
 
 ❌ **DON'T**:
@@ -495,7 +495,7 @@ Discovery's three `check_*` calls are sequential today, not parallel — see
 
 ✅ **DO**:
 
-- Wrap crew executions with error handling
+- Wrap external calls with error handling
 - Log errors with context
 - Return structured error info
 - Update state with error status

@@ -668,7 +668,7 @@ stop-loss order: see ADR-016 for the measurements behind that.
 
 After completing your first portfolio analysis:
 
-1. **Learn Deep Analysis**: Understand the [Deep Analysis Crew](../explanations/deep_analysis.md)
+1. **Learn Deep Analysis**: Understand the [deep analysis](../explanations/deep_analysis.md)
 2. **Review API Reference**: Browse the [API Documentation](../reference/api/index.md)
 
 ## Support and Resources

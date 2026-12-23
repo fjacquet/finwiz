@@ -1,26 +1,10 @@
 # API Reference
 
-Complete API documentation for FinWiz crews, tools, and schemas.
-
-## Crew APIs
-
-- **[Crews](crews.md)** - Crew configuration and usage
-- **[Tools](tools.md)** - Tool reference and parameters
-- **[Schemas](schemas.md)** - Data models and validation
+Complete API documentation for FinWiz tools and schemas.
 
 ## Quick Links
 
-
 ## API Categories
-
-### Analysis Crews
-
-Specialized crews for different asset types:
-
-- **Stock Crew API** - Stock analysis and fundamental research
-- **ETF Crew API** - Exchange-traded fund analysis
-- **Crypto Crew API** - Cryptocurrency analysis
-- **Portfolio Rebalancing API** - Portfolio optimization and rebalancing
 
 ### Tool APIs
 
@@ -53,7 +37,7 @@ FinWiz APIs follow these principles:
 
 - **Pydantic-First**: All data validated with strict schemas
 - **Type-Safe**: Full type hints for IDE autocomplete
-- **Consistent**: Uniform interfaces across all crews
+- **Consistent**: Uniform interfaces across all tools
 - **Documented**: Comprehensive docstrings and examples
 
 ---

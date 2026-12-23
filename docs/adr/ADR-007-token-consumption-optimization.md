@@ -1,6 +1,6 @@
 # ADR-007: Token Consumption Optimization
 
-- **Status:** Accepted
+- **Status:** Partly superseded by [ADR-017](ADR-017-direct-llm-call-instead-of-crewai.md) (2026-12-23)
 - **Date:** 2026-04-09
 - **Deciders:** FinWiz Core Team
 
@@ -86,6 +86,11 @@ Apply four optimization layers:
 
 - Deep analysis `max_tokens=40960`/`61440` may still be insufficient if task prompts grow.
   Monitor via `usage_metrics` and adjust as needed.
+
+## Closing note (2026-12-23)
+
+The crews, backstories and per-model caps are gone. What remains: one reply cap of
+16 384 tokens (`LLM_MAX_TOKENS_DEEP_ANALYSIS`), and schema fields ordered by importance.
 
 ## References
 

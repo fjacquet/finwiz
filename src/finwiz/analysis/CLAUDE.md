@@ -25,7 +25,7 @@ The analysis pipeline follows functional programming principles with pure functi
 │  │  ├── strategic   -> StrategicAnalysis  [plain call, no        │
 │  │  │                  @stage: no timeout, provenance or ledger  │
 │  │  │                  entry -- web research]                    │
-│  │  ├── qualify     -> Qual                          [AI crew]   │
+│  │  ├── qualify     -> Qual                          [1 LLM call]│
 │  │  ├── synthesize  -> Enriched                       [Python]   │
 │  │  └── emit        -> artifacts + RunLedger          [Python]   │
 │  │                                                               │
@@ -33,7 +33,7 @@ The analysis pipeline follows functional programming principles with pure functi
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-Strategic research runs before qualify so the crew prompt carries it
+Strategic research runs before qualify so the prompt carries it
 (`{strategic_block}`); its result is still attached to
 `qualitative.strategic_analysis` after qualify.
 
@@ -44,7 +44,7 @@ Strategic research runs before qualify so the crew prompt carries it
 | `analyze_holding()` | Main entry point - composes entire pipeline |
 | `collect_raw_data()` | Collect raw financial data using Python tools |
 | `calculate_quantitative()` | Deterministic Python scoring ($0 cost) |
-| `generate_qualitative()` | AI crew call for qualitative insights |
+| `generate_qualitative()` | The LLM call (`qualitative_request.py`), Python text as fallback |
 | `synthesize_enriched_analysis()` | Combine quantitative + qualitative |
 
 ## Key Design Decisions
@@ -53,7 +53,7 @@ Strategic research runs before qualify so the crew prompt carries it
 
 - **Python for deterministic tasks**: Data collection, scoring, synthesis
 - **AI only for reasoning**: Qualitative insights requiring contextual analysis
-- **Cost efficiency**: Python steps are $0, AI step is ~$0.05-0.10
+- **Cost efficiency**: Python steps are $0, the LLM call is under $0.01, web research about $0.05
 
 ### Python Wins on Conflicts
 
@@ -68,12 +68,9 @@ This prevents AI hallucination from overriding deterministic calculations.
 
 ### Fallback Handling
 
-If AI fails, the pipeline returns a degraded but valid result:
-
-```python
-# Returns QualitativeInsights with LOW confidence
-# EnrichedAnalysis still contains full quantitative data
-```
+- No reply (outage, timeout): `qualify` FAILS, the holding stays pending with its reason.
+- A reply that cannot be used: `qualify` is DEGRADED, Python text replaces the prose, the
+  page says so and the Python grade stands.
 
 ## Output Schemas
 

@@ -12,13 +12,12 @@ Application bootstrapping and entry point for the FinWiz platform.
 
 `kickoff()` performs these steps in order:
 
-1. Validate template variables at startup
-2. Initialize configuration (settings, env)
-3. Initialize environment
-4. Create `FinwizState` instance
-5. Create `FinwizFlow` instance
-6. Execute the flow (`flow.kickoff()`)
-7. `logging.shutdown()` then `os._exit(0)` — **`kickoff()` never returns.**
-   The process is force-terminated so third-party thread pools (CrewAI,
-   LiteLLM, httpx) cannot block `threading._shutdown()`. Nothing written after
+1. Initialize configuration (settings, env)
+2. Initialize environment
+3. Create `FinwizState` instance
+4. Create `FinwizFlow` on that state
+5. Execute the flow (`flow.kickoff()`)
+6. `logging.shutdown()` then `os._exit(<gate exit code>)` — **`kickoff()` never returns.**
+   The process is force-terminated so the thread of a holding that timed
+   out cannot block `threading._shutdown()`. Nothing written after
    a `kickoff()` call site will ever execute.

@@ -1,6 +1,6 @@
 # ADR-006: Context Scoping Strategy
 
-- **Status:** Accepted
+- **Status:** Partly superseded by [ADR-017](ADR-017-direct-llm-call-instead-of-crewai.md) (2026-12-23)
 - **Date:** 2025-02-15
 - **Deciders:** FinWiz Core Team
 
@@ -51,6 +51,11 @@ Apply multiple context scoping strategies to control token usage in crew inputs.
 
 - Over-aggressive summarization could omit critical data points for edge-case holdings.
 - Tuning top-N values requires periodic review as portfolio composition changes.
+
+## Closing note (2026-12-23)
+
+Items 3 to 6 concerned CrewAI and are moot. Items 1 and 2 stand: the prompt gets
+summarized metrics and truncated text (`_build_prompt_inputs`).
 
 ## References
 

@@ -235,7 +235,7 @@ were wrong (a 0.52 composite score is graded D by the code, not F):
 
 ### Enable Deep Analysis
 
-Per-asset-class analysis crews are controlled by feature flags (all default
+Per-asset-class analysis is controlled by feature flags (all default
 to `true`). For a stock ticker, that's `FF_STOCK_ANALYSIS` (see
 `FF_ETF_ANALYSIS` / `FF_CRYPTO_ANALYSIS` for the other asset classes):
 

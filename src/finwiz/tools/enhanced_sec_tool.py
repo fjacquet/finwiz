@@ -2,7 +2,7 @@
 Enhanced SEC tool for comprehensive 10-K insights extraction and risk assessment.
 
 Provides enhanced SEC filing analysis with standardized risk scoring,
-comprehensive section extraction, and structured output for FinWiz crews.
+comprehensive section extraction, and structured output for FinWiz.
 Enhanced with optional Perplexity Sonar integration for recent earnings and SEC filing insights.
 """
 

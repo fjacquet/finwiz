@@ -39,7 +39,6 @@ Configure via `VALIDATION_STRICTNESS` environment variable:
 from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 
-
 class StockAnalysis(BaseModel):
     """Stock analysis with strict validation."""
 
@@ -216,7 +215,6 @@ class DataQuality(BaseModel):
 ```python
 from datetime import datetime, timedelta
 
-
 class DataFreshness(BaseModel):
     """Validate data timestamps and freshness."""
 
@@ -324,20 +322,6 @@ When rejecting data/recommendations:
 5. **Audit Trail**: Log all rejections
 
 ## Common Validation Patterns
-
-### CrewAI Output Validation
-
-```python
-@task
-def analysis_task(self) -> Task:
-    return Task(
-        description="Analyze stock with validation",
-        expected_output="Validated StockAnalysis object",
-        output_pydantic=StockAnalysis,  # Automatic validation
-        output_json=True,  # Machine-readable format
-        agent=self.analyst(),
-    )
-```
 
 ### Manual Validation
 

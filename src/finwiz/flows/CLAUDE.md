@@ -1,6 +1,6 @@
 # Flows Module
 
-CrewAI Flow orchestration — coordinates the multi-crew financial analysis pipeline.
+`FinwizFlow` is a plain class: `kickoff()` runs the pipeline on the state it is given (ADR-017).
 
 ## Notes
 
@@ -12,7 +12,6 @@ No `__init__.py` exists here. Import directly from the files.
 |------|---------------|---------|
 | `orchestrator.py` | `FinwizFlow` | Main flow — 6-phase pipeline via orchestrator delegation |
 | `orchestrator.py` | `OrchestratorDependencies` | Dependency injection container |
-| `orchestrator.py` | `plot()` | Visualize flow structure |
 
 ## Flow Phases
 
@@ -30,7 +29,7 @@ No `__init__.py` exists here. Import directly from the files.
 
 ## Critical Rules
 
-- **State Access**: Always `self.state.field`, NEVER `self.inputs` (deprecated)
+- **State Access**: Always `self.state.field`
 - **Return Types**: All flow methods must return `dict[str, Any]`
 - **Orchestrator Delegation**: Flow methods delegate to orchestrators, don't contain business logic
 - **Lazy Loading**: Orchestrators are lazy-loaded via `@property`

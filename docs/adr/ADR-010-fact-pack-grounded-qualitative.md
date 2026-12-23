@@ -181,3 +181,7 @@ three asset classes were being asked questions that did not apply: funds scored
 placeholders. `FactPack` now carries a payload typed per class.
 
 See `docs/superpowers/specs/2026-09-06-per-asset-class-fact-pack-design.md`.
+
+**The age limit.** The text above says a pack older than 14 days is unusable. The
+code keeps a stale pack for 90 days, labelled stale, and the run gate fails when more
+than 25 % of the packs are stale.

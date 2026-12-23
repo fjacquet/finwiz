@@ -1,6 +1,6 @@
 # ADR-004: Synchronous-First Analysis Pipeline
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-018](ADR-018-ordered-stages-parallel-holdings.md) (2026-12-23)
 - **Date:** 2025-01-25
 - **Deciders:** FinWiz Core Team
 

@@ -2,7 +2,7 @@
 Enhanced crypto analysis tool for investment thesis generation and risk assessment.
 
 Provides comprehensive crypto analysis with investment thesis generation,
-standardized risk assessment on 1-10 scale, and structured output for FinWiz crews.
+standardized risk assessment on 1-10 scale, and structured output for FinWiz.
 Enhanced with optional Perplexity Sonar integration for recent regulatory updates and adoption news.
 """
 

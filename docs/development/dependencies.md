@@ -30,7 +30,7 @@ automatically by osv-scanner) with a written justification, and mirrored to
 
 ## Centralized tools package
 
-Generic CrewAI tools (Yahoo Finance, Perplexity search (fallback only since ADR-012), ticker validation,
+Generic data tools (Yahoo Finance, Perplexity search (fallback only since ADR-012), ticker validation,
 Kraken, AlphaVantage news sentiment, ChartImg, DeFi metrics, the A+
 scoring/screening cluster, `ValuationTool`, `ETFAnalysisTool`, etc.) were
 migrated out of `src/finwiz/tools/` into the separate
@@ -39,7 +39,7 @@ package over a 4-wave migration. FinWiz pins it to a git tag in
 `pyproject.toml`:
 
 ```toml
-"crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@v0.6.0",
+"crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@v0.33.0",
 ```
 
 Package releases roughly track the migration waves (`v0.4.0` = wave 1,

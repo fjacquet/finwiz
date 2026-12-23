@@ -1,5 +1,5 @@
 site_name: FinWiz Documentation
-site_description: AI-powered financial analysis platform with CrewAI
+site_description: AI-powered financial analysis platform
 site_author: FinWiz Team
 site_url: https://fjacquet.github.io/finwiz
 
@@ -186,7 +186,6 @@ nav:
       - reference/index.md
       - API:
           - API Overview: reference/api/index.md
-          - Crews: reference/api/crews.md
           - Tools: reference/api/tools.md
           - Schemas: reference/api/schemas.md
       - Schemas:
@@ -227,6 +226,8 @@ nav:
       - ADR-015: adr/ADR-015-research-result-cache.md
       - ADR-016: adr/ADR-016-review-level-not-stop-loss.md
       - ADR-017: adr/ADR-017-direct-llm-call-instead-of-crewai.md
+      - ADR-018: adr/ADR-018-ordered-stages-parallel-holdings.md
+      - ADR-019: adr/ADR-019-relative-grades-and-the-ai-share.md
 
   - Development:
       - Dependency Policy: development/dependencies.md

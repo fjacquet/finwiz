@@ -1,5 +1,5 @@
 """
-Quantitative analysis tool for FinWiz crews.
+Quantitative analysis tool for FinWiz.
 
 This tool provides quantitative analysis capabilities including backtesting,
 technical analysis, and performance metrics calculation for integration

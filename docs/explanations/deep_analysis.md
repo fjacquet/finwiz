@@ -1,6 +1,6 @@
 # Deep Analysis Scoring System
 
-This document explains the comprehensive scoring system used by FinWiz's Deep Analysis crew to evaluate investment opportunities.
+This document explains the comprehensive scoring system used by FinWiz's deep analysis to evaluate investment opportunities.
 
 ## Overview
 
@@ -319,7 +319,7 @@ Recommendation: SELL
 # Validation strictness
 VALIDATION_STRICTNESS=warn  # off, warn, error
 
-# Per-asset-class analysis crews (all default to true)
+# Per-asset-class analysis (all default to true)
 FF_STOCK_ANALYSIS=true
 FF_ETF_ANALYSIS=true
 FF_CRYPTO_ANALYSIS=true

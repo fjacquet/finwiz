@@ -18,10 +18,8 @@ All public functions and methods MUST have complete type annotations:
 def analyze_stock(ticker: str, period: int = 365) -> StockAnalysis:
     return StockAnalysis(ticker=ticker, period=period)
 
-
 def log_analysis(ticker: str) -> None:
     logger.info(f"Analyzing {ticker}")
-
 
 # ❌ WRONG - Missing return type
 def analyze_stock(ticker: str):
@@ -92,7 +90,6 @@ logger.info(f"API key: {api_key}")
 ```python
 from pydantic import BaseModel, Field, field_validator
 
-
 class TickerInput(BaseModel):
     """Validate ticker input with strict security."""
 
@@ -158,7 +155,6 @@ from finwiz.utils.rate_limiter import RateLimiter
 
 limiter = RateLimiter(max_calls=20, period=60)
 
-
 @limiter.limit
 async def fetch_stock_data(ticker: str) -> dict:
     return await api_client.get(f"/stock/{ticker}")
@@ -195,7 +191,6 @@ cursor.execute(f"SELECT * FROM stocks WHERE ticker = '{ticker}'")
 ```python
 from pathlib import Path
 
-
 # ✅ CORRECT - Validate paths
 def read_report(filename: str) -> str:
     # Validate filename
@@ -212,7 +207,6 @@ def read_report(filename: str) -> str:
 
     return file_path.read_text()
 
-
 # ❌ WRONG - Path traversal risk
 def read_report(filename: str) -> str:
     with open(f"reports/{filename}") as f:
@@ -225,7 +219,6 @@ def read_report(filename: str) -> str:
 import subprocess
 import shlex
 
-
 # ✅ CORRECT - Safe command execution
 def run_analysis(ticker: str) -> str:
     # Validate input
@@ -235,7 +228,6 @@ def run_analysis(ticker: str) -> str:
     # Use list form (safer)
     result = subprocess.run(["python", "analyze.py", ticker], capture_output=True, text=True, timeout=30)
     return result.stdout
-
 
 # ❌ WRONG - Command injection risk
 def run_analysis(ticker: str) -> str:
@@ -310,7 +302,7 @@ Before committing code:
 | Sensitive logs | Mask keys (first 8 chars), anonymize financial data |
 | Input validation | Pydantic v2 strict mode with `extra='forbid'` |
 | Type safety | Full annotations, `mypy` strict mode |
-| Rate limits | `RateLimiter` decorator, CrewAI `max_rpm=20` |
+| Rate limits | `RateLimiter` decorator, `RESEARCH_CONCURRENCY` |
 | Timeouts | `httpx.AsyncClient(timeout=30.0)` |
 | Error messages | Generic to users, detailed to logs |
 | SQL injection | Parameterized queries |

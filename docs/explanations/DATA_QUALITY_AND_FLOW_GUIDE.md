@@ -69,7 +69,6 @@ All data transfers use strict Pydantic v2 models:
 ```python
 from pydantic import BaseModel, Field
 
-
 class HoldingDecision(BaseModel):
     """Strict validation for holding decisions."""
 
@@ -215,9 +214,9 @@ Found: Deep analysis missing for AAPL, GOOGL
 Available tickers: ['MSFT', 'AMZN', 'TSLA']
 
 Remediation:
-1. Check if deep analysis crews ran successfully
+1. Check if the deep analysis ran successfully
 2. Verify output files exist in output/stock/
-3. Check logs for crew execution errors
+3. Check logs for analysis errors
 4. Re-run deep analysis for missing tickers
 ```
 
@@ -247,7 +246,7 @@ Data quality may be reduced. Re-run with --deep-analysis for full accuracy.
 
 ### Manual Verification Steps
 
-#### 1. Verify Crew Outputs Exist
+#### 1. Verify Outputs Exist
 
 ```bash
 # Check for crew output files
@@ -415,14 +414,14 @@ Deep analysis merge complete: 5/5 holdings successfully merged with actual analy
 
 ### Step-by-Step Debugging
 
-#### Step 1: Verify Crew Execution
+#### Step 1: Verify the Analysis Ran
 
 ```bash
 # Check if crews ran successfully
 grep "crew_complete" logs/finwiz.log
 
 # Expected output:
-# {"crew": "DeepAnalysisCrew", "event": "crew_complete", "duration": 45.2}
+# Pipeline complete for AAPL: 45.2s
 ```
 
 #### Step 2: Verify Data Storage
@@ -470,7 +469,7 @@ the generated report itself for completeness instead.
 # Check if a per-asset-class analysis crew was skipped
 grep "disabled via feature flag" logs/finwiz.log
 
-# Check for crew execution errors
+# Check for analysis errors
 grep "crew_error" logs/finwiz.log
 ```
 
@@ -711,37 +710,6 @@ for field in required_fields:
    ```
 
 3. Fix each issue individually using the solutions above
-
-### Problem: Crew Execution Hangs
-
-**Cause**: Infinite reasoning loops or API timeouts
-
-**Solution**:
-
-1. Check for reasoning loops:
-
-   ```bash
-   grep "reasoning_attempt" logs/finwiz.log | tail -20
-   ```
-
-2. Set reasoning limits:
-
-   ```python
-   # In crew configuration
-   agent = Agent(
-       reasoning=True,
-       max_reasoning_attempts=3,  # Prevent infinite loops
-   )
-   ```
-
-3. Set API timeouts:
-
-   ```python
-   import httpx
-
-   async with httpx.AsyncClient(timeout=30.0) as client:
-       response = await client.get(url)
-   ```
 
 ### Problem: Validation Errors
 

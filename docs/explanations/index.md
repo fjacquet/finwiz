@@ -36,13 +36,11 @@ Explanations are **understanding-oriented** discussions that provide context and
 
 ### Integration Patterns
 
-
 ### Reporting
 
 - **[Report File Structure](REPORT_FILE_STRUCTURE.md)** - Report file organization
 
 ### Evolution and History
-
 
 ## Explanation Categories
 
@@ -129,7 +127,7 @@ Understand design decisions and trade-offs:
 
 ### File-Based Data Passing
 
-**Core Principle**: Pass file paths between crews, not large data objects.
+**Core Principle**: Pass file paths between phases, not large data objects.
 
 **Why?**
 
@@ -159,9 +157,9 @@ Understand design decisions and trade-offs:
 
 ```mermaid
 flowchart TD
-    A["Flow Orchestrator<br/>(CrewAI Flow - Pydantic State)"]
+    A["Flow Orchestrator<br/>(plain class - Pydantic state)"]
     A --> B["Orchestrators<br/>(Business Logic)"]
-    A --> C["Crews (AI)<br/>(Analysis)"]
+    A --> C["LLM calls<br/>(qualitative text)"]
     B --> D["Scoring Engine<br/>(Python)"]
     C --> E["Tools<br/>(Data Access)"]
     D --> F["Reporting<br/>(Jinja2)"]
@@ -178,8 +176,8 @@ flowchart TD
     B --> C[Validation]
     C --> D[Cache]
     D --> E[Batch Pre-fetch]
-    E --> F["Deep Analysis Crew #1"]
-    E --> G["Deep Analysis Crew #2"]
+    E --> F["Holding analysis #1"]
+    E --> G["Holding analysis #2"]
     F --> H[Scoring Engine]
     G --> I[Scoring Engine]
     H --> J[Report Generator]
