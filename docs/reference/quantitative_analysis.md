@@ -93,6 +93,7 @@ print(f"Max Drawdown: {result.max_drawdown:.2f}%")
 from finwiz.quantitative.backtesting import StrategyFramework
 import backtrader as bt
 
+
 class CustomStrategy(StrategyFramework):
     params = (
         ("period", 20),

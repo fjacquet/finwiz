@@ -259,6 +259,7 @@ The system monitors memory usage and adjusts batch sizes:
 import psutil
 from finwiz.infrastructure.monitoring.memory_manager import MemoryManager
 
+
 def adjust_batch_size_for_memory(base_batch_size: int) -> int:
     """Adjust batch size based on available memory."""
     memory_manager = MemoryManager()

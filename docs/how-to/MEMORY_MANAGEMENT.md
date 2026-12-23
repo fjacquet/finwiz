@@ -326,6 +326,7 @@ def test_memory_monitoring(tmp_path):
     sample2 = manager.monitor_memory("stage-2")
     assert sample2["peak_mb"] >= sample1["memory_mb"]
 
+
 def test_cache_cleanup(tmp_path):
     """Test cache cleanup functionality."""
     manager = MemoryManager(session_id="test-123")
@@ -339,6 +340,7 @@ def test_cache_cleanup(tmp_path):
     result = manager.cleanup_cache()
     assert result["success"]
     assert not cache_dir.exists()
+
 
 def test_memory_constraints():
     """Test memory constraint validation."""

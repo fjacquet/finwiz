@@ -57,11 +57,13 @@ class TickerExistenceValidationTool:
     def validate(self, ticker: str) -> ValidationResult:
         pass
 
+
 class StandardizedRiskScoringTool:
     """Calculates risk metrics only."""
 
     def assess_risk(self, data: dict) -> RiskAssessment:
         pass
+
 
 # ❌ Bad: Multiple responsibilities
 class AnalysisTool:
@@ -83,6 +85,7 @@ class StockAnalyzer:
         self.data_source = data_source
         self.risk_assessor = risk_assessor
 
+
 # ❌ Bad: Hidden dependencies
 class StockAnalyzer:
     def analyze(self, ticker: str):
@@ -102,8 +105,10 @@ def analyze_stock(ticker: str) -> StockAnalysis:
     analysis = perform_analysis(validated_data)
     return analysis
 
+
 # ❌ Bad: Mutable shared state
 global_data = {}
+
 
 def analyze_stock(ticker: str):
     global_data[ticker] = fetch_data(ticker)
@@ -120,6 +125,7 @@ class AnalysisTool(Protocol):
     def analyze(self, ticker: str) -> AnalysisResult:
         """Analyze a ticker and return structured results."""
         ...
+
 
 # Implementation follows contract
 class StockAnalysisTool:
@@ -212,6 +218,7 @@ class InvestmentAnalyst(Agent):
         # AI reasoning about qualitative factors
         pass
 
+
 # ✅ Good: Python for deterministic tasks
 def calculate_sharpe_ratio(returns: List[float], risk_free_rate: float) -> float:
     """Deterministic calculation - no AI needed."""
@@ -246,6 +253,7 @@ class RiskAssessmentAgent(Agent):
         # Focused task with clear boundaries
         pass
 
+
 # ❌ Bad: Unbounded scope
 class GeneralAnalysisAgent(Agent):
     """Does everything - prone to hallucinations."""
@@ -265,6 +273,7 @@ def analyze_ticker(ticker: str) -> AnalysisResult:
     # Fast path for single ticker
     pass
 
+
 def analyze_portfolio(tickers: List[str]) -> List[AnalysisResult]:
     # Batch processing for multiple tickers
     return [analyze_ticker(t) for t in tickers]
@@ -279,6 +288,7 @@ Cache expensive operations with appropriate TTL:
 def fetch_market_data(ticker: str) -> MarketData:
     # Expensive API call
     pass
+
 
 @cache(ttl=86400)  # 24 hour cache
 def fetch_fundamental_data(ticker: str) -> FundamentalData:
@@ -296,6 +306,7 @@ async def fetch_multiple_tickers(tickers: List[str]) -> Dict[str, MarketData]:
     tasks = [fetch_market_data(ticker) for ticker in tickers]
     results = await asyncio.gather(*tasks)
     return dict(zip(tickers, results))
+
 
 # ✅ Good: Sync for CPU-bound
 def calculate_technical_indicators(prices: List[float]) -> TechnicalIndicators:
@@ -318,6 +329,7 @@ def analyze_ticker(ticker: str) -> AnalysisResult:
     # Continue with valid ticker
     pass
 
+
 # ❌ Bad: Silent failure or unclear error
 def analyze_ticker(ticker: str) -> Optional[AnalysisResult]:
     if not is_valid_ticker(ticker):
@@ -335,6 +347,7 @@ class AnalysisError(Exception):
         self.reason = reason
         self.remediation = remediation
         super().__init__(f"Analysis failed for {ticker}: {reason}. {remediation}")
+
 
 # Usage
 raise AnalysisError(ticker="INVALID", reason="Ticker not found in market data", remediation="Check ticker spelling or try a different symbol")
@@ -432,6 +445,7 @@ def test_should_return_buy_recommendation_for_strong_stock():
     assert result.recommendation == "BUY"
     assert result.confidence > 0.8
 
+
 # ❌ Bad: Test implementation details
 def test_should_call_risk_calculator_with_correct_parameters():
     # Testing internal method calls instead of behavior
@@ -463,6 +477,7 @@ def test_should_handle_invalid_ticker_format():
     with pytest.raises(ValueError, match="Invalid ticker format"):
         analyze_stock("invalid_ticker")
 
+
 def test_should_handle_missing_data():
     result = analyze_stock_with_missing_data("AAPL")
     assert result.confidence < 0.5
@@ -481,6 +496,7 @@ def calculate_risk_adjusted_return(returns: List[float], risk_free_rate: float) 
     """Calculate Sharpe ratio (risk-adjusted return)."""
     excess_returns = [r - risk_free_rate for r in returns]
     return statistics.mean(excess_returns) / statistics.stdev(excess_returns)
+
 
 # ❌ Bad: Unclear purpose
 def calc(data: List[float], rate: float) -> float:
@@ -539,6 +555,7 @@ def analyze_stock(
     # Old calls still work, new functionality available
     pass
 
+
 # ❌ Bad: Breaking change
 def analyze_stock(ticker: str, analysis_type: str) -> AnalysisResult:  # Required new parameter
     # Breaks existing code
@@ -555,9 +572,11 @@ Provide migration paths for breaking changes:
 def analyze_stock(ticker: str) -> AnalysisResult:
     return analyze_stock_v2(ticker, legacy_mode=True)
 
+
 # Phase 2: New method with improved interface
 def analyze_stock_v2(ticker: str, options: AnalysisOptions) -> AnalysisResult:
     pass
+
 
 # Phase 3: Remove deprecated method in next major version
 ```

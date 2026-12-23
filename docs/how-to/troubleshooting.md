@@ -110,6 +110,7 @@ class DeepAnalysisCrewExport(CrewExportBase):
     # RiskAssessmentStandardized.score is 0-5 scale, not 0-10 (see
     # src/finwiz/schemas/common.py:41 — there is no `risk_score` attribute)
 
+
 # Python Schema (PythonDeepAnalysisResult)
 class PythonDeepAnalysisResult(BaseModel):
     risk_score: float | None  # Direct field, 0-1 scale
@@ -863,6 +864,7 @@ Analysis takes longer than expected (> 2 seconds per holding).
    # Cache market data to avoid redundant API calls
    from functools import lru_cache
 
+
    @lru_cache(maxsize=1000)
    def get_cached_data(ticker, date):
        return fetch_market_data(ticker, date)
@@ -915,6 +917,7 @@ Memory usage increases significantly during analysis.
    def analyze_holdings_generator(holdings):
        for holding in holdings:
            yield analyze_holding(holding)
+
 
    # Process one at a time
    for result in analyze_holdings_generator(holdings):

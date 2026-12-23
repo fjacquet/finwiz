@@ -195,11 +195,13 @@ class ValidationError(BaseModel):
     input_value: Any = None
     context: dict[str, Any] = Field(default_factory=dict)
 
+
 class ValidationWarning(BaseModel):
     field_path: str
     message: str
     input_value: Any = None
     context: dict[str, Any] = Field(default_factory=dict)
+
 
 class ValidationResult(BaseModel):
     is_valid: bool = Field(..., description="Whether validation passed")

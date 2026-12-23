@@ -69,6 +69,7 @@ All data transfers use strict Pydantic v2 models:
 ```python
 from pydantic import BaseModel, Field
 
+
 class HoldingDecision(BaseModel):
     """Strict validation for holding decisions."""
 

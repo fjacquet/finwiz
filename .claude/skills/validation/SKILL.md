@@ -39,6 +39,7 @@ Configure via `VALIDATION_STRICTNESS` environment variable:
 from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 
+
 class StockAnalysis(BaseModel):
     """Stock analysis with strict validation."""
 
@@ -214,6 +215,7 @@ class DataQuality(BaseModel):
 
 ```python
 from datetime import datetime, timedelta
+
 
 class DataFreshness(BaseModel):
     """Validate data timestamps and freshness."""

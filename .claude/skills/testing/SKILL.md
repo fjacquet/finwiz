@@ -33,6 +33,7 @@ unittest.mock is banned from this codebase. Enforced statically:
 # ❌ BANNED - Will be blocked by all 3 enforcement layers
 from unittest.mock import Mock, patch, MagicMock, AsyncMock
 
+
 # ✅ REQUIRED - Only acceptable approach
 def test_example(mocker):
     mock_obj = mocker.patch("module.function")
@@ -134,6 +135,7 @@ from faker import Faker
 
 fake = Faker()
 
+
 def test_portfolio_analysis():
     # Generate realistic test data
     ticker = fake.stock_symbol()
@@ -167,10 +169,12 @@ tests/
 def test_should_calculate_score():
     pass
 
+
 # Integration tests
 @pytest.mark.integration
 def test_should_fetch_real_stock_data():
     pass
+
 
 # Slow tests
 @pytest.mark.slow
@@ -241,6 +245,7 @@ If you see `unittest.mock` anywhere:
 ```python
 # Remove this line
 from unittest.mock import patch
+
 
 # Add mocker parameter
 def test_example(mocker):

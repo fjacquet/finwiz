@@ -284,7 +284,7 @@ class FinwizState(BaseModel):
     # Run gate (last act of the flow). gate_verdict drives the process exit code
     # in core/app_initializer.py. The summary itself is not mirrored here: it is
     # written to output/run_summary.json, nothing under src/ read the copy, and a
-    # duplicate on a state crewai re-serializes is a second thing to keep in step.
+    # duplicate on the state is a second thing to keep in step.
     gate_verdict: str | None = None
 
     # Macro snapshot for report-time access (Phase 16)

@@ -55,6 +55,7 @@ flowchart TD
 def calculate_score(self) -> Task:
     return Task(description="Calculate composite score using AI", agent=self.analyst())
 
+
 # ✅ CORRECT: Use Python for calculations
 from finwiz.scoring.deep_analysis_scorer import DeepAnalysisScorer
 
@@ -78,6 +79,7 @@ score = scorer.calculate_composite_score(ticker, asset_class, data)
 ```python
 from pydantic import BaseModel, Field, field_validator
 
+
 class StockAnalysis(BaseModel):
     """Stock analysis output schema."""
 
@@ -92,6 +94,7 @@ class StockAnalysis(BaseModel):
         if not v or len(v) > 10:
             raise ValueError("Invalid ticker symbol")
         return v.upper()
+
 
 # Use in crew output
 @task
@@ -119,6 +122,7 @@ snapshot offline. See the [decision report guide](../tutorials/portfolio_analysi
 
 ```python
 import concurrent.futures
+
 
 def analyze_portfolio_concurrent(holdings: list[str]) -> dict[str, Any]:
     """Analyze multiple holdings concurrently."""
@@ -153,6 +157,7 @@ def request_qualitative(inputs, asset_class):
     @task
     def analyze_task(self) -> Task:
         return Task(description="Analyze {ticker}", output_pydantic=DeepAnalysisCrewExport, agent=self.analyst())
+
 
 # Presentation (Python/Jinja2) — the live per-holding HTML path
 from finwiz.reporting.enriched_analysis_report_generator import EnrichedAnalysisReportGenerator
@@ -360,12 +365,14 @@ from crewai.flow.flow import Flow, start
 from pydantic import BaseModel, Field
 from typing import Any
 
+
 class FinwizState(BaseModel):
     """Type-safe flow state."""
 
     session_id: str = Field(default="")
     portfolio_review: dict[str, Any] = Field(default_factory=dict)
     deep_analysis_results: dict[str, Any] = Field(default_factory=dict)
+
 
 class FinwizFlow(Flow[FinwizState]):
     """Main FinWiz orchestration flow."""
@@ -425,11 +432,13 @@ Use decorators to make async/sync execution explicit.
 ```python
 from finwiz.infrastructure.decorators.task_decorators import async_task, sync_task
 
+
 @async_task
 @task
 def research_task(self) -> Task:
     """Research can run asynchronously."""
     return Task(config=self.tasks_config["research"], agent=self.researcher())
+
 
 @sync_task  # Final task MUST be sync
 @task
@@ -445,6 +454,7 @@ Use `CrewLogger` for consistent logging across crews.
 ```python
 from finwiz.infrastructure.logging.helpers import CrewLogger
 import time
+
 
 def request_qualitative(inputs, asset_class):
     def __init__(self):
@@ -475,6 +485,7 @@ All crew outputs use Pydantic schemas for validation.
 from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 
+
 class DeepAnalysisCrewExport(BaseModel):
     """Deep analysis export schema."""
 
@@ -500,10 +511,12 @@ class DeepAnalysisCrewExport(BaseModel):
             raise ValueError("Invalid ticker symbol")
         return v.upper()
 
+
 # Use in crew
 @task
 def analysis_task(self) -> Task:
     return Task(description="Analyze ticker", output_pydantic=DeepAnalysisCrewExport, agent=self.analyst())
+
 
 # Save to file
 export = DeepAnalysisCrewExport(...)
@@ -521,6 +534,7 @@ Use Jinja2 templates (NO AI) for report generation.
 ```python
 from jinja2 import Environment, FileSystemLoader
 from pathlib import Path
+
 
 class DeepAnalysisReportGenerator:
     """Generate an HTML report from a single DeepAnalysisResult."""
@@ -625,9 +639,11 @@ FinWiz uses **pytest** with **pytest-mock** for all testing.
 # ❌ WRONG: unittest.mock
 from unittest.mock import Mock, patch
 
+
 def test_example():
     with patch("module.function") as mock_fn:
         ...
+
 
 # ✅ CORRECT: pytest-mock
 def test_example(mocker):
@@ -665,20 +681,24 @@ tests/
 ```python
 import pytest
 
+
 @pytest.mark.unit
 def test_unit_example():
     """Fast unit test."""
     pass
+
 
 @pytest.mark.integration
 def test_integration_example():
     """Integration test requiring API keys."""
     pass
 
+
 @pytest.mark.slow
 def test_slow_example():
     """Slow-running test."""
     pass
+
 
 @pytest.mark.performance
 def test_performance_example():
@@ -707,15 +727,18 @@ pytest -m "not slow"
 import pytest
 from finwiz.scoring.deep_analysis_scorer import DeepAnalysisScorer
 
+
 @pytest.fixture
 def scorer():
     """Provide scorer instance."""
     return DeepAnalysisScorer()
 
+
 @pytest.fixture
 def stock_data():
     """Provide sample stock data."""
     return {"roe": 0.25, "debt_to_equity": 0.3, "revenue_growth": 0.15, "profit_margin": 0.22, "pe_ratio": 28.5, "current_ratio": 1.1}
+
 
 def test_calculate_composite_score(scorer, stock_data):
     """Test composite score calculation."""
@@ -725,10 +748,12 @@ def test_calculate_composite_score(scorer, stock_data):
     assert 0.0 <= result.composite_score <= 1.0
     assert result.recommendation in ["BUY", "HOLD", "SELL"]
 
+
 def test_invalid_asset_class(scorer, stock_data):
     """Test handling of invalid asset class."""
     with pytest.raises(ValueError, match="Invalid asset_class"):
         scorer.calculate_composite_score(ticker="AAPL", asset_class="invalid", data=stock_data)
+
 
 # Real bands: A+ >= 0.95, A >= 0.85, B+ >= 0.80, B >= 0.75,
 #             C+ >= 0.70, C >= 0.65, D >= 0.50, F < 0.50
@@ -763,6 +788,7 @@ removed along with the crew subsystem (see #187 and
 import pytest
 from finwiz.integration.accessor import CrewDataAccessor
 
+
 def test_get_discovery_data(mocker, tmp_path):
     """Read discovery's persisted output, with the on-disk artifact mocked."""
     mocker.patch.object(
@@ -775,6 +801,7 @@ def test_get_discovery_data(mocker, tmp_path):
     data = accessor.get_discovery_data()
 
     assert data["discovery_result"]["asset_type"] == "stock"
+
 
 def test_missing_data_returns_none(tmp_path):
     """Missing on-disk data reads back as None, not as zeros."""
@@ -838,6 +865,7 @@ def analyst(self) -> Agent:
         max_reasoning_attempts=3,
     )
 
+
 # ❌ BAD: High-volume execution
 @agent
 def validator(self) -> Agent:
@@ -870,6 +898,7 @@ def coordinator(self) -> Agent:
         allow_delegation=True,  # Manages other agents
         max_rpm=10,
     )
+
 
 # ❌ BAD: Specialist agent
 @agent
@@ -952,8 +981,10 @@ def analyze_stock(ticker: str, data: dict[str, Any]) -> dict[str, Any]:
     """Analyze stock with type hints."""
     return {"ticker": ticker}
 
+
 # ❌ WRONG: Old syntax
 from typing import Dict, Any, Optional
+
 
 def analyze_stock(ticker: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return {"ticker": ticker}

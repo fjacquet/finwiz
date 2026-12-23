@@ -446,6 +446,7 @@ Use async versions for better performance:
 ```python
 import asyncio
 
+
 # Async tool execution
 async def analyze_multiple_tickers(tickers):
     tool = QuantitativeAnalysisTool(asset_class="stock")
