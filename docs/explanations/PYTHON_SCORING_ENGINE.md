@@ -446,7 +446,6 @@ The Python scoring engine supports three optimization modes:
 ```bash
 # Environment Variables
 RISK_ASSESSMENT_USE_MINI=true
-USE_MINIMAL_RISK_TOOLS=true
 DEEP_ANALYSIS_AI_SUMMARY=false
 ```
 
@@ -455,14 +454,13 @@ DEEP_ANALYSIS_AI_SUMMARY=false
 - **Execution Time**: 10-30 seconds per ticker
 - **LLM Calls**: 0 for calculations
 - **Cost**: \$0.00 per ticker
-- **Components**: Python scoring + gpt-4o-mini + minimal tools
+- **Components**: Python scoring + gpt-4o-mini
 
 ##### 2. Balanced Mode (Hybrid Approach)
 
 ```bash
 # Environment Variables
 RISK_ASSESSMENT_USE_MINI=true
-USE_MINIMAL_RISK_TOOLS=true
 DEEP_ANALYSIS_AI_SUMMARY=true
 ```
 
@@ -478,7 +476,6 @@ DEEP_ANALYSIS_AI_SUMMARY=true
 ```bash
 # Environment Variables
 RISK_ASSESSMENT_USE_MINI=false
-USE_MINIMAL_RISK_TOOLS=false
 DEEP_ANALYSIS_AI_SUMMARY=true
 ```
 

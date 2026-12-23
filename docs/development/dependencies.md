@@ -39,7 +39,7 @@ package over a 4-wave migration. FinWiz pins it to a git tag in
 `pyproject.toml`:
 
 ```toml
-"crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@v0.33.0",
+"crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@794a67be60df44704000001cf1ae95d73c328473",
 ```
 
 Package releases roughly track the migration waves (`v0.4.0` = wave 1,

@@ -13,7 +13,6 @@ from finwiz.config.performance.performance_config import (
     is_maximum_speed_mode,
     should_use_ai_summary,
     should_use_mini_model,
-    should_use_minimal_tools,
 )
 
 
@@ -28,7 +27,6 @@ class TestPerformanceConfig:
 
         # Default values
         assert config.risk_assessment_use_mini is True
-        assert config.use_minimal_risk_tools is True
         assert config.deep_analysis_ai_summary is False
         assert config.deep_analysis_batch_size == 10
         assert config.mode == OptimizationMode.MAXIMUM_SPEED
@@ -37,7 +35,6 @@ class TestPerformanceConfig:
         """Test loading configuration from environment variables."""
         env_vars = {
             "RISK_ASSESSMENT_USE_MINI": "false",
-            "USE_MINIMAL_RISK_TOOLS": "false",
             "DEEP_ANALYSIS_AI_SUMMARY": "true",
             "DEEP_ANALYSIS_BATCH_SIZE": "10",
         }
@@ -47,14 +44,13 @@ class TestPerformanceConfig:
         config = config_manager.get_config()
 
         assert config.risk_assessment_use_mini is False
-        assert config.use_minimal_risk_tools is False
         assert config.deep_analysis_ai_summary is True
         assert config.deep_analysis_batch_size == 10
         assert config.mode == OptimizationMode.BASELINE
 
     def test_should_determine_maximum_speed_mode(self, mocker):
         """Test maximum speed mode determination."""
-        env_vars = {"RISK_ASSESSMENT_USE_MINI": "true", "USE_MINIMAL_RISK_TOOLS": "true", "DEEP_ANALYSIS_AI_SUMMARY": "false"}
+        env_vars = {"RISK_ASSESSMENT_USE_MINI": "true", "DEEP_ANALYSIS_AI_SUMMARY": "false"}
 
         mocker.patch.dict(os.environ, env_vars, clear=True)
         config_manager = PerformanceConfigManager()
@@ -65,7 +61,7 @@ class TestPerformanceConfig:
 
     def test_should_determine_balanced_mode(self, mocker):
         """Test balanced mode determination."""
-        env_vars = {"RISK_ASSESSMENT_USE_MINI": "true", "USE_MINIMAL_RISK_TOOLS": "true", "DEEP_ANALYSIS_AI_SUMMARY": "true"}
+        env_vars = {"RISK_ASSESSMENT_USE_MINI": "true", "DEEP_ANALYSIS_AI_SUMMARY": "true"}
 
         mocker.patch.dict(os.environ, env_vars, clear=True)
         config_manager = PerformanceConfigManager()
@@ -76,7 +72,7 @@ class TestPerformanceConfig:
 
     def test_should_determine_baseline_mode(self, mocker):
         """Test baseline mode determination."""
-        env_vars = {"RISK_ASSESSMENT_USE_MINI": "false", "USE_MINIMAL_RISK_TOOLS": "false", "DEEP_ANALYSIS_AI_SUMMARY": "false"}
+        env_vars = {"RISK_ASSESSMENT_USE_MINI": "false", "DEEP_ANALYSIS_AI_SUMMARY": "false"}
 
         mocker.patch.dict(os.environ, env_vars, clear=True)
         config_manager = PerformanceConfigManager()
@@ -108,7 +104,6 @@ class TestPerformanceConfig:
         """Test global convenience functions."""
         env_vars = {
             "RISK_ASSESSMENT_USE_MINI": "true",
-            "USE_MINIMAL_RISK_TOOLS": "true",
             "DEEP_ANALYSIS_AI_SUMMARY": "false",
             "DEEP_ANALYSIS_BATCH_SIZE": "7",
         }
@@ -124,14 +119,12 @@ class TestPerformanceConfig:
         assert is_baseline_mode() is False
         assert should_use_ai_summary() is False
         assert should_use_mini_model() is True
-        assert should_use_minimal_tools() is True
         assert get_batch_size() == 7
 
     def test_configuration_summary(self, mocker):
         """Test configuration summary generation."""
         env_vars = {
             "RISK_ASSESSMENT_USE_MINI": "true",
-            "USE_MINIMAL_RISK_TOOLS": "true",
             "DEEP_ANALYSIS_AI_SUMMARY": "true",
             "DEEP_ANALYSIS_BATCH_SIZE": "8",
         }
@@ -142,7 +135,6 @@ class TestPerformanceConfig:
 
         assert summary["mode"] == "balanced"
         assert summary["risk_assessment_use_mini"] is True
-        assert summary["use_minimal_risk_tools"] is True
         assert summary["deep_analysis_ai_summary"] is True
         assert summary["deep_analysis_batch_size"] == 8
         assert "expected_performance" in summary
@@ -150,7 +142,7 @@ class TestPerformanceConfig:
     def test_expected_performance_characteristics(self, mocker):
         """Test expected performance characteristics for each mode."""
         # Maximum Speed mode
-        env_vars = {"RISK_ASSESSMENT_USE_MINI": "true", "USE_MINIMAL_RISK_TOOLS": "true", "DEEP_ANALYSIS_AI_SUMMARY": "false"}
+        env_vars = {"RISK_ASSESSMENT_USE_MINI": "true", "DEEP_ANALYSIS_AI_SUMMARY": "false"}
 
         mocker.patch.dict(os.environ, env_vars, clear=True)
         config_manager = PerformanceConfigManager()
@@ -172,7 +164,7 @@ class TestPerformanceConfig:
         assert expected["cost_savings"] == "80-90%"
 
         # Baseline mode
-        env_vars.update({"RISK_ASSESSMENT_USE_MINI": "false", "USE_MINIMAL_RISK_TOOLS": "false"})
+        env_vars.update({"RISK_ASSESSMENT_USE_MINI": "false"})
 
         mocker.patch.dict(os.environ, env_vars, clear=True)
         config_manager = PerformanceConfigManager()

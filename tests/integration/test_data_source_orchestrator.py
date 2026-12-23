@@ -30,7 +30,6 @@ class TestDataSourceOrchestratorIntegration:
         Verifies:
         - Primary source (YFinance) is tried first
         - Falls back to secondary sources if primary fails
-        - Industry averages used as last resort
         - Data lineage tracks which source provided each field
 
         Requirements: 11.1, 11.4

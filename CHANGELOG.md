@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CrewAI is no longer used to run FinWiz.** The deep-analysis crew (one agent, one task, no tool) is one direct OpenRouter call, and the flow is a plain class. `crewai flow kickoff`, `run_crew` and `plot` are gone: use `uv run kickoff`, whose exit code is the run gate's. Every LLM call goes through OpenRouter, so `OPENROUTER_API_KEY` is required; `OPENAI_API_KEY` and `SERPER_API_KEY` no longer are. Costs are the provider's exact figures, not estimates. See ADR-017.
 - `PortfolioDeepAnalyzer` and `analyze_portfolio_with_python` (`scoring/portfolio_deep_analyzer.py`): no caller since the demo scripts went in #64.
 - `IndustryAveragesAdapter`, and the `sector` argument of `DataSourceOrchestrator.get_fundamental_data` that only fed it.
+- `USE_MINIMAL_RISK_TOOLS`: it chose tools for an agent that no longer exists. Setting it does nothing.
 
 ### Changed
 

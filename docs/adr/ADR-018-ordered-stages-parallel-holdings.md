@@ -14,7 +14,8 @@ synchronous. It also forbade parallel holdings, which the code has had for month
 ## Decision
 
 - **Within a holding**, stages run strictly in order: collect, quantify, facts,
-  research, qualify, synthesize, emit. A failed stage ends that holding.
+  research, qualify, synthesize, emit. A failed stage leaves that holding pending. Research
+  is the exception: it is not a stage, and without it the prompt says so.
 - **Across holdings**, analysis is parallel (`DEEP_ANALYSIS_BATCH_SIZE`), each holding
   in its own thread with its own budget. No global timeout discards finished work.
 - **Scoring** has no I/O and no shared state, so its result cannot depend on order.

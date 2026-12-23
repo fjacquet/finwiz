@@ -80,7 +80,6 @@ FF_PERPLEXITY_RESEARCH=false
 
 # Performance Optimization (Deep Analysis)
 RISK_ASSESSMENT_USE_MINI=true    # Use gpt-4o-mini for risk assessment (faster, cheaper)
-USE_MINIMAL_RISK_TOOLS=true      # Use minimal tool set for risk assessor (Phase 2 optimization)
 
 # Portfolio Configuration
 PORTFOLIO_ETF_CSV=data/etf.csv

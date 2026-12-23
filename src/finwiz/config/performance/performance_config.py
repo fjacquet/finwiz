@@ -41,7 +41,6 @@ class OptimizationConfig:
 
     # Risk Assessment Configuration
     risk_assessment_use_mini: bool = True
-    use_minimal_risk_tools: bool = True
 
     # Deep Analysis Configuration
     deep_analysis_ai_summary: bool = False
@@ -71,7 +70,6 @@ class PerformanceConfigManager:
         """Load configuration from environment variables."""
         # Load environment variables with defaults
         risk_assessment_use_mini = os.getenv("RISK_ASSESSMENT_USE_MINI", "true").lower() == "true"
-        use_minimal_risk_tools = os.getenv("USE_MINIMAL_RISK_TOOLS", "true").lower() == "true"
         deep_analysis_ai_summary = os.getenv("DEEP_ANALYSIS_AI_SUMMARY", "false").lower() == "true"
 
         try:
@@ -81,21 +79,20 @@ class PerformanceConfigManager:
             deep_analysis_batch_size = 10
 
         # Determine optimization mode based on configuration
-        mode = self._determine_optimization_mode(risk_assessment_use_mini, use_minimal_risk_tools, deep_analysis_ai_summary)
+        mode = self._determine_optimization_mode(risk_assessment_use_mini, deep_analysis_ai_summary)
 
         return OptimizationConfig(
             risk_assessment_use_mini=risk_assessment_use_mini,
-            use_minimal_risk_tools=use_minimal_risk_tools,
             deep_analysis_ai_summary=deep_analysis_ai_summary,
             deep_analysis_batch_size=deep_analysis_batch_size,
             mode=mode,
         )
 
-    def _determine_optimization_mode(self, use_mini: bool, minimal_tools: bool, ai_summary: bool) -> OptimizationMode:
+    def _determine_optimization_mode(self, use_mini: bool, ai_summary: bool) -> OptimizationMode:
         """Determine optimization mode based on configuration."""
-        if use_mini and minimal_tools and not ai_summary:
+        if use_mini and not ai_summary:
             return OptimizationMode.MAXIMUM_SPEED
-        elif use_mini and minimal_tools and ai_summary:
+        elif use_mini and ai_summary:
             return OptimizationMode.BALANCED
         else:
             return OptimizationMode.BASELINE
@@ -126,7 +123,6 @@ class PerformanceConfigManager:
         logger.info("Performance Optimization Configuration:")
         logger.info(f"  Mode: {self.config.mode.value}")
         logger.info(f"  Risk Assessment Use Mini: {self.config.risk_assessment_use_mini}")
-        logger.info(f"  Use Minimal Risk Tools: {self.config.use_minimal_risk_tools}")
         logger.info(f"  Deep Analysis AI Summary: {self.config.deep_analysis_ai_summary}")
         logger.info(f"  Deep Analysis Batch Size: {self.config.deep_analysis_batch_size}")
 
@@ -140,13 +136,13 @@ class PerformanceConfigManager:
                 "time_per_ticker": "10-30 seconds",
                 "llm_calls": "0 for calculations",
                 "cost_per_ticker": "$0 for calculations",
-                "description": "Python scoring + no AI summary + gpt-4o-mini + minimal tools",
+                "description": "Python scoring + no AI summary + gpt-4o-mini",
             },
             OptimizationMode.BALANCED: {
                 "time_per_ticker": "15-40 seconds",
                 "llm_calls": "1 for summary",
                 "cost_per_ticker": "$0.01",
-                "description": "Python scoring + optional AI summary + gpt-4o-mini + minimal tools",
+                "description": "Python scoring + optional AI summary + gpt-4o-mini",
             },
             OptimizationMode.BASELINE: {
                 "time_per_ticker": "5-10 minutes",
@@ -191,10 +187,6 @@ class PerformanceConfigManager:
         """Check if mini model should be used for risk assessment."""
         return self.config.risk_assessment_use_mini
 
-    def should_use_minimal_tools(self) -> bool:
-        """Check if minimal tool set should be used."""
-        return self.config.use_minimal_risk_tools
-
     def get_batch_size(self) -> int:
         """Get deep analysis batch size."""
         return self.config.deep_analysis_batch_size
@@ -204,7 +196,6 @@ class PerformanceConfigManager:
         return {
             "mode": self.config.mode.value,
             "risk_assessment_use_mini": self.config.risk_assessment_use_mini,
-            "use_minimal_risk_tools": self.config.use_minimal_risk_tools,
             "deep_analysis_ai_summary": self.config.deep_analysis_ai_summary,
             "deep_analysis_batch_size": self.config.deep_analysis_batch_size,
             "expected_performance": self._get_expected_performance(),
@@ -255,11 +246,6 @@ def should_use_ai_summary() -> bool:
 def should_use_mini_model() -> bool:
     """Check if mini model should be used."""
     return get_performance_config_manager().should_use_mini_model()
-
-
-def should_use_minimal_tools() -> bool:
-    """Check if minimal tools should be used."""
-    return get_performance_config_manager().should_use_minimal_tools()
 
 
 def get_batch_size() -> int:

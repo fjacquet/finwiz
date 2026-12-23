@@ -13,394 +13,30 @@ date: "2025-10-26"
 
 # Performance Optimization Guide
 
-This guide documents the performance optimizations available in FinWiz's holding analysis for faster, more cost-effective analysis.
+## What costs time and money
 
-## Overview
+| Step | Cost | What to turn |
+|---|---|---|
+| Data and scoring | free | `DEEP_ANALYSIS_BATCH_SIZE`: holdings analysed at once (default 10) |
+| Web research | most of the bill | `RESEARCH_MODEL`, `RESEARCH_CONCURRENCY`; answers are cached (ADR-015) |
+| Qualitative analysis, one call per holding | small | the model, see [LLM Configuration](llm_configuration.md) |
+| Discovery | free, several minutes | nothing: it always runs |
 
-FinWiz includes two configurable performance optimizations for the holding analysis:
+Read the real figures of a run in `output/run_summary.json`. To compare two models, run
+a small portfolio twice from a separate copy of the project.
 
-1. **Phase 1: gpt-4o-mini for Risk Assessment** - Use faster, cheaper LLM for risk calculations
-2. **Phase 2: Minimal Tool Set** - no effect any more: `USE_MINIMAL_RISK_TOOLS` is still read, but there is no agent to give tools to (ADR-017)
-
-Both optimizations are **enabled by default** and can be configured via environment variables.
-
-## Configuration
-
-### Environment Variables
-
-```bash
-# Phase 1: Use gpt-4o-mini for risk assessment (default: true)
-RISK_ASSESSMENT_USE_MINI=true
-
-# Phase 2: Use minimal tool set for risk assessor (default: true)
-USE_MINIMAL_RISK_TOOLS=true
-```
-
-### Quick Start
-
-**Default Configuration (Optimized):**
-
-```bash
-# Both optimizations enabled (fastest, cheapest)
-RISK_ASSESSMENT_USE_MINI=true
-USE_MINIMAL_RISK_TOOLS=true
-uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
-```
-
-**Baseline Configuration (No Optimizations):**
-
-```bash
-# Both optimizations disabled (for comparison)
-RISK_ASSESSMENT_USE_MINI=false
-USE_MINIMAL_RISK_TOOLS=false
-uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
-```
-
-## Phase 1: gpt-4o-mini for Risk Assessment
-
-### Description
-
-The risk assessor agent uses gpt-4o-mini instead of the default LLM (GPT-4) for faster, cheaper execution while maintaining accuracy for straightforward risk calculations.
-
-### Benefits
-
-- **Faster Execution**: gpt-4o-mini is optimized for speed
-- **Lower Cost**: Reduced LLM API costs per analysis
-- **Maintained Accuracy**: Risk scores remain consistent for standard calculations
-
-### Implementation
-
-`RISK_ASSESSMENT_USE_MINI` is not read in `deep_analysis.py` — it's read
-once, centrally, in `config/performance/performance_config.py`, and
-consumed via `self.perf_config.should_use_mini_model()`:
-
-```python
-# In src/finwiz/config/performance/performance_config.py
-risk_assessment_use_mini = os.getenv("RISK_ASSESSMENT_USE_MINI", "true").lower() == "true"
-```
-
-`analysis/qualitative_request.py` reads it. `LLM_MODEL_DEEP_ANALYSIS` overrides both
-models. The reply cap is `LLM_MAX_TOKENS_DEEP_ANALYSIS` (16384 by default): one BTC
-analysis used 5639 reasoning tokens before writing anything, so a cap of 8192 cut it.
-Costs are the exact figures OpenRouter returns.
+`RISK_ASSESSMENT_USE_MINI` (default `true`) picks `LLM_MODEL_MINI` over
+`LLM_MODEL_STANDARD`. The name is historical: it covers the whole analysis.
 
 If uv rejects the relative dependency cutoff, use a recent version. On macOS
 with Homebrew, check `/opt/homebrew/bin/uv --version` and run
 `/opt/homebrew/bin/uv run --frozen kickoff` (tested with uv 0.14.0).
 
-### When to Disable
-
-- Complex risk scenarios requiring advanced reasoning
-- Regulatory compliance requiring specific model versions
-- Comparative analysis with baseline results
-- Debugging LLM-related issues
-
-### Configuration
-
-```bash
-# Enable (default)
-export RISK_ASSESSMENT_USE_MINI=true
-
-# Disable
-export RISK_ASSESSMENT_USE_MINI=false
-```
-
-## Performance Testing
-
-### Test Scenarios
-
-**Scenario 1: All Optimizations (Fastest)**
-
-```bash
-RISK_ASSESSMENT_USE_MINI=true USE_MINIMAL_RISK_TOOLS=true \
-  time uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
-```
-
-**Scenario 2: Phase 1 Only**
-
-```bash
-RISK_ASSESSMENT_USE_MINI=true USE_MINIMAL_RISK_TOOLS=false \
-  time uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
-```
-
-**Scenario 3: Phase 2 Only**
-
-```bash
-RISK_ASSESSMENT_USE_MINI=false USE_MINIMAL_RISK_TOOLS=true \
-  time uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
-```
-
-**Scenario 4: Baseline (No Optimizations)**
-
-```bash
-RISK_ASSESSMENT_USE_MINI=false USE_MINIMAL_RISK_TOOLS=false \
-  time uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
-```
-
-### Expected Results
-
-| Configuration     | Execution Time | Cost   | Accuracy |
-| ----------------- | -------------- | ------ | -------- |
-| All Optimizations | 2-3 min        | Low    | High     |
-| Phase 1 Only      | 2.5-3.5 min    | Low    | High     |
-| Phase 2 Only      | 2.5-3.5 min    | Medium | High     |
-| Baseline          | 3-4 min        | Medium | High     |
-
-**Performance Impact:**
-
-- **20-30% reduction** in execution time with all optimizations
-- **Lower LLM API costs** with gpt-4o-mini
-- **Maintained accuracy** for risk calculations
-
-## Validation
-
-### Risk Score Consistency
-
-Compare risk scores between optimized and baseline configurations:
-
-```bash
-# uv run kickoff analyzes the whole configured portfolio (main.py
-# takes no CLI args — a single-ticker run isn't possible this way)
-
-# Generate optimized results
-RISK_ASSESSMENT_USE_MINI=true USE_MINIMAL_RISK_TOOLS=true \
-  uv run kickoff > output_optimized.txt
-
-# Generate baseline results
-RISK_ASSESSMENT_USE_MINI=false USE_MINIMAL_RISK_TOOLS=false \
-  uv run kickoff > output_baseline.txt
-
-# Compare risk scores
-diff output_optimized.txt output_baseline.txt
-```
-
-**Expected Outcome:**
-
-- Risk scores should be within ±0.1 points
-- Grades should match (A+, A, B, C, D, F)
-- Composite scores should be within ±0.05
-
-### Quality Assurance
-
-**Validation Checklist:**
-
-- [ ] Risk scores consistent between configurations
-- [ ] Grades match between configurations
-- [ ] Execution time reduced by 20-30%
-- [ ] No errors or warnings in logs
-- [ ] All tools initialized correctly
-- [ ] API calls successful
-
-## Troubleshooting
-
-### Issue: Risk scores differ significantly
-
-**Symptoms:**
-
-- Risk scores differ by >0.2 points between configurations
-- Grades don't match (e.g., A+ vs A)
-
-**Solution:**
-
-1. Check logs for errors or warnings
-2. Verify API keys are valid
-3. Ensure data freshness is consistent
-4. Disable optimizations and compare again
-
-### Issue: Performance not improved
-
-**Symptoms:**
-
-- Execution time similar between configurations
-- No cost reduction observed
-
-**Solution:**
-
-1. Verify environment variables are set correctly
-2. Check logs for optimization status messages
-3. Ensure gpt-4o-mini is available in your region
-4. Monitor API response times
-
-### Issue: Tool initialization errors
-
-**Symptoms:**
-
-- Errors during tool initialization
-- Missing tools in minimal set
-
-**Solution:**
-
-1. Disable minimal tools: `USE_MINIMAL_RISK_TOOLS=false`
-2. Check tool dependencies are installed
-3. Verify asset_class parameter is valid
-4. Review logs for specific error messages
-
-## Best Practices
-
-### Production Deployment
-
-**Recommended Configuration:**
-
-```bash
-# Enable all optimizations for production
-RISK_ASSESSMENT_USE_MINI=true
-USE_MINIMAL_RISK_TOOLS=true
-```
-
-**Benefits:**
-
-- Faster execution for better user experience
-- Lower costs for high-volume analysis
-- Maintained accuracy for production use
-
-### Development and Testing
-
-**Recommended Configuration:**
-
-```bash
-# Use baseline for development and testing
-RISK_ASSESSMENT_USE_MINI=false
-USE_MINIMAL_RISK_TOOLS=false
-```
-
-**Benefits:**
-
-- Easier debugging with full tool set
-- Consistent with historical results
-- Better for comparative analysis
-
-### Monitoring
-
-**Key Metrics to Monitor:**
-
-- Execution time per ticker
-- LLM API costs
-- Risk score consistency
-- Error rates
-- Tool initialization time
-
-**Logging:**
-
-```python
-# Logs indicate optimization status
-logger.info("⚡ PHASE 2: Using minimal tool set for risk assessor (3 tools)")
-logger.info("Risk assessor using gpt-4o-mini for faster execution")
-```
-
-## Optimization Modes and Configuration
-
-### Optimization Modes
-
-#### 1. Maximum Speed Mode (Default)
-
-**Target Use Case**: Production portfolio analysis, high-volume processing
-
-**Configuration**:
-
-```bash
-# Environment Variables
-RISK_ASSESSMENT_USE_MINI=true
-USE_MINIMAL_RISK_TOOLS=true
-DEEP_ANALYSIS_AI_SUMMARY=false
-DEEP_ANALYSIS_BATCH_SIZE=10
-```
-
-**Performance Characteristics**:
-
-- **Execution Time**: 10-30 seconds per ticker
-- **LLM Calls**: 0 for calculations (Python scoring only)
-- **Cost per Ticker**: \$0.00 for calculations
-- **Speedup Factor**: 10-20x vs baseline
-- **Cost Savings**: 100% vs baseline
-
-**Components**:
-
-- Python-based scoring engine (DeepAnalysisScorer)
-- gpt-4o-mini for any remaining AI tasks
-- Minimal tool sets for focused analysis
-- No AI summary generation
-- Batch processing enabled
-
-**Best For**:
-
-- Large portfolio analysis (50+ holdings)
-- Frequent analysis runs
-- Cost-sensitive environments
-- Production deployments
-
-#### 2. Balanced Mode (Hybrid Approach)
-
-**Target Use Case**: Detailed analysis with optional AI insights
-
-**Configuration**:
-
-```bash
-# Environment Variables
-RISK_ASSESSMENT_USE_MINI=true
-USE_MINIMAL_RISK_TOOLS=true
-DEEP_ANALYSIS_AI_SUMMARY=true
-DEEP_ANALYSIS_BATCH_SIZE=3
-```
-
-**Performance Characteristics**:
-
-- **Execution Time**: 15-40 seconds per ticker
-- **LLM Calls**: 1 for optional AI summary
-- **Cost per Ticker**: \$0.01
-- **Speedup Factor**: 8-15x vs baseline
-- **Cost Savings**: 80-90% vs baseline
-
-**Components**:
-
-- Python-based scoring engine (primary)
-- Optional AI summary generation (secondary)
-- gpt-4o-mini for cost efficiency
-- Minimal tool sets
-- Smaller batch sizes for quality
-
-**Best For**:
-
-- Medium portfolios (10-50 holdings)
-- Quality-focused analysis
-- Hybrid AI/Python approach
-- Development and testing
-
-#### 3. Baseline Mode (AI Comparison)
-
-**Target Use Case**: Debugging, validation, and AI comparison
-
-**Configuration**:
-
-```bash
-# Environment Variables
-RISK_ASSESSMENT_USE_MINI=false
-USE_MINIMAL_RISK_TOOLS=false
-DEEP_ANALYSIS_AI_SUMMARY=true
-DEEP_ANALYSIS_BATCH_SIZE=1
-```
-
-**Performance Characteristics**:
-
-- **Execution Time**: 5-10 minutes per ticker
-- **LLM Calls**: 5-10 for full AI analysis
-- **Cost per Ticker**: \$0.05-0.10
-- **Speedup Factor**: 1x (baseline)
-- **Cost Savings**: 0% (baseline)
-
-**Components**:
-
-- Full AI-based analysis
-- GPT-4 for highest quality
-- Complete tool sets
-- Sequential processing
-- Full reasoning and planning enabled
-
-**Best For**:
-
-- Single ticker deep analysis
-- AI vs Python comparison
-- Debugging and validation
-- Research and development
+## Configuration
+
+The start-up log names a mode (`maximum_speed`, `balanced`, `baseline`) derived from
+these variables, with expected times and costs. Those figures are old estimates, not
+measurements, and the mode changes nothing else.
 
 ### Configuration Management
 
@@ -433,8 +69,7 @@ else:
 
 | Variable                   | Default | Description                            | Impact                           |
 | -------------------------- | ------- | -------------------------------------- | -------------------------------- |
-| `RISK_ASSESSMENT_USE_MINI` | `true`  | Use gpt-4o-mini for risk assessment    | 5-10x faster, 80% cost reduction |
-| `USE_MINIMAL_RISK_TOOLS`   | `true`  | Use minimal tool set for risk analysis | 2-3x faster, reduced complexity  |
+| `RISK_ASSESSMENT_USE_MINI` | `true`  | Use `LLM_MODEL_MINI` for the analysis   | cheaper, depends on the model    |
 | `DEEP_ANALYSIS_AI_SUMMARY` | `false` | Generate optional AI summary           | +5-10s per ticker, +\$0.01 cost  |
 | `DEEP_ANALYSIS_BATCH_SIZE` | `10`    | Concurrent analysis batch size         | Higher = faster but more memory  |
 
@@ -443,11 +78,11 @@ else:
 The system automatically determines the optimization mode based on configuration:
 
 ```python
-def _determine_optimization_mode(self, use_mini: bool, minimal_tools: bool, ai_summary: bool) -> OptimizationMode:
+def _determine_optimization_mode(self, use_mini: bool, ai_summary: bool) -> OptimizationMode:
     """Determine optimization mode based on configuration."""
-    if use_mini and minimal_tools and not ai_summary:
+    if use_mini and not ai_summary:
         return OptimizationMode.MAXIMUM_SPEED
-    elif use_mini and minimal_tools and ai_summary:
+    elif use_mini and ai_summary:
         return OptimizationMode.BALANCED
     else:
         return OptimizationMode.BASELINE
@@ -481,12 +116,11 @@ Automatic performance logging provides detailed insights:
 logger.info("Performance Optimization Configuration:")
 logger.info(f"  Mode: maximum_speed")
 logger.info(f"  Risk Assessment Use Mini: True")
-logger.info(f"  Use Minimal Risk Tools: True")
 logger.info(f"  Deep Analysis AI Summary: False")
 logger.info(f"  Deep Analysis Batch Size: 10")
 
 logger.info(f"Expected Performance (maximum_speed):")
-logger.info(f"  Description: Python scoring + no AI summary + gpt-4o-mini + minimal tools")
+logger.info(f"  Description: Python scoring + no AI summary + gpt-4o-mini")
 logger.info(f"  Time per ticker: 10-30 seconds")
 logger.info(f"  LLM calls: 0 for calculations")
 logger.info(f"  Cost per ticker: $0")
@@ -854,10 +488,9 @@ config_manager = PerformanceConfigManager()  # Reload from environment
 ```python
 # Diagnosis: Check mode determination logic
 use_mini = os.getenv("RISK_ASSESSMENT_USE_MINI", "true").lower() == "true"
-minimal_tools = os.getenv("USE_MINIMAL_RISK_TOOLS", "true").lower() == "true"
 ai_summary = os.getenv("DEEP_ANALYSIS_AI_SUMMARY", "false").lower() == "true"
 
-expected_mode = determine_optimization_mode(use_mini, minimal_tools, ai_summary)
+expected_mode = determine_optimization_mode(use_mini, ai_summary)
 logger.info(f"Expected mode: {expected_mode}")
 ```
 

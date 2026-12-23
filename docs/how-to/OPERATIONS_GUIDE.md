@@ -77,7 +77,6 @@ PORTFOLIO_REVIEW_ENABLED=true
 
 # Performance Optimization (Deep Analysis)
 RISK_ASSESSMENT_USE_MINI=true    # Use gpt-4o-mini for risk assessment (faster, cheaper)
-USE_MINIMAL_RISK_TOOLS=true      # Use minimal tool set for risk assessor (Phase 2 optimization)
 
 # Portfolio Configuration
 PORTFOLIO_ETF_CSV=data/etf.csv

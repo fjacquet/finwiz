@@ -141,7 +141,6 @@ FF_PORTFOLIO_REBALANCING=false
 ```bash
 # Performance Settings
 RISK_ASSESSMENT_USE_MINI=true    # Use gpt-4o-mini for faster risk assessment
-USE_MINIMAL_RISK_TOOLS=true      # Use minimal tool set for risk assessor
 BATCH_PREFETCH_ENABLED=true      # Enable batch data prefetching
 DEEP_ANALYSIS_BATCH_SIZE=10       # Concurrent analysis batch size
 ```
@@ -361,7 +360,6 @@ FINWIZ_INTEGRATION_LOG_LEVEL=INFO
 | Variable                   | Default | Description              |
 | -------------------------- | ------- | ------------------------ |
 | `RISK_ASSESSMENT_USE_MINI` | `true`  | Use gpt-4o-mini for risk |
-| `USE_MINIMAL_RISK_TOOLS`   | `true`  | Minimal tool set         |
 | `BATCH_PREFETCH_ENABLED`   | `true`  | Enable batch processing  |
 | `DEEP_ANALYSIS_BATCH_SIZE` | `10`    | Concurrent batch size    |
 | `RISK_FREE_RATE`           | `0.045` | US risk-free rate used in Black-Scholes for options-implied scenario probabilities |
