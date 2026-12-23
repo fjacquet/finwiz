@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A holding's page shows one verdict. Its headline was written before the strategic rating and the ranking changed the grade, so it could read « D, HOLD » above « F, SELL ».
 - A failed analysis keeps its asset class, so its specific reason reaches the report and a failed ETF is no longer filed under `output/stock/`.
 - Decision page: watched lines (no `Quantity`) no longer suspend the contribution simulation, and are counted apart from positions.
+- When the company-data lookup crashes, its Yahoo backup applies the same range checks. A negative debt ratio used to earn the best debt score there, and a missing figure could be refilled with Yahoo's raw percentage (450 instead of 4.5).
 - A price from a Yahoo fallback keeps the quote's own currency instead of being labelled USD. A quote without a known currency is no longer a price.
 - The run gate has a ninth check, `report`: a run whose report was not written now FAILs (exit 1). `make gate` on an older `run_summary.json` reports it as `not measured` and FAILs.
 

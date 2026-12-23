@@ -8,6 +8,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from crewai_custom_tools.core.results import err, ok
 
 from finwiz.analysis._helpers import _build_prompt_inputs
 from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
@@ -104,3 +105,31 @@ def test_odds_come_from_options_or_are_not_shown(analysed):
     market = ScenarioProbabilities(bull=0.14, base=0.67, bear=0.19)
     with_options = generate_enriched_analysis_report(synthesize_enriched_analysis(ctx, quant, ai, options_probs=market))
     assert "14%" in with_options and "environ 3 mois" in with_options and "pas une prévision" in with_options
+
+
+@pytest.mark.parametrize("bad", [-3.0, "N/A", None, float("nan")])
+def test_backup_source_drops_an_unusable_debt_ratio(mocker, bad):
+    """When the orchestrator crashes, a negative ratio once earned the best debt score."""
+    collector = DeepAnalysisDataCollector(SimpleNamespace(full_date="2026-12-23"))
+    mocker.patch.object(collector.data_orchestrator, "get_fundamental_data", new=mocker.AsyncMock(side_effect=RuntimeError("boom")))
+    metrics = {"return_on_equity": 0.2, "debt_to_equity": bad, "revenue_growth": 0.05}
+    mocker.patch("crewai_custom_tools.YahooFinanceCompanyInfoTool._run", return_value=ok({"financial_metrics": metrics}))
+
+    data = collector._collect_stock_data("NEG", {"ticker": "NEG", "asset_class": "stock", "ticker_info": {"debt_to_equity": 450.0, "profit_margin": 20.0}})
+    flat = collector.flatten_collected_data(data)
+
+    assert flat["debt_to_equity"] is None
+    assert flat["profit_margin"] is None
+    assert (flat["roe"], flat["revenue_growth"]) == (0.2, 0.05)
+
+
+def test_backup_source_that_fails_leaves_every_figure_missing(mocker):
+    collector = DeepAnalysisDataCollector(SimpleNamespace(full_date="2026-12-23"))
+    mocker.patch.object(collector.data_orchestrator, "get_fundamental_data", new=mocker.AsyncMock(side_effect=RuntimeError("boom")))
+    mocker.patch("crewai_custom_tools.YahooFinanceCompanyInfoTool._run", return_value=err("down"))
+
+    flat = collector.flatten_collected_data(
+        collector._collect_asset_specific_data("NEG", "stock", {"ticker": "NEG", "asset_class": "stock", "ticker_info": {"debt_to_equity": 450.0}})
+    )
+
+    assert [flat[f] for f in ("roe", "debt_to_equity", "revenue_growth", "profit_margin")] == [None] * 4

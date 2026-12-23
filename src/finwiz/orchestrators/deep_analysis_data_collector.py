@@ -1,8 +1,10 @@
 """Data collection for deep analysis using Python tools."""
 
 import json
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from finwiz.data.adapters.base_adapter import FundamentalData
 from finwiz.data.adapters.crypto.genesis import crypto_age_years
 from finwiz.tools.logger import get_logger
 from finwiz.tools.standardized_sentiment_tool import get_standardized_sentiment_tool
@@ -269,15 +271,21 @@ class DeepAnalysisDataCollector:
 
         except Exception as orch_error:
             self.logger.error(f"❌ DataSourceOrchestrator failed: {orch_error}", exc_info=True)
-            # Fallback to Yahoo Finance
+            # Fallback to Yahoo Finance. None first, for the same reason, in case it fails too.
+            collected_data.update(roe=None, debt_to_equity=None, revenue_growth=None, profit_margin=None)
             company_tool = YahooFinanceCompanyInfoTool()
             company_result = parse_tool_result(company_tool._run(ticker=ticker))
 
-            if "financial_metrics" in company_result:
-                metrics = company_result["financial_metrics"]
-                for field, key in [("roe", "return_on_equity"), ("debt_to_equity", "debt_to_equity"), ("revenue_growth", "revenue_growth"), ("profit_margin", "profit_margin")]:
-                    if key in metrics:
-                        collected_data[field] = metrics[key]
+            metrics = company_result.get("financial_metrics", {})
+            keys = ("return_on_equity", "debt_to_equity", "revenue_growth", "profit_margin")
+            # The tool writes "N/A" for a missing figure.
+            found = {key: metrics[key] if isinstance(metrics.get(key), int | float) else None for key in keys}
+            data = FundamentalData(ticker=ticker, source="yfinance", timestamp=datetime.now(), confidence=0.0, **found)
+            if discarded := data.discard_implausible():
+                self.logger.warning(f"Discarded implausible {', '.join(discarded)} for {ticker}")
+            collected_data["roe"] = data.return_on_equity
+            for key in keys[1:]:
+                collected_data[key] = getattr(data, key)
 
             collected_data["company_info"] = company_result
 

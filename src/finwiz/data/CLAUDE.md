@@ -80,6 +80,8 @@ plus `raw_data` and `warnings`. Confidence outside `0.0-1.0` raises
 `get_fundamental_data()` tries the adapters in order under a total timeout. Each
 one fills only the fields still missing. An implausible value is discarded field
 by field (`FundamentalData.discard_implausible()`); the rest of the record is kept.
+The Yahoo backup in `DeepAnalysisDataCollector._collect_stock_data()`, used when the
+orchestrator itself raises, applies the same check.
 
 A field no source provides stays `None`. It is never replaced by a sector
 average: once it is a number, an average cannot be told apart from a
