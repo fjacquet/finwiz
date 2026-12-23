@@ -315,6 +315,10 @@ Une quantité inconnue rend la position non valorisable.
 Une ligne sans `Quantity` est une valeur surveillée : elle est analysée et
 notée, mais reste hors allocation et hors contrôle de valorisation du run.
 Ne pas saisir de quantité fictive pour la faire compter comme position.
+Écrire les quantités sans séparateur de milliers et avec un point : `1000` ou
+`1.5`. Une valeur comme `1'000` ou `1,5` arrête le run et chaque ligne en cause
+est citée. Un fichier absent ou illisible l’arrête aussi. Sans crypto, garder
+un `crypto.csv` réduit à sa ligne d’en-tête.
 Pour un fichier à cinq colonnes, la variante à six champs
 `Example,AAA,Yahoo:AAA,USD,true,5` est reconnue uniquement quand le symbole
 supplémentaire répète le titre. Vérifier les colonnes à la source en cas de doute.

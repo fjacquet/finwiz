@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Decision report and delivery rules
 
-Follow [PLAN-ACTION-FINWIZ.md](PLAN-ACTION-FINWIZ.md). The first page should let
+The first page of the report should let
 the reader decide where to direct the next contribution, what to review and
 when to wait. A reasoned decision to wait is valid. Work in this order:
 
@@ -49,7 +49,7 @@ when to wait. A reasoned decision to wait is valid. Work in this order:
 - Treat grade-based badges as legacy output. The planned decision page requires
   evidence, an alternative and a review condition before recommending an action.
 - A holdings CSV row without `Quantity` is a watched value: graded, but outside allocation
-  and the run gate's valuation check. Never enter a placeholder quantity (`.001`) to make it count.
+  and the run gate's valuation check. A quantity that is present but unreadable stops the run. Never enter a placeholder quantity (`.001`) to make it count.
 
 ## Quick Reference
 

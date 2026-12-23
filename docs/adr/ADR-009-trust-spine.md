@@ -79,6 +79,16 @@ Introduce a **trust spine** — a set of structural guarantees that make silent 
 - **Test boundary shift** — Tests must mock at the inner-function boundary (e.g., `stages.qualify._call_ai_crew`) rather than module-level functions. Mocking the pipeline entry point no longer bypasses stage logic.
 - **`@stage` decorator overhead** — Each stage invocation now writes a JSONL record and checks timeout; for micro-benchmarks this adds ~1ms per stage. Negligible for real portfolio runs (stages take seconds).
 
+## Correction Note (2026-12-23)
+
+"Silent failure is structurally impossible" was too strong. The guarantee covers
+the per-holding stages; four failures outside them could still end with exit 0:
+a missing or partly read holdings CSV, an unreadable quantity, a fallback price
+labelled USD whatever its currency, and a report that crashed while the previous
+HTML stayed in place. These now stop the run, drop the price, or fail the gate's
+`report` check. Two limits remain: `timeout_s` is not enforced for synchronous
+stages, and equity fundamentals still fall back to industry averages.
+
 ## References
 
 - Spec: `docs/superpowers/specs/2026-04-27-v5.1-trust-spine-design.md`

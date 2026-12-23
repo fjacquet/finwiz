@@ -127,7 +127,7 @@ Your portfolio holdings should be stored in CSV files:
 
 - **ETFs**: `data/etf.csv`
 - **Stocks**: `data/stock.csv`
-- **Crypto**: `data/crypto.csv` (if applicable)
+- **Crypto**: `data/crypto.csv` (keep the header line alone if you own none; a missing file stops the run)
 
 Example CSV format:
 
