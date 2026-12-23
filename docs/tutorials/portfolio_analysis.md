@@ -144,8 +144,8 @@ Le tableau des positions est ouvert par défaut. Les lignes détenues (avec une
 quantité dans le CSV) sont en gras ; les autres sont des valeurs suivies.
 `Δ Objectif` et `Δ Protection` donnent l’écart entre le seuil et le cours, en
 pourcentage du cours : `+4,37 %` place l’objectif 4,37 % au-dessus, `−0,83 %`
-place la protection 0,83 % en dessous. Un écart minuscule signale un seuil
-technique très serré, pas une opportunité. La date des cours figure dans la
+place la protection 0,83 % en dessous. La protection est un seuil de revue, placé
+hors du bruit quotidien : la franchir invite à relire le dossier, pas à vendre. La date des cours figure dans la
 phrase d’introduction.
 Chaque titre noté renvoie à sa page détaillée
 (`output/<classe>/<TICKER>_report.html`) ; une ligne en attente n’a pas de lien.
@@ -549,7 +549,7 @@ For each action:
 
 1. **Check current prices** against buy/sell targets
 2. **Set limit orders** at recommended price levels
-3. **Set stop-losses** for risk management
+3. **Review a holding** when it crosses its protection level; do not place that level as a stop-loss
 4. **Document trades** for tax records
 
 #### 4. Monitor and Adjust
@@ -661,7 +661,8 @@ Use the analysis to inform your decisions, not dictate them.
 
 The target is a scenario. Assess accuracy using dated forecasts, actual
 prices over the stated horizon and a comparable total-return benchmark.
-The technical protection level is a prompt to review the holding.
+The technical protection level is a prompt to review the holding, never a
+stop-loss order: see ADR-016 for the measurements behind that.
 
 ## Next Steps
 

@@ -25,7 +25,6 @@ from finwiz.schemas.hybrid_analysis.qualitative import (
     FundamentalContextInsights,
     InvestmentSynthesis,
     QualitativeInsights,
-    ScenarioProbabilities,
     SecAnalysisInsights,
     TechnicalStrategyInsights,
 )
@@ -304,7 +303,6 @@ def create_python_only_qualitative(quantitative: QuantitativeAnalysis) -> Qualit
                 "Technical indicators show weakening momentum. "
                 "Risk metrics exceed acceptable thresholds."
             ),
-            scenario_probabilities=ScenarioProbabilities(bull=0.33, base=0.34, bear=0.33),
             final_recommendation=cast(Literal["BUY", "HOLD", "SELL"], quantitative.preliminary_recommendation),
             recommendation_confidence="LOW",  # Low confidence without AI analysis
             action_plan=ActionPlan(

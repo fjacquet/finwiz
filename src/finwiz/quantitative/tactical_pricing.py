@@ -1,15 +1,15 @@
 # src/finwiz/quantitative/tactical_pricing.py
-"""Tactical (3-6 month) price targets and sell-level floors per holding.
+"""Tactical (3-6 month) upside scenario and review level per holding.
 
 Thin orchestration over existing primitives:
 - ``calculate_support_resistance_targets`` for technical levels.
-- A close-only ATR proxy for volatility-adjusted floor.
+- A close-only ATR proxy to keep the review level outside daily noise.
 - Log-return drift over the trailing window for forward projection.
 
 Returns a :class:`PriceTargets` Pydantic model already wired into
 ``HoldingDecision``. AI-Minimalism (ADR-003) preserved — pure Python.
 
-See ADR-011 for the full design rationale.
+Neither number is an order to place: see ADR-016, which replaces ADR-011.
 """
 
 from __future__ import annotations
@@ -30,6 +30,10 @@ logger = logging.getLogger(__name__)
 # Drift caps — keep upside projections tied to plausibility.
 _DRIFT_CAP_STOCK_ETF = 0.25
 _DRIFT_CAP_CRYPTO = 0.40
+
+# Average daily moves between the price and the review level. At 2 the level was hit
+# within 20 trading days in 57 % of windows (10 tickers, 5 years); at 6, in 21 %.
+_REVIEW_MOVES = 6.0
 
 # Minimum history before any computation is meaningful.
 _MIN_HISTORY_DAYS = 60
@@ -104,7 +108,7 @@ def compute_tactical_pricing(
     horizon_months: int = 4,
     currency: str = "USD",
 ) -> PriceTargets | None:
-    """Compute a 3-6 month tactical target and a stop-loss floor.
+    """Compute a 3-6 month upside scenario and a level that calls for a review.
 
     Returns ``None`` when input is unusable:
     - fewer than 60 trading days of history
@@ -161,24 +165,17 @@ def compute_tactical_pricing(
         target = float(min(target, current_price * (1.0 + cap)))
         target_method = "max(résistance technique, dérive projetée)"
 
-    # ---- sell-level: max(support, current - 2*ATR) ----
+    # ---- review level: the wider of support and six average daily moves ----
+    # sell_target_primary keeps its schema name; ADR-016 says what it means.
     atr = _atr(clean)
-    if not np.isfinite(atr) or atr == 0.0:
-        atr_floor = current_price * 0.85
-    else:
-        atr_floor = current_price - 2.0 * atr
-
-    sell_level = float(max(support, atr_floor))
-    if sell_level >= current_price:
-        sell_level = atr_floor
-    if not np.isfinite(sell_level) or sell_level <= 0:
-        sell_level = current_price * 0.85
+    noise_floor = current_price - _REVIEW_MOVES * atr if np.isfinite(atr) and atr > 0.0 else current_price * 0.85
+    review_level = float(max(min(support, noise_floor), current_price * (1.0 - cap)))
 
     confidence = _confidence(clean, target, drift_target_capped, current_price)
     confidence_fr = {"high": "élevée", "medium": "moyenne", "low": "faible"}[confidence]
 
-    buy_rationale = f"Objectif: {target_method} sur {horizon_months} mois — confiance {confidence_fr}."
-    sell_rationale = f"Plancher: max(support technique, prix − 2×ATR) — confiance {confidence_fr}."
+    buy_rationale = f"Scénario haussier, pas une prévision: {target_method} sur {horizon_months} mois — confiance {confidence_fr}."
+    sell_rationale = "Seuil de revue, pas un ordre de vente: le plus bas du support technique et du cours moins 6 variations quotidiennes moyennes."
 
     return PriceTargets(
         current_price=current_price,
@@ -187,9 +184,9 @@ def compute_tactical_pricing(
         buy_target_primary=target,
         buy_target_secondary=None,
         buy_rationale=buy_rationale,
-        sell_target_primary=sell_level,
+        sell_target_primary=review_level,
         sell_target_secondary=None,
-        stop_loss_level=sell_level,
+        stop_loss_level=review_level,
         sell_rationale=sell_rationale,
         calculation_method="tactical_pricing/support_resistance+drift+atr",
         confidence_level={"high": 0.8, "medium": 0.6, "low": 0.4}[confidence],

@@ -52,18 +52,19 @@ class TestStockTactical:
         assert result.buy_target_primary is not None
         assert result.buy_target_primary <= 100.0 * 1.25 + 1e-6
 
-    def test_sell_level_uses_higher_of_support_or_atr_floor(self) -> None:
-        prices = _series([100.0, 99.0, 101.0, 100.5, 99.5, 100.2, 100.8] * 30)
-        result = compute_tactical_pricing(
-            ticker="STABLE",
-            asset_class="stock",
-            price_history=prices,
-            current_price=100.8,
-        )
-        assert result is not None
-        assert result.sell_target_primary is not None
-        assert result.sell_target_primary >= 95.0
-        assert result.sell_target_primary <= 100.8
+    @pytest.mark.parametrize("daily_noise", [0.005, 0.012, 0.03])
+    def test_review_level_stays_outside_daily_noise(self, daily_noise) -> None:
+        """The nearest support is often a hair below the price; it used to win and be hit within days."""
+        rng = np.random.default_rng(seed=1)
+        prices = _series((100.0 * np.exp(np.cumsum(rng.normal(0.0, daily_noise, 250)))).tolist())
+        current = float(prices.iloc[-1])
+        result = compute_tactical_pricing(ticker="X", asset_class="stock", price_history=prices, current_price=current)
+
+        average_move = float(prices.diff().abs().tail(14).mean())
+        assert result is not None and result.sell_target_primary is not None
+        assert current - result.sell_target_primary >= min(6 * average_move, 0.25 * current) - 1e-6
+        assert result.sell_target_primary >= 0.75 * current - 1e-6
+        assert "pas un ordre de vente" in (result.sell_rationale or "")
 
 
 class TestETFTactical:
@@ -76,7 +77,7 @@ class TestETFTactical:
             current_price=60.0,
         )
         assert result is not None
-        assert result.buy_rationale.lower().startswith("objectif")
+        assert result.buy_rationale.lower().startswith("scénario haussier")
 
     def test_etf_uses_same_25pct_cap(self) -> None:
         prices = _series(list(np.linspace(10.0, 100.0, 250)))

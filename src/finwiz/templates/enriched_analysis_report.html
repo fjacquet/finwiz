@@ -1099,6 +1099,11 @@
             <h2>🎯 Analyse de Scénarios</h2>
 
             {% if investment_synthesis and (investment_synthesis.bull_case or investment_synthesis.base_case or investment_synthesis.bear_case) %}
+            {% if investment_synthesis.scenario_probabilities %}
+            <p class="scenario-source"><small>Pourcentages tirés des prix d'options à environ 3 mois : cours au-dessus de +20 % (haussier) ou au-dessous de −15 % (baissier). Ce sont des cotes de marché, pas une prévision.</small></p>
+            {% else %}
+            <p class="scenario-source"><small>Pas de pourcentages : aucune option cotée exploitable pour ce titre.</small></p>
+            {% endif %}
             <div class="scenario-grid">
                 <div class="scenario-card bull">
                     <h3>🚀 Scénario Haussier</h3>

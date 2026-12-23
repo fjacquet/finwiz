@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Missing data is no longer replaced by invented numbers, for any asset class (ADR-014 extended). Sector averages, neutral ETF scores and neutral RSI/MACD are gone; what is missing is left out of the grade and named on the page, in the JSON and in the AI prompt. **Grades change**, mostly for cheap ETFs without a tracking error (up) and for companies with incomplete figures.
+- The protection level is a review level, placed six average daily moves away instead of the nearest support or 2 × ATR, which was hit within 20 trading days 70 % of the time. ADR-016 replaces ADR-011 and its advice to place broker orders.
+- Scenario percentages come from option prices (45 to 180 days) and are labelled as such, or are not shown. AI guesses and the score-based formula no longer fill the same bar.
 - A stock for which no source returns any company figure is not graded. The per-source timeout goes from 3 to 15 seconds: under parallel load Yahoo often needed more, and each miss had silently become a sector average.
 - A single implausible figure no longer discards a source's whole record.
 

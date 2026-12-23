@@ -45,22 +45,6 @@ def _synthesize_recommendation(quant: QuantitativeAnalysis, qual: QualitativeIns
     return python_rec, conflict
 
 
-def _compute_scenario_probabilities(quant: QuantitativeAnalysis) -> ScenarioProbabilities:
-    """Derive scenario probabilities from Python quantitative scores. $0, deterministic.
-
-    Combines composite_score (0.0-1.0) and normalised risk_score:
-      signal=0.0 (worst)  → bull=0.10, base=0.30, bear=0.60
-      signal=0.5 (median) → bull≈0.33, base≈0.32, bear=0.35
-      signal=1.0 (best)   → bull=0.55, base=0.35, bear=0.10
-    """
-    risk_normalized = quant.risk_score  # scorer emits 0-1, higher = safer; signal wants favourability
-    signal = 0.7 * quant.composite_score + 0.3 * risk_normalized
-    bull = round(0.10 + 0.45 * signal, 2)
-    bear = round(0.60 - 0.50 * signal, 2)
-    base = round(1.0 - bull - bear, 2)
-    return ScenarioProbabilities(bull=bull, base=base, bear=bear)
-
-
 def _apply_strategic_recompute(result: DeepAnalysisResult, enriched: EnrichedAnalysis) -> DeepAnalysisResult:
     """Re-derive composite/grade/recommendation using the AI-rated strategic score.
 
@@ -140,15 +124,9 @@ def _synthesize_inner(
     # Python wins on recommendation conflicts
     final_rec, recommendation_conflict = _synthesize_recommendation(quant, qual)
 
-    # Priority: options-implied > AI probs > Python formula (AI probs are uncalibrated)
-    if options_probs is not None:
-        final_probs = options_probs
-        logger.info(f"Options-implied scenario probabilities used for {ctx.ticker}")
-    elif qual.investment_synthesis and qual.investment_synthesis.scenario_probabilities is not None:
-        final_probs = qual.investment_synthesis.scenario_probabilities
-    else:
-        final_probs = _compute_scenario_probabilities(quant)
-        logger.info(f"Scenario probabilities computed from Python scores for {ctx.ticker} (no options data)")
+    # Option prices or nothing: an AI guess and a hand-made formula used to fill the
+    # same bar, and no reader could tell them from the market's odds (ADR-008).
+    final_probs = options_probs
 
     # Lazy Python fallback — computed once, shared across all empty-section checks
     _py_qual: QualitativeInsights | None = None

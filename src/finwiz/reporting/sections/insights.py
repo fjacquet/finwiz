@@ -61,7 +61,8 @@ def _scenario_bar(probs: dict[str, Any] | None) -> str:
         f'<div title="Baissier {bear_pct:.0f}%" style="width:{bear_pct:.1f}%;background:#ef4444"></div>'
         "</div>"
         '<div class="small muted">'
-        f"Haussier {bull_pct:.0f}% · Neutre {base_pct:.0f}% · Baissier {bear_pct:.0f}%"
+        f"Haussier (+20 %) {bull_pct:.0f}% · Neutre {base_pct:.0f}% · Baissier (−15 %) {bear_pct:.0f}% "
+        "— cotes implicites des options à environ 3 mois, pas une prévision"
         "</div>"
     )
 

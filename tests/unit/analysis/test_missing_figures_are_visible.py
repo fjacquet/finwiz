@@ -20,6 +20,7 @@ from finwiz.analysis.stages.synthesize import _apply_strategic_recompute, synthe
 from finwiz.data.data_source_orchestrator import OrchestrationResult
 from finwiz.orchestrators.deep_analysis_data_collector import DeepAnalysisDataCollector
 from finwiz.reporting.enriched_analysis_report_generator import generate_enriched_analysis_report
+from finwiz.schemas.hybrid_analysis.qualitative import ScenarioProbabilities
 
 TASKS = Path(finwiz.__file__).parent / "crews/deep_analysis/config/tasks.yaml"
 
@@ -94,3 +95,18 @@ def test_headline_and_verdict_agree_after_the_grade_changes(analysed):
     for shown in (headline, verdict):
         assert f"Grade {enriched.final_grade}" in shown
         assert enriched.final_recommendation in shown
+
+
+def test_odds_come_from_options_or_are_not_shown(analysed):
+    """An AI guess and a formula used to fill the same bar as real option odds."""
+    ctx, _, _, quant = analysed
+    ai = _create_python_qualitative(ctx, quant)
+    guess = ScenarioProbabilities(bull=0.9, base=0.05, bear=0.05)
+    ai = ai.model_copy(update={"investment_synthesis": ai.investment_synthesis.model_copy(update={"scenario_probabilities": guess})})
+
+    without = generate_enriched_analysis_report(synthesize_enriched_analysis(ctx, quant, ai))
+    assert 'class="probability"' not in without and "aucune option cotée" in without
+
+    market = ScenarioProbabilities(bull=0.14, base=0.67, bear=0.19)
+    with_options = generate_enriched_analysis_report(synthesize_enriched_analysis(ctx, quant, ai, options_probs=market))
+    assert "14%" in with_options and "environ 3 mois" in with_options and "pas une prévision" in with_options

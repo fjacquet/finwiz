@@ -43,7 +43,6 @@ from finwiz.analysis.stages.synthesize import (  # noqa: F401
     _apply_strategic_recompute,
     _bs_nd2,
     _compute_options_probabilities,
-    _compute_scenario_probabilities,
     _synthesize_recommendation,
     synthesize_enriched_analysis,
 )

@@ -17,7 +17,6 @@ from finwiz.schemas.hybrid_analysis.qualitative import (
     ContextualRiskInsights,
     FundamentalContextInsights,
     InvestmentSynthesis,
-    ScenarioProbabilities,
     SecAnalysisInsights,
     TechnicalStrategyInsights,
 )
@@ -139,14 +138,6 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
         f"Risque de drawdown supérieur à {max_drawdown}."
     )
 
-    # Scenario probabilities based on score
-    if score >= 0.7:
-        probs = ScenarioProbabilities(bull=0.40, base=0.45, bear=0.15)
-    elif score >= 0.5:
-        probs = ScenarioProbabilities(bull=0.25, base=0.50, bear=0.25)
-    else:
-        probs = ScenarioProbabilities(bull=0.15, base=0.45, bear=0.40)
-
     return QualitativeInsights(
         sec_insights=SecAnalysisInsights(
             business_model=business_model,
@@ -178,7 +169,6 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
             bull_case=bull_case,
             base_case=base_case,
             bear_case=bear_case,
-            scenario_probabilities=probs,
             final_recommendation=cast(Literal["BUY", "HOLD", "SELL"], rec),
             recommendation_confidence="MEDIUM",
             action_plan=ActionPlan(
@@ -237,7 +227,6 @@ def _create_fallback_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalys
             bull_case="Analyse qualitative IA indisponible — proxy quantitatif Python utilisé.",
             base_case="Analyse qualitative IA indisponible — proxy quantitatif Python utilisé.",
             bear_case="Analyse qualitative IA indisponible — proxy quantitatif Python utilisé.",
-            scenario_probabilities=ScenarioProbabilities(bull=0.0, base=1.0, bear=0.0),
             final_recommendation=cast(Literal["BUY", "HOLD", "SELL"], quant.preliminary_recommendation),
             recommendation_confidence="LOW",
             action_plan=ActionPlan(

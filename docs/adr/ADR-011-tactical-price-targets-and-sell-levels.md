@@ -1,6 +1,6 @@
 # ADR-011: Tactical Price Targets and Sell-Level Floors per Holding
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-016](ADR-016-review-level-not-stop-loss.md) (2026-12-23). Do not place orders from these levels.
 - **Date:** 2026-04-30
 - **Deciders:** FinWiz Core Team
 

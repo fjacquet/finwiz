@@ -418,7 +418,8 @@ class DeepAnalysisDataCollector:
             target = datetime.now() + timedelta(days=90)
             expiry = min(expirations, key=lambda d: abs(datetime.strptime(d, "%Y-%m-%d") - target))
             T = (datetime.strptime(expiry, "%Y-%m-%d") - datetime.now()).days / 365.0
-            if T <= 0:
+            # The report says "about 3 months": an expiry far from that would be mislabelled.
+            if not 45 / 365.0 <= T <= 180 / 365.0:
                 return
 
             chain = tk.option_chain(expiry)
