@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- `PortfolioDeepAnalyzer` and `analyze_portfolio_with_python` (`scoring/portfolio_deep_analyzer.py`): no caller since the demo scripts went in #64.
+
 ### Fixed
 
 - A holdings CSV that is missing, unreadable, without a `Ticker` column, or that holds an unreadable quantity (`1'000`, `1,5`) now stops the run with the file and every bad line named (exit 2), before any paid call. It used to shrink the portfolio silently. If you own no crypto, keep a file with only its header.

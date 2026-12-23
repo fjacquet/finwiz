@@ -643,8 +643,8 @@ class DeepAnalysisReportGenerator:
 ```
 
 There is no crew-name-based template dispatch any more — one class, one
-template. (This class is a secondary report path, used by
-`scoring/portfolio_deep_analyzer.py`; the report `ReportingOrchestrator.report()`
+template. (This class has no caller in `src/` since `portfolio_deep_analyzer`
+was removed; the report `ReportingOrchestrator.report()`
 actually writes per holding goes through `EnrichedAnalysisReportGenerator`
 instead — see "Clean Separation" above.)
 

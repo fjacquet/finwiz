@@ -31,20 +31,6 @@ class DeepAnalysisScorer:
         return 0.40 * fundamental + 0.30 * technical + 0.30 * risk
 ```
 
-### Portfolio Analyzer
-
-```python
-# src/finwiz/scoring/portfolio_deep_analyzer.py
-class PortfolioDeepAnalyzer:
-    """Concurrent portfolio analysis using Python scoring."""
-
-    def analyze_portfolio_holdings(self, portfolio: Portfolio) -> dict:
-        """Analyze all holdings concurrently with Python scoring."""
-        # Process holdings in parallel for maximum performance
-        # Export JSON files to proper output directories
-        # Update portfolio with analysis results
-```
-
 ### Report Generator
 
 ```python
@@ -230,29 +216,11 @@ graph TB
 
 ### Performance Optimization
 
-#### Sequential Processing
+#### Where the parallelism is
 
-`analyze_portfolio_holdings` iterates holdings in a plain `for` loop. There is
-no ThreadPoolExecutor — `portfolio_deep_analyzer.py` never imports
-`concurrent.futures`, and nothing under `src/finwiz/scoring/` does. Scoring is
-pure Python arithmetic on already-collected data, so it is fast enough
-sequentially; the parallelism in this pipeline is at the deep-analysis
+Nothing under `src/finwiz/scoring/` uses threads. Scoring is pure Python
+arithmetic on already-collected data; the parallelism is at the deep-analysis
 orchestrator level, where each holding gets its own thread and event loop.
-
-```python
-def analyze_portfolio_holdings(self, holdings: list[HoldingDecision]) -> dict:
-    """Analyze holdings sequentially."""
-    results = {}
-    for holding in holdings:
-        try:
-            data = self._extract_holding_data(holding)
-            results[holding.ticker] = self._analyze_single_holding(data)
-        except Exception as e:
-            logger.error(f"Analysis failed for {holding.ticker}: {e}")
-            results[holding.ticker] = self._create_error_result(holding.ticker, str(e))
-
-    return results
-```
 
 #### Memory Management
 
