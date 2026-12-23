@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-23
+
 ### Removed
 
 - **CrewAI is no longer used to run FinWiz.** The deep-analysis crew (one agent, one task, no tool) is one direct OpenRouter call, and the flow is a plain class. `crewai flow kickoff`, `run_crew` and `plot` are gone: use `uv run kickoff`, whose exit code is the run gate's. Every LLM call goes through OpenRouter, so `OPENROUTER_API_KEY` is required; `OPENAI_API_KEY` and `SERPER_API_KEY` no longer are. Costs are the provider's exact figures, not estimates. See ADR-017.
