@@ -42,7 +42,7 @@ class TestOrchestratorIntegration:
         orchestrator.adapters = [mock_adapter]
 
         # Act
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
         # Assert
         assert result.ticker == "AAPL"
@@ -87,16 +87,14 @@ class TestOrchestratorIntegration:
         orchestrator.adapters = [mock_adapter]
 
         # Act
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
         # Assert
         assert result.return_on_equity == approx(0.25)
         assert result.revenue_growth == approx(0.15)
-        # Fallback should fill missing fields
-        assert result.debt_to_equity is not None  # Filled by industry averages
-        assert result.profit_margin is not None  # Filled by industry averages
-        assert result.used_fallback is True
-        assert result.confidence < 0.9  # Lower confidence due to fallback
+        assert result.debt_to_equity is None
+        assert result.profit_margin is None
+        assert result.confidence < 0.9  # half the fields are missing
 
     @pytest.mark.asyncio
     async def test_should_track_data_lineage_in_integration(self, mocker):
@@ -130,7 +128,7 @@ class TestOrchestratorIntegration:
         orchestrator.adapters = [mock_adapter]
 
         # Act
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
         # Assert - verify lineage tracking
         lineage_dict = result.lineage.to_dict()

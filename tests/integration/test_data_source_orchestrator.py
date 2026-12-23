@@ -44,7 +44,7 @@ class TestDataSourceOrchestratorIntegration:
 
         # Act
         start_time = time.time()
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
         duration = time.time() - start_time
 
         # Assert - Basic data completeness
@@ -64,14 +64,13 @@ class TestDataSourceOrchestratorIntegration:
 
         # Assert - Lineage tracking
         lineage_dict = result.lineage.to_dict()
-        assert lineage_dict["return_on_equity"] in ["YFinance", "AlphaVantage", "IndustryAverages"]
+        assert lineage_dict["return_on_equity"] in ["YFinance", "AlphaVantage", "Tiingo", "EOD"]
 
         # Log results for debugging
         print(f"\n✓ AAPL data acquired in {duration:.2f}s")
         print(f"  Sources attempted: {result.sources_attempted}")
         print(f"  Sources succeeded: {result.sources_succeeded}")
         print(f"  Confidence: {result.confidence:.2f}")
-        print(f"  Used fallback: {result.used_fallback}")
 
     @pytest.mark.asyncio
     async def test_problematic_ticker_dell(self):
@@ -79,7 +78,7 @@ class TestDataSourceOrchestratorIntegration:
         Test handling of problematic ticker DELL.
 
         DELL is known to have data quality issues across multiple sources.
-        Verifies graceful degradation and fallback to industry averages.
+        Yahoo gives neither ROE nor debt/equity when equity is negative; they must stay None.
 
         Requirements: 11.4
         """
@@ -91,20 +90,14 @@ class TestDataSourceOrchestratorIntegration:
         )
 
         # Act
-        result = await orchestrator.get_fundamental_data("DELL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("DELL")
 
-        # Assert - Should complete even with problematic ticker
         assert result.ticker == "DELL"
-        assert result.is_complete(), "Should have complete data via fallbacks"
-
-        # Assert - Likely used fallback for some/all fields
-        if result.used_fallback:
-            assert result.confidence < 1.0
-            assert "IndustryAverages" in result.sources_succeeded
+        for field, source in result.lineage.to_dict().items():
+            assert (getattr(result, field) is None) == (source is None), f"{field} has a value without a source, or the reverse"
 
         # Log results
         print(f"\n✓ DELL data acquired with confidence: {result.confidence:.2f}")
-        print(f"  Used fallback: {result.used_fallback}")
         print(f"  Sources: {result.sources_succeeded}")
 
     @pytest.mark.asyncio
@@ -127,7 +120,7 @@ class TestDataSourceOrchestratorIntegration:
         )
 
         # Act - Test with a Japanese stock (Toyota)
-        result = await orchestrator.get_fundamental_data("7203.T", sector="Auto Manufacturers")
+        result = await orchestrator.get_fundamental_data("7203.T")
 
         # Assert
         assert result.ticker == "7203.T"
@@ -167,7 +160,7 @@ class TestDataSourceOrchestratorIntegration:
 
         start_time = time.time()
         for ticker in tickers:
-            result = await orchestrator.get_fundamental_data(ticker, sector="Technology")
+            result = await orchestrator.get_fundamental_data(ticker)
             results.append(result)
         duration = time.time() - start_time
 
@@ -202,7 +195,7 @@ class TestDataSourceOrchestratorIntegration:
         )
 
         # Act
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
         # Assert - Validation rules enforced
         if result.return_on_equity is not None:
@@ -248,21 +241,10 @@ class TestDataSourceOrchestratorIntegration:
         )
 
         # Act
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
-        # Assert the ordering this test is named for, not mere membership.
-        # The previous assertions named the sources "YFinance" and
-        # "Industry Average"; the orchestrator emits adapter.source_name
-        # ("yfinance") and the literal "IndustryAverages". Neither string could
-        # ever match, so the first assertion passed only via its `or` and the
-        # fallback branch below was unreachable.
         assert result.sources_attempted, "no source was even attempted"
         assert result.sources_attempted[0] == "yfinance", f"yfinance heads the waterfall, got {result.sources_attempted}"
-
-        if result.used_fallback:
-            assert result.sources_attempted[-1] == "IndustryAverages", "industry averages are the last resort, not an earlier rung"
-            lineage = result.lineage.to_dict()
-            assert any(v == "IndustryAverages" for v in lineage.values()), "fallback claimed, but no field is attributed to it"
 
         print("\n✓ Waterfall strategy verified")
         print(f"  Attempt order: {result.sources_attempted}")
@@ -293,13 +275,13 @@ class TestDataSourceOrchestratorIntegration:
         start_sequential = time.time()
         sequential_results = []
         for ticker in tickers:
-            result = await orchestrator.get_fundamental_data(ticker, sector="Technology")
+            result = await orchestrator.get_fundamental_data(ticker)
             sequential_results.append(result)
         sequential_duration = time.time() - start_sequential
 
         # Act - Concurrent
         start_concurrent = time.time()
-        tasks = [orchestrator.get_fundamental_data(ticker, sector="Technology") for ticker in tickers]
+        tasks = [orchestrator.get_fundamental_data(ticker) for ticker in tickers]
         concurrent_results = await asyncio.gather(*tasks)
         concurrent_duration = time.time() - start_concurrent
 

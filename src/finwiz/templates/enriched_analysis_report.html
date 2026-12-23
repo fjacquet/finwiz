@@ -801,6 +801,11 @@
                 </div>
             </div>
 
+            {% if missing_fields %}
+            <p class="missing-data"><strong>Données manquantes, non estimées et exclues de la note :</strong>
+                {% for field in missing_fields %}{{ METRIC_GLOSSARY.get(field, {'name': field|replace('_', ' ')}).name }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+            {% endif %}
+
             <h3>💰 Métriques Fondamentales</h3>
             <table>
                 <thead>

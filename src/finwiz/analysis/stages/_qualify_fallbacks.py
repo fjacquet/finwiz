@@ -28,6 +28,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _shown(metrics: dict[str, float], key: str, spec: str) -> str:
+    """Format a measured value, or say that there is none; never a stand-in number."""
+    return format(metrics[key], spec) if key in metrics else "indisponible"
+
+
 def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis) -> QualitativeInsights:
     """Generate qualitative insights using Python templates (no AI).
 
@@ -57,15 +62,15 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
 
     # Build business model from metrics
     fund_metrics = quant.fundamental_metrics
-    roe = fund_metrics.get("roe", 0)
-    debt_ratio = fund_metrics.get("debt_to_equity", 0)
-    revenue_growth = fund_metrics.get("revenue_growth", 0)
+    roe = _shown(fund_metrics, "roe", ".1%")
+    debt_ratio = _shown(fund_metrics, "debt_to_equity", ".2f")
+    revenue_growth = _shown(fund_metrics, "revenue_growth", ".1%")
 
     business_model = (
         f"{ticker} présente un profil fondamental avec un score de {fund_score_str}. "
-        f"Le rendement sur capitaux propres (ROE) est de {roe:.1%}, "
-        f"avec un ratio dette/capitaux propres de {debt_ratio:.2f}. "
-        f"La croissance des revenus est de {revenue_growth:.1%}. "
+        f"Le rendement sur capitaux propres (ROE) est de {roe}, "
+        f"avec un ratio dette/capitaux propres de {debt_ratio}. "
+        f"La croissance des revenus est de {revenue_growth}. "
         f"Ces métriques suggèrent un modèle d'affaires {'solide' if fund_score_cmp >= 0.6 else 'modéré' if fund_score_cmp >= 0.4 else 'à surveiller'}. "
         f"{rationale} "
         f"L'analyse quantitative Python a attribué la note {grade} avec un score composite de {score:.2f}."
@@ -73,13 +78,16 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
 
     # Build technical analysis from indicators
     tech_indicators = quant.technical_indicators
-    rsi = tech_indicators.get("rsi", 50)
-    macd = tech_indicators.get("macd", 0)
+    rsi = _shown(tech_indicators, "rsi", ".1f")
+    macd = _shown(tech_indicators, "macd", ".3f")
+    rsi_value, macd_value = tech_indicators.get("rsi"), tech_indicators.get("macd")
+    rsi_label = "" if rsi_value is None else f" ({'suracheté' if rsi_value > 70 else 'survendu' if rsi_value < 30 else 'neutre'})"
+    macd_label = "" if macd_value is None else f" ({'signal haussier' if macd_value > 0 else 'signal baissier'})"
 
     support_resistance = (
         f"Analyse technique avec score {tech_score:.2f}. "
-        f"RSI actuel: {rsi:.1f} ({'suracheté' if rsi > 70 else 'survendu' if rsi < 30 else 'neutre'}). "
-        f"MACD: {macd:.3f} ({'signal haussier' if macd > 0 else 'signal baissier'}). "
+        f"RSI actuel: {rsi}{rsi_label}. "
+        f"MACD: {macd}{macd_label}. "
         f"Les niveaux de support et résistance sont déterminés par l'analyse des moyennes mobiles."
     )
 
@@ -93,17 +101,18 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
 
     # Build investment thesis
     risk_metrics = quant.risk_metrics
-    volatility = risk_metrics.get("volatility", 0)
-    beta = risk_metrics.get("beta", 1)
-    max_drawdown = risk_metrics.get("max_drawdown", 0)
+    volatility = _shown(risk_metrics, "volatility", ".1%")
+    beta = _shown(risk_metrics, "beta", ".2f")
+    max_drawdown = _shown(risk_metrics, "max_drawdown", ".1%")
+    drawdown_trigger = [f"Drawdown > {abs(risk_metrics['max_drawdown']) * 1.5:.1%}"] if "max_drawdown" in risk_metrics else []
 
     investment_thesis = (
         f"Analyse quantitative complète pour {ticker} ({ctx.asset_class}). "
         f"Note finale: {grade} avec score composite {score:.2f}. "
         f"Recommandation Python: {rec}. "
-        f"Score fondamental: {fund_score_str} - ROE {roe:.1%}, ratio dette {debt_ratio:.2f}, croissance {revenue_growth:.1%}. "
-        f"Score technique: {tech_score:.2f} - RSI {rsi:.1f}, MACD {macd:.3f}. "
-        f"Score risque: {risk_score:.2f} - Volatilité {volatility:.1%}, Beta {beta:.2f}, Drawdown max {max_drawdown:.1%}. "
+        f"Score fondamental: {fund_score_str} - ROE {roe}, ratio dette {debt_ratio}, croissance {revenue_growth}. "
+        f"Score technique: {tech_score:.2f} - RSI {rsi}, MACD {macd}. "
+        f"Score risque: {risk_score:.2f} - Volatilité {volatility}, Beta {beta}, Drawdown max {max_drawdown}. "
         f"Justification: {rationale} "
         f"Cette analyse est générée en mode MAXIMUM_SPEED sans appel AI pour optimiser les performances. "
         f"Pour une analyse qualitative approfondie avec contexte sectoriel et analyse des filings SEC, "
@@ -126,8 +135,8 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
     bear_case = (
         f"Scénario baissier: Détérioration des fondamentaux en dessous du score {fund_score_str}, "
         f"signaux techniques négatifs avec RSI < 30 et MACD négatif, "
-        f"augmentation de la volatilité au-delà de {volatility:.1%}. "
-        f"Risque de drawdown supérieur à {max_drawdown:.1%}."
+        f"augmentation de la volatilité au-delà de {volatility}. "
+        f"Risque de drawdown supérieur à {max_drawdown}."
     )
 
     # Scenario probabilities based on score
@@ -142,17 +151,17 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
         sec_insights=SecAnalysisInsights(
             business_model=business_model,
             competitive_advantages=[f"Score fondamental {fund_score_str}", f"Grade {grade}"],
-            risk_factors=[f"Volatilité {volatility:.1%}", f"Beta {beta:.2f}", f"Drawdown max {max_drawdown:.1%}"],
+            risk_factors=[f"Volatilité {volatility}", f"Beta {beta}", f"Drawdown max {max_drawdown}"],
             strategic_initiatives=["Analyse Python MAXIMUM_SPEED mode"],
         ),
         fundamental_context=FundamentalContextInsights(
             industry_analysis=f"Analyse sectorielle basée sur métriques quantitatives. Score fondamental: {fund_score_str}. {rationale}",
-            growth_drivers=[f"ROE: {roe:.1%}", f"Croissance revenus: {revenue_growth:.1%}"],
+            growth_drivers=[f"ROE: {roe}", f"Croissance revenus: {revenue_growth}"],
             competitive_positioning=f"Position basée sur score {score:.2f} et grade {grade}. {sentiment.capitalize()} par rapport au marché.",
-            management_assessment=f"Évaluation basée sur métriques quantitatives: ratio dette {debt_ratio:.2f}, ROE {roe:.1%}.",
+            management_assessment=f"Évaluation basée sur métriques quantitatives: ratio dette {debt_ratio}, ROE {roe}.",
         ),
         technical_strategy=TechnicalStrategyInsights(
-            chart_patterns=[f"RSI: {rsi:.1f}", f"MACD: {macd:.3f}"],
+            chart_patterns=[f"RSI: {rsi}", f"MACD: {macd}"],
             support_resistance=support_resistance,
             entry_exit_strategy=entry_exit,
             timing_assessment=f"Score technique {tech_score:.2f}. {'Timing favorable' if tech_score >= 0.6 else 'Attendre confirmation'}.",
@@ -161,8 +170,8 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
             regulatory_risks=["Non évalué en mode MAXIMUM_SPEED"],
             geopolitical_risks=["Non évalué en mode MAXIMUM_SPEED"],
             competitive_risks=["Non évalué en mode MAXIMUM_SPEED"],
-            operational_risks=[f"Volatilité: {volatility:.1%}"],
-            stress_scenarios=[f"Drawdown max historique: {max_drawdown:.1%}"],
+            operational_risks=[f"Volatilité: {volatility}"],
+            stress_scenarios=[f"Drawdown max historique: {max_drawdown}"],
         ),
         investment_synthesis=InvestmentSynthesis(
             investment_thesis=investment_thesis,
@@ -175,7 +184,7 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
             action_plan=ActionPlan(
                 immediate_actions=[f"Suivre recommandation {rec}", "Surveiller indicateurs techniques"],
                 monitoring_points=["RSI", "MACD", "Volatilité"],
-                exit_triggers=[f"Drawdown > {abs(max_drawdown) * 1.5:.1%}", "RSI > 80 ou < 20"],
+                exit_triggers=[*drawdown_trigger, "RSI > 80 ou < 20"],
             ),
         ),
         analysis_timestamp=datetime.now(),

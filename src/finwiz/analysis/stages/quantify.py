@@ -132,7 +132,7 @@ def _result_to_quantitative(result: DeepAnalysisResult, *, price_targets: PriceT
             freshness_score=1.0 if result.data_freshness_hours < 24 else 0.5,
             accuracy_confidence=result.confidence_level,
             source_reliability=0.85,
-            missing_fields=result.warnings if hasattr(result, "warnings") else [],
+            missing_fields=(result.data_quality or {}).get("field_tracking", {}).get("defaulted_fields", []),
         ),
         confidence_level=result.confidence_level,
         python_rationale=result.rationale,

@@ -146,6 +146,7 @@ class TestFinancialCalculations:
             # Optional negative fields
             "profit_margin": -0.10,  # Negative margin
             "earnings_growth": -0.30,  # Declining earnings
+            "rsi": 25.0,
         }
 
         result = scorer.calculate_composite_score("LOSS", "stock", test_data)

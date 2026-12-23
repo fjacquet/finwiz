@@ -45,6 +45,20 @@ Enforce strict separation between deterministic Python work and AI qualitative r
 
 - Python scoring may miss nuanced patterns that AI could catch in edge cases.
 
+## Amendment (2026-12-23)
+
+"AI crews provide qualitative insights only" and "cannot contribute to scoring"
+no longer describe the code:
+
+- The AI rates the strategic analysis (SWOT, Porter) it writes, and that rating
+  is 15 % of the final composite. This is intended: Python counting threats and
+  opportunities would be a poorer judge of their severity.
+- An AI "sell" can confirm a SELL, but only for a holding already in the bottom
+  decile of its class.
+
+Still true: the AI never computes or overwrites a number, and Python combines
+the ratings and makes the decision. See ADR-017.
+
 ## References
 
 - `src/finwiz/analysis/deep_analysis_pipeline.py`

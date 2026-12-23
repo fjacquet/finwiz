@@ -1,0 +1,77 @@
+"""A company figure nobody has must read as missing in the page, the JSON and the AI prompt (ADR-014).
+
+The case is real: with negative equity, Yahoo gives neither ROE nor debt/equity
+(Philip Morris, Dell). Both used to be replaced by healthy sector averages.
+"""
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+import finwiz
+from finwiz.analysis._helpers import _build_crew_inputs
+from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
+from finwiz.analysis.stages._qualify_fallbacks import _create_python_qualitative
+from finwiz.analysis.stages.quantify import calculate_quantitative
+from finwiz.analysis.stages.synthesize import synthesize_enriched_analysis
+from finwiz.data.data_source_orchestrator import OrchestrationResult
+from finwiz.orchestrators.deep_analysis_data_collector import DeepAnalysisDataCollector
+from finwiz.reporting.enriched_analysis_report_generator import generate_enriched_analysis_report
+
+TASKS = Path(finwiz.__file__).parent / "crews/deep_analysis/config/tasks.yaml"
+
+
+@pytest.fixture
+def raw(mocker):
+    """What the real collector hands to scoring, with ticker_info carrying Yahoo's raw percentage."""
+    collector = DeepAnalysisDataCollector(SimpleNamespace(full_date="2026-12-23"))
+    found = OrchestrationResult(ticker="NEG", timestamp=None, revenue_growth=0.055, profit_margin=0.20)
+    mocker.patch.object(collector.data_orchestrator, "get_fundamental_data", new=mocker.AsyncMock(return_value=found))
+    info = {"current_price": 100.0, "currency": "USD", "beta": 0.6, "debt_to_equity": 450.0, "return_on_equity": 2.4}
+    data = collector._collect_stock_data("NEG", {"ticker": "NEG", "asset_class": "stock", "current_price": 100.0, "ticker_info": info})
+    data["quantitative_analysis"] = {"performance_metrics": {"volatility": 0.2, "max_drawdown": -0.1}, "technical_analysis": {"technical_indicators": {"rsi": 55.0}}}
+    return collector.flatten_collected_data(data)
+
+
+@pytest.fixture
+def analysed(raw):
+    ctx = AnalysisContext(ticker="NEG", asset_class="stock", company_name="Negative Equity Inc.")
+    result, quant = calculate_quantitative(ctx, raw)
+    return ctx, raw, result, quant
+
+
+def test_the_raw_percentage_does_not_refill_the_gap(raw):
+    assert raw["debt_to_equity"] is None
+    assert raw["roe"] is None
+
+
+def test_the_holding_is_graded(analysed):
+    _, _, result, _ = analysed
+    assert result.grade != "N/A"
+    assert result.fundamental_details["excluded_components"] == ["roe", "debt_to_equity"]
+
+
+def test_json_and_page_name_the_missing_figures(analysed):
+    ctx, _, _, quant = analysed
+    enriched = synthesize_enriched_analysis(ctx, quant, _create_python_qualitative(ctx, quant))
+
+    assert {"roe", "debt_to_equity"} <= set(json.loads(enriched.model_dump_json())["quantitative"]["data_quality"]["missing_fields"])
+
+    html = generate_enriched_analysis_report(enriched)
+    assert "Données manquantes, non estimées et exclues de la note" in html
+    assert "ROE) est de indisponible" in html
+
+
+def test_the_prompt_names_the_missing_figures(analysed):
+    ctx, raw, _, quant = analysed
+    inputs = _build_crew_inputs(ctx, quant, raw)
+    task = yaml.safe_load(TASKS.read_text(encoding="utf-8"))["deep_qualitative_analysis_task"]["description"]
+
+    prompt = task.format(**inputs)
+
+    assert "never estimate" in prompt
+    assert "roe, debt_to_equity" in prompt
+    assert "roe=" not in prompt

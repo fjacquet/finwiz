@@ -58,6 +58,19 @@ The composite score combines three weighted components:
 Composite Score = (Fundamental × 0.40) + (Technical × 0.30) + (Risk × 0.30)
 ```
 
+#### Missing data
+
+A figure no source provides is left out, and the remaining weights are rescaled
+to 1 (`scoring/components.py`). This holds for company figures, ETF tracking
+error and size, crypto market data, and RSI, trend and MACD. The missing names
+appear in `data_quality.missing_fields`, on the holding's page and in the AI
+prompt. A holding without a price, volatility, beta (stocks) or fee (ETFs), or
+without any technical signal, is not graded.
+
+Limit: when equity is negative, Yahoo gives neither ROE nor debt/equity, so
+the fundamental score rests on growth and margin alone (30 % of its weights).
+Read such a grade with the missing-data line above it.
+
 #### Fundamental Score (40% weight)
 
 Based on financial health metrics:
@@ -171,19 +184,12 @@ def generate_recommendation(self, composite_score: float, grade: str) -> str:
 
 The Python scoring engine integrates with CrewAI Flow through convenience functions:
 
-`scoring/__init__.py` exports exactly three names: `DeepAnalysisScorer`,
-`PortfolioDeepAnalyzer` and `analyze_portfolio_with_python`.
+`scoring/__init__.py` exports one name: `DeepAnalysisScorer`.
 `generate_python_report` is not among them — it lives in
 `finwiz.reporting.python_report_generator`.
 
 ```python
-# src/finwiz/scoring/__init__.py
-def analyze_portfolio_with_python(holdings: list[HoldingDecision], session_id: str) -> dict:
-    """Convenience function for Flow integration."""
-    analyzer = PortfolioDeepAnalyzer()
-    return analyzer.analyze_portfolio_holdings(holdings)
-
-
+# src/finwiz/reporting/python_report_generator.py
 def generate_python_report(analysis_data: dict) -> str:
     """Convenience function for report generation."""
     generator = PythonReportGenerator()
@@ -194,8 +200,7 @@ def generate_python_report(analysis_data: dict) -> str:
 
 ```mermaid
 graph TB
-    A[Portfolio Data] --> B[PortfolioDeepAnalyzer]
-    B --> C[DeepAnalysisScorer]
+    A[Portfolio Data] --> C[DeepAnalysisScorer]
     C --> D[Composite Score Calculation]
     D --> E[Grade Assignment]
     E --> F[Recommendation Generation]
@@ -267,7 +272,6 @@ orchestrator level, where each holding gets its own thread and event loop.
 ### ✅ Completed Components
 
 - **DeepAnalysisScorer**: Complete Python scoring engine
-- **PortfolioDeepAnalyzer**: Sequential portfolio analyzer
 - **PythonReportGenerator**: f-string HTML report generation
 - **Integration Functions**: Flow-compatible convenience functions
 - **Flow Integration**: `FinwizFlow` Phase 3 calls

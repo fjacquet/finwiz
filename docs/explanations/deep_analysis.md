@@ -165,10 +165,10 @@ All metrics undergo validation before scoring:
 
 | Field | Valid Range | Rejection Criteria |
 |-------|-------------|-------------------|
-| ROE | -50% to +200% | Exactly 0.0 or outside range |
+| ROE | -500% to +500% | Outside range: left out of the score |
 | Current Price | >$0 | ≤ $0 |
-| Debt/Equity | 0 to 100 | < 0 or > 100 |
-| Revenue Growth | -95% to +1000% | Outside range or obviously stale |
+| Debt/Equity | 0 to 100 | Outside range: left out of the score |
+| Revenue Growth | -95% to +1000% | Outside range: left out of the score |
 | Volatility | 0% to 500% | < 0 or > 500% |
 | Beta | -5.0 to +10.0 | Outside range |
 

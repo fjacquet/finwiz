@@ -104,6 +104,7 @@ deep_qualitative_analysis_task:
     - Metrics: {fundamental_metrics}
     - Indicators: {technical_indicators}
     - Risk: {risk_metrics}
+    - Missing data (never estimate, say "donnée indisponible"): {missing_metrics}
 
     {retry_guidance}
 

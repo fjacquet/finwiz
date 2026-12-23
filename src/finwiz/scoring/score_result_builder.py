@@ -18,6 +18,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _shown(value: float | None, spec: str) -> str:
+    """Format a measurement, or say that there is none."""
+    return "unavailable" if value is None else format(value, spec)
+
+
 class ScoreResultBuilder:
     """Builds final DeepAnalysisResult with grades and recommendations."""
 
@@ -211,10 +216,10 @@ class ScoreResultBuilder:
         rationale_parts.append(self._get_fundamental_rationale(asset_class, fund_score, fundamental_details))
 
         # Technical analysis summary
-        tech_score = technical_details.get("technical_score", 0.5)
-        rsi = technical_details.get("rsi", 50.0)
-        trend = technical_details.get("trend_direction", "sideways")
-        rationale_parts.append(f"Technical analysis (score: {tech_score:.2f}) indicates {trend} trend with RSI at {rsi:.1f}.")
+        tech_score = _shown(technical_details.get("technical_score"), ".2f")
+        rsi = _shown(technical_details.get("rsi"), ".1f")
+        trend = technical_details.get("trend_direction") or "unavailable"
+        rationale_parts.append(f"Technical analysis (score: {tech_score}) indicates {trend} trend with RSI at {rsi}.")
 
         # Risk assessment summary
         risk_terms = [f"{key}: {risk_details[key]:.1%}" for key in ("volatility", "max_drawdown") if key in risk_details]
@@ -235,18 +240,14 @@ class ScoreResultBuilder:
         """
         score_str = f"{fund_score:.2f}" if fund_score is not None else "unavailable"
         if asset_class == "stock":
-            roe = fundamental_details.get("roe", 0.0)
-            debt_equity = fundamental_details.get("debt_to_equity", 1.0)
-            growth = fundamental_details.get("revenue_growth", 0.0)
-            return f"Fundamental analysis (score: {score_str}) shows ROE of {roe:.1%}, debt-to-equity of {debt_equity:.2f}, and revenue growth of {growth:.1%}."
+            roe = _shown(fundamental_details.get("roe"), ".1%")
+            debt_equity = _shown(fundamental_details.get("debt_to_equity"), ".2f")
+            growth = _shown(fundamental_details.get("revenue_growth"), ".1%")
+            return f"Fundamental analysis (score: {score_str}) shows ROE of {roe}, debt-to-equity of {debt_equity}, and revenue growth of {growth}."
         elif asset_class == "etf":
-            expense = fundamental_details.get("expense_ratio", 1.0)
-            tracking = fundamental_details.get("tracking_error", None)
-            tracking_available = fundamental_details.get("tracking_error_available", False)
-            if tracking_available and tracking is not None:
-                return f"Fundamental analysis (score: {score_str}) shows expense ratio of {expense:.2%} and tracking error of {tracking:.2%}."
-            else:
-                return f"Fundamental analysis (score: {score_str}) shows expense ratio of {expense:.2%}. Note: Tracking error data not available for this ETF."
+            expense = _shown(fundamental_details.get("expense_ratio"), ".2%")
+            tracking = _shown(fundamental_details.get("tracking_error"), ".2%")
+            return f"Fundamental analysis (score: {score_str}) shows expense ratio of {expense} and tracking error of {tracking}."
         elif asset_class == "crypto":
             market_cap = fundamental_details.get("market_cap")
             volume = fundamental_details.get("volume_24h")
@@ -321,14 +322,14 @@ class ScoreResultBuilder:
             return False
 
         # Stock-specific quality checks
-        roe = fundamental_details.get("roe", 0.0)
-        debt_to_equity = fundamental_details.get("debt_to_equity", 999)
-        profit_margin = fundamental_details.get("profit_margin", 0.0)
+        roe = fundamental_details.get("roe")
+        debt_to_equity = fundamental_details.get("debt_to_equity")
+        profit_margin = fundamental_details.get("profit_margin")
 
-        # Quality thresholds
-        has_high_roe = roe >= 0.20
-        has_low_debt = debt_to_equity <= 0.5
-        has_strong_margins = profit_margin >= 0.15
+        # Quality thresholds; a missing figure proves nothing
+        has_high_roe = roe is not None and roe >= 0.20
+        has_low_debt = debt_to_equity is not None and debt_to_equity <= 0.5
+        has_strong_margins = profit_margin is not None and profit_margin >= 0.15
 
         # Need at least 2 out of 3 quality indicators
         quality_indicators = sum([has_high_roe, has_low_debt, has_strong_margins])

@@ -46,7 +46,6 @@ graph TB
 ### Python Scoring Engine (Primary)
 
 - **DeepAnalysisScorer**: Deterministic financial scoring (10-20x faster than AI)
-- **PortfolioDeepAnalyzer**: Sequential portfolio analysis with Python calculations (holdings are processed one at a time in a `for` loop; concurrency across holdings lives in `DeepAnalysisOrchestrator`, not here)
 - **Asset-Specific Analyzers**: Stock, ETF, and Crypto specialized scoring
 - **Performance**: 10-30 seconds per ticker vs 5-10 minutes with AI
 

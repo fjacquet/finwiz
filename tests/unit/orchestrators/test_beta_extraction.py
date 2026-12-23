@@ -223,7 +223,7 @@ class TestBetaExtraction:
     @pytest.mark.parametrize(
         "asset_class,required_fields",
         [
-            ("stock", ["current_price", "roe", "debt_to_equity", "revenue_growth", "volatility", "beta"]),
+            ("stock", ["current_price", "volatility", "beta"]),
             ("etf", ["current_price", "expense_ratio", "volatility"]),
             # C1: market_cap, volume_24h and age_years moved to OPTIONAL_FIELDS —
             # CoinGecko is a single point of failure for market_cap/volume_24h, and

@@ -77,22 +77,19 @@ plus `raw_data` and `warnings`. Confidence outside `0.0-1.0` raises
 
 ## Fallback Strategy
 
-Handled internally, not by a public method. `get_fundamental_data()` runs
-`_orchestrate_data_acquisition()` under a total timeout; if that leaves fields
-missing it calls `_apply_fallback()` (`data_source_orchestrator.py:239`), which
-fills only the still-`None` fields from industry averages for the sector.
+`get_fundamental_data()` tries the adapters in order under a total timeout. Each
+one fills only the fields still missing. An implausible value is discarded field
+by field (`FundamentalData.discard_implausible()`); the rest of the record is kept.
 
-A fallback fill is never silent. It sets `used_fallback`, appends
-`"IndustryAverages"` to `sources_attempted` / `sources_succeeded`, and adds the
-warning `"Used industry averages for missing fields"`. Confidence is then
-scaled by provenance (`_calculate_confidence`, :261):
+A field no source provides stays `None`. It is never replaced by a sector
+average: once it is a number, an average cannot be told apart from a
+measurement. The scorer leaves it out and rescales the weights (ADR-014).
 
 | Source that succeeded | Confidence |
 |---|---|
 | YFinance | 0.95 × completeness |
 | AlphaVantage | 0.85 × completeness |
 | Tiingo / EOD | 0.75 × completeness |
-| industry-average fallback | 0.50 × completeness |
 | nothing | 0.30 × completeness |
 
 ## Environment Variables

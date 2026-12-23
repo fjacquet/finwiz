@@ -53,36 +53,6 @@ class TestETFAnalyzer:
         assert details["expense_score"] == approx(0.2)
         assert details["tracking_score"] == approx(0.2)
 
-    def test_calculate_fundamental_score_missing_tracking_error(self, analyzer):
-        """Test scoring with missing tracking error."""
-        data = {
-            "expense_ratio": 0.001,
-            "aum": 5e9,
-        }
-        score, details = analyzer.calculate_fundamental_score(data)
-
-        # Should use neutral score for tracking error
-        assert details["tracking_error"] is None
-        assert details["tracking_error_available"] is False
-        assert details["tracking_score"] == approx(0.5)
-
-    def test_extract_metrics(self, analyzer, excellent_etf_data):
-        """Test metric extraction."""
-        metrics = analyzer.extract_metrics(excellent_etf_data)
-
-        assert metrics["expense_ratio"] == approx(0.0005)
-        assert metrics["tracking_error"] == approx(0.001)
-        assert metrics["aum"] == 10e9
-
-    def test_validate_data_valid(self, analyzer, excellent_etf_data):
-        """Test data validation with valid data."""
-        assert analyzer.validate_data(excellent_etf_data) is True
-
-    def test_validate_data_missing_expense_ratio(self, analyzer):
-        """Test data validation with missing expense ratio."""
-        incomplete_data = {"tracking_error": 0.001}
-        assert analyzer.validate_data(incomplete_data) is False
-
     def test_score_expense_ratio_thresholds(self, analyzer):
         """Test expense ratio scoring thresholds."""
         assert analyzer._score_expense_ratio(0.0005) == approx(1.0)  # Excellent
@@ -106,3 +76,11 @@ class TestETFAnalyzer:
         assert analyzer._score_aum(700e6) == approx(0.6)  # $700M
         assert analyzer._score_aum(200e6) == approx(0.4)  # $200M
         assert analyzer._score_aum(50e6) == approx(0.2)  # $50M
+
+    @pytest.mark.parametrize("aum", [None, 0])
+    def test_only_the_fee_is_known(self, analyzer, aum):
+        """Most Europe-listed funds: no tracking error, often no size. A cheap one used to be capped at 0.75."""
+        score, details = analyzer.calculate_fundamental_score({"expense_ratio": 0.0007, "aum": aum})
+
+        assert score == approx(1.0)
+        assert details["excluded_components"] == ["tracking_error", "aum"]

@@ -210,6 +210,7 @@ def _build_crew_inputs(
         "fundamental_metrics": _summarize_metrics(quant.fundamental_metrics, max_items=12) or "N/A",
         "technical_indicators": _summarize_metrics(quant.technical_indicators, max_items=10) or "N/A",
         "risk_metrics": _summarize_metrics(quant.risk_metrics, max_items=8) or "N/A",
+        "missing_metrics": ", ".join(quant.data_quality.missing_fields) or "aucune",
         # Truncate rationale to prevent large text fields causing overflow
         "python_rationale": _truncate_text(quant.python_rationale, max_chars=500),
     }

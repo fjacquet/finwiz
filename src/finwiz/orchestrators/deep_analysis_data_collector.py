@@ -44,8 +44,9 @@ class DeepAnalysisDataCollector:
         from finwiz.data.data_source_orchestrator import DataSourceOrchestrator
 
         self.data_orchestrator = DataSourceOrchestrator(
-            total_timeout=10.0,
-            per_source_timeout=3.0,
+            # 3 s per source lost Yahoo for 2 of 7 stocks with four holdings in parallel.
+            total_timeout=30.0,
+            per_source_timeout=15.0,
             enable_validation=True,
         )
 
@@ -251,24 +252,17 @@ class DeepAnalysisDataCollector:
 
         self.logger.info(f"🐍 Using DataSourceOrchestrator for {ticker} fundamental data")
 
-        sector = None
-        if "ticker_info" in collected_data and isinstance(collected_data["ticker_info"], dict):
-            sector = collected_data["ticker_info"].get("sector")
-
         try:
             # Always use asyncio.run() when called from sync context (thread pool)
             # The caller (analyze_single_sync) runs in ThreadPoolExecutor, so no event loop exists
-            orchestration_result = asyncio.run(self.data_orchestrator.get_fundamental_data(ticker, sector))
+            orchestration_result = asyncio.run(self.data_orchestrator.get_fundamental_data(ticker))
 
-            # Extract metrics
-            if orchestration_result.return_on_equity is not None:
-                collected_data["roe"] = orchestration_result.return_on_equity
-            if orchestration_result.debt_to_equity is not None:
-                collected_data["debt_to_equity"] = orchestration_result.debt_to_equity
-            if orchestration_result.revenue_growth is not None:
-                collected_data["revenue_growth"] = orchestration_result.revenue_growth
-            if orchestration_result.profit_margin is not None:
-                collected_data["profit_margin"] = orchestration_result.profit_margin
+            # Write None explicitly. An absent key would be refilled while flattening
+            # from ticker_info, whose raw debt_to_equity is a percentage (450, not 4.5).
+            collected_data["roe"] = orchestration_result.return_on_equity
+            collected_data["debt_to_equity"] = orchestration_result.debt_to_equity
+            collected_data["revenue_growth"] = orchestration_result.revenue_growth
+            collected_data["profit_margin"] = orchestration_result.profit_margin
 
             collected_data["data_lineage"] = orchestration_result.lineage.to_dict()
             collected_data["data_confidence"] = orchestration_result.confidence
