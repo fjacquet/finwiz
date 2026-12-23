@@ -1,6 +1,6 @@
 [project]
 name = "finwiz"
-version = "5.21.0"
+version = "6.0.0"
 description = "Portfolio analysis: Python scores, one LLM call per holding for the qualitative part"
 authors = [{ name = "Frederic Jacquet", email = "fred.jacquet@gmail.com" }]
 license = "MIT"
@@ -33,9 +33,8 @@ dependencies = [
     "pydantic-settings>=2.11.0",
     "pyyaml>=6.0.3",
     "requests>=2.32.5",
-    # Installed without its [crewai] extra (ADR-017). Pinned to the branch commit until
-    # v0.33.0 is tagged; then: @v0.33.0.
-    "crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@794a67be60df44704000001cf1ae95d73c328473",
+    # Installed without its [crewai] extra (ADR-017).
+    "crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@v0.33.0",
 ]
 
 [project.scripts]
