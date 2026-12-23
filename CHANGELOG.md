@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The unused portfolio optimiser and its charts (`quantitative/performance_benchmarks.py`): no production code ever called them. `pyportfolioopt` (with `cvxpy` and its solvers), `plotly` and `types-psutil` are no longer installed.
+
 ## [6.0.0] - 2026-12-23
 
 ### Removed

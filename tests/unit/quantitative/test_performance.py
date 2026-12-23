@@ -1,10 +1,8 @@
 """
-Unit tests for performance analysis and portfolio optimization functionality.
+Unit tests for performance analysis.
 
 Tests cover:
 - Performance metrics calculations (Sharpe ratio, maximum drawdown, returns)
-- Portfolio optimization using PyPortfolioOpt
-- Performance visualization and reporting
 - Risk-adjusted return analysis and benchmarking
 """
 
@@ -18,11 +16,8 @@ from pytest import approx
 from finwiz.quantitative.config import BacktestConfig
 from finwiz.quantitative.performance import (
     PerformanceAnalyzer,
-    get_performance_analyzer,
-)
-from finwiz.quantitative.performance_benchmarks import (
     PerformanceReport,
-    PortfolioOptimizationResult,
+    get_performance_analyzer,
 )
 from finwiz.quantitative.performance_metrics import PerformanceMetrics
 
@@ -53,37 +48,6 @@ class TestPerformanceAnalyzer:
             name="benchmark_returns",
         )
         return returns
-
-    @pytest.fixture
-    def sample_price_data(self):
-        """Generate sample price data for portfolio optimization testing."""
-        np.random.seed(42)
-        dates = pd.date_range(start="2023-01-01", end="2023-12-31", freq="D")
-
-        # Generate correlated price series for 4 assets
-        n_assets = 4
-        n_days = len(dates)
-
-        # Create correlation matrix
-        correlation = np.array([[1.0, 0.3, 0.2, 0.1], [0.3, 1.0, 0.4, 0.2], [0.2, 0.4, 1.0, 0.3], [0.1, 0.2, 0.3, 1.0]])
-
-        # Generate returns using multivariate normal
-        returns = np.random.multivariate_normal(
-            mean=[0.001, 0.0008, 0.0012, 0.0006],  # Different expected returns
-            cov=correlation * 0.0004,  # Scale correlation to reasonable volatility
-            size=n_days,
-        )
-
-        # Convert to prices starting from 100
-        prices = np.zeros((n_days, n_assets))
-        prices[0] = [100, 100, 100, 100]
-
-        for i in range(1, n_days):
-            prices[i] = prices[i - 1] * (1 + returns[i])
-
-        price_df = pd.DataFrame(prices, index=dates, columns=["AAPL", "MSFT", "GOOGL", "AMZN"])
-
-        return price_df
 
     @pytest.fixture
     def sample_trades(self):
@@ -244,57 +208,6 @@ class TestPerformanceAnalyzer:
         assert relative_perf["excess_return"] == pytest.approx(0.04, rel=1e-2)  # 0.12 - 0.08
         assert relative_perf["relative_sharpe"] == pytest.approx(0.3, rel=1e-2)  # 1.5 - 1.2
 
-    def test_optimize_portfolio_max_sharpe_mock_available(self, performance_analyzer, sample_price_data, mocker):
-        """Test portfolio optimization with max Sharpe method when PyPortfolioOpt is available."""
-        # Mock PyPortfolioOpt components
-        mocker.patch("finwiz.quantitative.performance_benchmarks.PYPFOPT_AVAILABLE", True)
-        mock_expected_returns = mocker.patch("finwiz.quantitative.performance_benchmarks.expected_returns")
-        mock_risk_models = mocker.patch("finwiz.quantitative.performance_benchmarks.risk_models")
-        mock_ef_class = mocker.patch("finwiz.quantitative.performance_benchmarks.EfficientFrontier")
-
-        # Configure mocks
-        mock_expected_returns.mean_historical_return.return_value = pd.Series([0.12, 0.10, 0.11, 0.09], index=["AAPL", "MSFT", "GOOGL", "AMZN"])
-        mock_risk_models.sample_cov.return_value = pd.DataFrame(
-            [[0.04, 0.02, 0.01, 0.01], [0.02, 0.03, 0.01, 0.01], [0.01, 0.01, 0.02, 0.01], [0.01, 0.01, 0.01, 0.025]],
-            index=["AAPL", "MSFT", "GOOGL", "AMZN"],
-            columns=["AAPL", "MSFT", "GOOGL", "AMZN"],
-        )
-
-        mock_ef = mocker.MagicMock()
-        mock_ef_class.return_value = mock_ef
-        mock_ef.max_sharpe.return_value = {"AAPL": 0.4, "MSFT": 0.3, "GOOGL": 0.2, "AMZN": 0.1}
-        mock_ef.clean_weights.return_value = {"AAPL": 0.4, "MSFT": 0.3, "GOOGL": 0.2, "AMZN": 0.1}
-        mock_ef.portfolio_performance.return_value = (0.105, 0.18, 0.50)
-
-        # Test optimization
-        result = performance_analyzer.optimize_portfolio(price_data=sample_price_data, optimization_method="max_sharpe")
-
-        # Verify result structure
-        assert isinstance(result, PortfolioOptimizationResult)
-        assert result.optimal_weights is not None
-        assert len(result.optimal_weights) == 4
-        assert result.sharpe_ratio is not None
-
-    def test_optimize_portfolio_pypfopt_unavailable(self, performance_analyzer, sample_price_data, mocker):
-        """Test portfolio optimization when PyPortfolioOpt is not available."""
-        mocker.patch("finwiz.quantitative.performance_benchmarks.PYPFOPT_AVAILABLE", False)
-        with pytest.raises(ValueError, match="PyPortfolioOpt is not available"):
-            performance_analyzer.optimize_portfolio(sample_price_data)
-
-    def test_optimize_portfolio_invalid_method(self, performance_analyzer, sample_price_data, mocker):
-        """Test portfolio optimization with invalid method."""
-        mocker.patch("finwiz.quantitative.performance_benchmarks.PYPFOPT_AVAILABLE", True)
-        with pytest.raises(ValueError, match="Unknown optimization method"):
-            performance_analyzer.optimize_portfolio(sample_price_data, optimization_method="invalid_method")
-
-    def test_optimize_portfolio_empty_data(self, performance_analyzer, mocker):
-        """Test portfolio optimization with empty price data."""
-        empty_data = pd.DataFrame()
-
-        mocker.patch("finwiz.quantitative.performance_benchmarks.PYPFOPT_AVAILABLE", True)
-        with pytest.raises(ValueError, match="At least 2 assets are required"):
-            performance_analyzer.optimize_portfolio(empty_data)
-
     def test_generate_equity_curve_data(self, performance_analyzer, sample_returns, sample_benchmark_returns):
         """Test equity curve data generation."""
         data = performance_analyzer.metrics_calculator.generate_equity_curve_data(sample_returns, sample_benchmark_returns)
@@ -324,78 +237,6 @@ class TestPerformanceAnalyzer:
         assert "benchmark_returns" in data
         assert len(data["strategy_returns"]) == len(sample_returns)
         assert len(data["benchmark_returns"]) == len(sample_benchmark_returns)
-
-    def test_generate_performance_visualization_mock_available(self, performance_analyzer, sample_returns, mocker):
-        """Test performance visualization generation when Plotly is mocked as available."""
-        # Mock Plotly components
-        mocker.patch("finwiz.quantitative.performance_benchmarks.PLOTLY_AVAILABLE", True)
-        mock_go = mocker.patch("finwiz.quantitative.performance_benchmarks.go")
-        mock_make_subplots = mocker.patch("finwiz.quantitative.performance_benchmarks.make_subplots")
-
-        # Configure mocks
-        mock_fig = mocker.MagicMock()
-        mock_make_subplots.return_value = mock_fig
-
-        # Create a mock performance report
-        report = performance_analyzer.analyze_performance(sample_returns, strategy_name="Test")
-
-        # Test visualization generation
-        fig = performance_analyzer.generate_performance_visualization(report)
-
-        # Verify figure was created
-        assert fig is not None
-        mock_make_subplots.assert_called_once()
-
-    def test_generate_performance_visualization_plotly_unavailable(self, performance_analyzer, sample_returns, mocker):
-        """Test performance visualization when Plotly is not available."""
-        mocker.patch("finwiz.quantitative.performance_benchmarks.PLOTLY_AVAILABLE", False)
-        report = performance_analyzer.analyze_performance(sample_returns, strategy_name="Test")
-
-        # When Plotly is unavailable, the method returns None and logs a warning
-        result = performance_analyzer.generate_performance_visualization(report)
-        assert result is None
-
-    def test_generate_optimization_visualization_mock_available(self, performance_analyzer, mocker):
-        """Test optimization visualization generation when Plotly is available."""
-        # Mock Plotly components
-        mocker.patch("finwiz.quantitative.performance_benchmarks.PLOTLY_AVAILABLE", True)
-
-        # Create a proper mock for go.Pie that returns a dict-like object
-        mock_pie_trace = {"type": "pie", "labels": [], "values": []}
-        mock_go = mocker.patch("finwiz.quantitative.performance_benchmarks.go")
-        mock_go.Pie.return_value = mock_pie_trace
-
-        # Mock Figure class
-        mock_fig = mocker.MagicMock()
-        mock_go.Figure.return_value = mock_fig
-
-        # Create optimization result
-        optimization_result = PortfolioOptimizationResult(
-            optimal_weights={"AAPL": 0.4, "MSFT": 0.3, "GOOGL": 0.2, "AMZN": 0.1},
-            expected_return=0.10,
-            volatility=0.15,
-            sharpe_ratio=0.6,
-        )
-
-        # Generate visualization
-        fig = performance_analyzer.generate_optimization_visualization(optimization_result)
-
-        # Verify figure was created
-        assert fig is not None
-
-    def test_generate_optimization_visualization_plotly_unavailable(self, performance_analyzer, mocker):
-        """Test optimization visualization when Plotly is not available."""
-        mocker.patch("finwiz.quantitative.performance_benchmarks.PLOTLY_AVAILABLE", False)
-        optimization_result = PortfolioOptimizationResult(
-            optimal_weights={"AAPL": 0.4, "MSFT": 0.3, "GOOGL": 0.2, "AMZN": 0.1},
-            expected_return=0.10,
-            volatility=0.15,
-            sharpe_ratio=0.6,
-        )
-
-        # When Plotly is unavailable, the method returns None and logs a warning
-        result = performance_analyzer.generate_optimization_visualization(optimization_result)
-        assert result is None
 
     def test_get_performance_analyzer_factory(self):
         """Test the factory function for creating PerformanceAnalyzer instances."""
@@ -433,23 +274,6 @@ class TestPerformanceMetrics:
         assert metrics.sharpe_ratio == approx(1.5)
         assert metrics.max_drawdown == approx(-0.1)
         assert metrics.max_drawdown_duration == 30
-
-
-class TestPortfolioOptimizationResult:
-    """Test suite for PortfolioOptimizationResult model."""
-
-    def test_portfolio_optimization_result_validation(self):
-        """Test PortfolioOptimizationResult model validation."""
-        result = PortfolioOptimizationResult(
-            optimal_weights={"AAPL": 0.4, "MSFT": 0.3, "GOOGL": 0.2, "AMZN": 0.1},
-            expected_return=0.10,
-            volatility=0.15,
-            sharpe_ratio=0.6,
-        )
-
-        assert len(result.optimal_weights) == 4
-        assert sum(result.optimal_weights.values()) == pytest.approx(1.0, rel=1e-2)
-        assert result.expected_return == approx(0.10)
 
 
 class TestPerformanceReport:
@@ -540,63 +364,3 @@ class TestPerformanceAnalysisIntegration:
         assert "dates" in report.equity_curve_data
         assert "strategy_equity" in report.equity_curve_data
         assert len(report.equity_curve_data["dates"]) == len(realistic_returns)
-
-    def test_end_to_end_portfolio_optimization(self, mocker):
-        """Test complete portfolio optimization workflow."""
-        # Generate sample price data
-        np.random.seed(42)
-        dates = pd.date_range(start="2023-01-01", end="2023-12-31", freq="D")
-
-        # Create price data for 3 assets with different characteristics
-        price_data = pd.DataFrame(index=dates)
-
-        # Asset 1: High return, high volatility
-        returns_1 = np.random.normal(0.0012, 0.025, len(dates))
-        price_data["TECH"] = 100 * (1 + pd.Series(returns_1, index=dates)).cumprod()
-
-        # Asset 2: Medium return, medium volatility
-        returns_2 = np.random.normal(0.0008, 0.018, len(dates))
-        price_data["GROWTH"] = 100 * (1 + pd.Series(returns_2, index=dates)).cumprod()
-
-        # Asset 3: Low return, low volatility
-        returns_3 = np.random.normal(0.0004, 0.012, len(dates))
-        price_data["BOND"] = 100 * (1 + pd.Series(returns_3, index=dates)).cumprod()
-
-        analyzer = PerformanceAnalyzer()
-
-        # Mock the optimization components
-        mocker.patch("finwiz.quantitative.performance_benchmarks.PYPFOPT_AVAILABLE", True)
-        mock_expected_returns = mocker.patch("finwiz.quantitative.performance_benchmarks.expected_returns")
-        mock_risk_models = mocker.patch("finwiz.quantitative.performance_benchmarks.risk_models")
-        mock_ef_class = mocker.patch("finwiz.quantitative.performance_benchmarks.EfficientFrontier")
-
-        # Mock DiscreteAllocation to avoid solver issues
-        mock_da_class = mocker.patch("finwiz.quantitative.performance_benchmarks.DiscreteAllocation")
-        mock_da = mocker.MagicMock()
-        mock_da_class.return_value = mock_da
-        mock_da.lp_portfolio.return_value = ({"TECH": 50, "GROWTH": 30, "BOND": 20}, 0.0)
-
-        mock_expected_returns.mean_historical_return.return_value = pd.Series([0.12, 0.08, 0.04], index=["TECH", "GROWTH", "BOND"])
-        mock_risk_models.sample_cov.return_value = pd.DataFrame(
-            [[0.04, 0.02, 0.01], [0.02, 0.03, 0.01], [0.01, 0.01, 0.02]],
-            index=["TECH", "GROWTH", "BOND"],
-            columns=["TECH", "GROWTH", "BOND"],
-        )
-
-        mock_ef = mocker.MagicMock()
-        mock_ef_class.return_value = mock_ef
-        mock_ef.max_sharpe.return_value = {"TECH": 0.5, "GROWTH": 0.3, "BOND": 0.2}
-        mock_ef.clean_weights.return_value = {"TECH": 0.5, "GROWTH": 0.3, "BOND": 0.2}
-        mock_ef.portfolio_performance.return_value = (0.095, 0.18, 0.42)
-
-        # Perform optimization
-        result = analyzer.optimize_portfolio(price_data=price_data, optimization_method="max_sharpe", total_portfolio_value=100000)
-
-        # Verify optimization result
-        assert isinstance(result, PortfolioOptimizationResult)
-        # Note: optimization_method field doesn't exist in schema
-        assert len(result.optimal_weights) == 3
-        assert all(asset in result.optimal_weights for asset in ["TECH", "GROWTH", "BOND"])
-        assert 0.09 < result.expected_return < 0.10
-        assert 0.17 < result.volatility < 0.19
-        assert result.sharpe_ratio > 0

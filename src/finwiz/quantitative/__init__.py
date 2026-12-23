@@ -6,7 +6,6 @@ This module provides comprehensive quantitative analysis capabilities including:
 - Technical analysis using TA-Lib and native implementations
 - Strategy backtesting with Backtrader framework
 - Performance analysis with Pyfolio integration
-- Portfolio optimization with PyPortfolioOpt
 - Derivatives pricing with QuantLib
 - Stock screening and fundamental analysis
 """
@@ -47,11 +46,8 @@ from .data import (
 )
 from .performance import (
     PerformanceAnalyzer,
-    get_performance_analyzer,
-)
-from .performance_benchmarks import (
     PerformanceReport,
-    PortfolioOptimizationResult,
+    get_performance_analyzer,
 )
 from .performance_metrics import (
     PerformanceMetrics,
@@ -92,7 +88,6 @@ __all__ = [
     "PerformanceAnalyzer",
     "PerformanceMetrics",
     "PerformanceReport",
-    "PortfolioOptimizationResult",
     "PositionSizingMethod",
     "QuantConfig",
     "RebalancingHistoryTracker",

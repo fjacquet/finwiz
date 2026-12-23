@@ -3,32 +3,46 @@ Performance analysis and reporting system for FinWiz quantitative analysis.
 
 This module provides comprehensive performance analysis capabilities including:
 - Performance metrics calculation (Sharpe ratio, maximum drawdown, returns)
-- Portfolio optimization using PyPortfolioOpt for efficient frontier calculations
-- Performance visualization and reporting capabilities
 - Risk-adjusted return analysis and benchmarking
 """
 
-from typing import Any
-
 import pandas as pd
+from pydantic import BaseModel, Field
 
 from finwiz.quantitative.config import BacktestConfig, get_backtest_config
-from finwiz.quantitative.performance_benchmarks import (
-    BenchmarkAnalyzer,
-    PerformanceReport,
-    PortfolioOptimizationResult,
-)
-from finwiz.quantitative.performance_metrics import MetricsCalculator
+from finwiz.quantitative.performance_metrics import MetricsCalculator, PerformanceMetrics
 from finwiz.tools.logger import get_logger
 
 logger = get_logger(__name__)
+
+
+class PerformanceReport(BaseModel):
+    """Comprehensive performance analysis report."""
+
+    # Strategy performance
+    strategy_metrics: PerformanceMetrics = Field(..., description="Strategy performance metrics")
+    benchmark_metrics: PerformanceMetrics | None = Field(None, description="Benchmark performance metrics")
+
+    # Relative performance
+    relative_performance: dict[str, float] | None = Field(None, description="Relative performance vs benchmark")
+
+    # Visualization data
+    equity_curve_data: dict[str, list] = Field(default_factory=dict, description="Equity curve visualization data")
+    drawdown_data: dict[str, list] = Field(default_factory=dict, description="Drawdown visualization data")
+    returns_distribution_data: dict[str, list] = Field(default_factory=dict, description="Returns distribution data")
+
+    # Analysis metadata
+    strategy_name: str = Field(default="Strategy", description="Name of the strategy")
+    benchmark_name: str | None = Field(None, description="Name of the benchmark")
+    analysis_period: str = Field(..., description="Analysis period")
+    total_observations: int = Field(..., description="Total number of observations")
 
 
 class PerformanceAnalyzer:
     """
     Comprehensive performance analysis engine for trading strategies and portfolios.
 
-    Provides calculation of performance metrics, risk analysis, and portfolio optimization
+    Provides calculation of performance metrics and risk analysis
     using industry-standard methodologies and professional-grade libraries.
     """
 
@@ -45,7 +59,6 @@ class PerformanceAnalyzer:
 
         # Initialize component analyzers
         self.metrics_calculator = MetricsCalculator()
-        self.benchmark_analyzer = BenchmarkAnalyzer(config)
 
     def analyze_performance(
         self,
@@ -107,70 +120,6 @@ class PerformanceAnalyzer:
         except Exception as e:
             self.logger.error(f"Performance analysis failed for {strategy_name}: {e}")
             raise
-
-    def optimize_portfolio(
-        self,
-        price_data: pd.DataFrame,
-        optimization_method: str = "max_sharpe",
-        weight_bounds: tuple[float, float] = (0.0, 1.0),
-        target_return: float | None = None,
-        target_volatility: float | None = None,
-        l2_gamma: float = 0.1,
-        total_portfolio_value: float | None = None,
-    ) -> PortfolioOptimizationResult:
-        """
-        Optimize portfolio allocation using PyPortfolioOpt.
-
-        Args:
-            price_data: DataFrame with price data for assets
-            optimization_method: Optimization method ('max_sharpe', 'min_volatility', 'efficient_return', 'efficient_risk')
-            weight_bounds: Tuple of (min_weight, max_weight) for each asset
-            target_return: Target return for 'efficient_return' method
-            target_volatility: Target volatility for 'efficient_risk' method
-            l2_gamma: L2 regularization parameter
-            total_portfolio_value: Total portfolio value for discrete allocation
-
-        Returns:
-            PortfolioOptimizationResult with optimization results
-
-        """
-        return self.benchmark_analyzer.optimize_portfolio(
-            price_data=price_data,
-            optimization_method=optimization_method,
-            weight_bounds=weight_bounds,
-            target_return=target_return,
-            target_volatility=target_volatility,
-            l2_gamma=l2_gamma,
-            total_portfolio_value=total_portfolio_value,
-        )
-
-    def generate_performance_visualization(self, performance_report: PerformanceReport, save_path: str | None = None) -> Any | None:
-        """
-        Generate comprehensive performance visualization.
-
-        Args:
-            performance_report: Performance report to visualize
-            save_path: Optional path to save the visualization
-
-        Returns:
-            Plotly figure object or None if Plotly is not available
-
-        """
-        return self.benchmark_analyzer.generate_performance_visualization(performance_report, save_path)
-
-    def generate_optimization_visualization(self, optimization_result: PortfolioOptimizationResult, save_path: str | None = None) -> Any | None:
-        """
-        Generate portfolio optimization visualization.
-
-        Args:
-            optimization_result: Portfolio optimization results
-            save_path: Optional path to save the visualization
-
-        Returns:
-            Plotly figure object or None if Plotly is not available
-
-        """
-        return self.benchmark_analyzer.generate_optimization_visualization(optimization_result, save_path)
 
 
 # Factory function for easy instantiation

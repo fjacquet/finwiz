@@ -1,6 +1,6 @@
 # Quantitative Module
 
-Quantitative analysis using professional-grade libraries: TA-Lib, PyPortfolioOpt, QuantLib, Backtrader.
+Quantitative analysis using professional-grade libraries: TA-Lib, QuantLib, Backtrader.
 
 ## Entry Points
 
