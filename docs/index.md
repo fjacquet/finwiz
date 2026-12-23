@@ -174,7 +174,6 @@ Professional-grade quantitative analysis framework:
 
 - **Backtesting**: Backtrader-based strategy testing
 - **Technical Analysis**: TA-Lib indicators (50+ indicators)
-- **Portfolio Optimization**: PyPortfolioOpt integration
 - **Risk Management**: VaR, CVaR, stress testing
 
 ## Documentation Features

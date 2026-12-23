@@ -11,8 +11,6 @@ dependencies = [
     "yfinance>=1.9.0",
     "ta-lib>=0.8.3.post1",
     "backtrader>=1.9.78.123",
-    "pyportfolioopt>=1.6.0",
-    "plotly>=7.2.0",
     "numpy>=2.5.4",
     "scipy>=1.18.1",
     "pandas>=3.1.1",
@@ -183,7 +181,6 @@ max-complexity = 10
 "src/finwiz/orchestrators/registry/registry_data_retrieval.py" = ["C901"]
 "src/finwiz/orchestrators/reporting/data_loading.py" = ["C901"]
 "src/finwiz/quantitative/cost_calculators.py" = ["C901"]
-"src/finwiz/quantitative/performance_benchmarks.py" = ["C901"]
 "src/finwiz/quantitative/tactical_pricing.py" = ["C901"]
 "src/finwiz/reporting/sections/macro.py" = ["C901"]
 "src/finwiz/schemas/migration.py" = ["C901"]
@@ -335,7 +332,6 @@ module = [
     "yfinance.*",
     "empyrical.*",
     "talib.*",
-    "pyportfolioopt.*",
     "pydantic_settings.*",
     "supabase.*",
     "jinja2.*",
@@ -353,8 +349,6 @@ module = [
     "fear_and_greed.*",
     "asyncpg.*",
     "dateutil.*",
-    "plotly.*",
-    "pypfopt.*",
 ]
 ignore_missing_imports = true
 
@@ -400,7 +394,6 @@ dev = [
     "faker>=40.69.0",
     "pytest-cov>=7.1.0",
     "types-requests>=2.33.0.20261030",
-    "types-psutil>=7.2.2.20261122",
     "pandas-stubs>=3.1.0.261029",
     "scipy-stubs>=1.18.1.1",
     "hypothesis>=6.177.1",
@@ -435,7 +428,7 @@ required-version = ">=0.14.0"
 # certifi/filelock/setuptools/uv/virtualenv are transitive but exempted so
 # their security patches (Dependabot, Oct 2026) are not held back a week.
 exclude-newer = "P7D"
-exclude-newer-package = { types-pyyaml = "P0D", mkdocs-material = "P0D", ruff = "P0D", hypothesis = "P0D", python-dotenv = "P0D", yfinance = "P0D", ta-lib = "P0D", backtrader = "P0D", quantlib = "P0D", pyportfolioopt = "P0D", plotly = "P0D", numpy = "P0D", scipy = "P0D", pandas = "P0D", beautifulsoup4 = "P0D", nest-asyncio = "P0D", empyrical-reloaded = "P0D", finnhub-python = "P0D", fredapi = "P0D", vaderSentiment = "P0D", feedparser = "P0D", gnews = "P0D", fear-and-greed = "P0D", aiohttp = "P0D", httpx = "P0D", jinja2 = "P0D", psutil = "P0D", python-dateutil = "P0D", tenacity = "P0D", gitpython = "P0D", certifi = "P0D", filelock = "P0D", setuptools = "P0D", uv = "P0D", virtualenv = "P0D", cyclonedx-bom = "P0D" }
+exclude-newer-package = { types-pyyaml = "P0D", mkdocs-material = "P0D", ruff = "P0D", hypothesis = "P0D", python-dotenv = "P0D", yfinance = "P0D", ta-lib = "P0D", backtrader = "P0D", quantlib = "P0D", numpy = "P0D", scipy = "P0D", pandas = "P0D", beautifulsoup4 = "P0D", nest-asyncio = "P0D", empyrical-reloaded = "P0D", finnhub-python = "P0D", fredapi = "P0D", vaderSentiment = "P0D", feedparser = "P0D", gnews = "P0D", fear-and-greed = "P0D", aiohttp = "P0D", httpx = "P0D", jinja2 = "P0D", python-dateutil = "P0D", tenacity = "P0D", gitpython = "P0D", certifi = "P0D", filelock = "P0D", setuptools = "P0D", uv = "P0D", virtualenv = "P0D", cyclonedx-bom = "P0D" }
 
 # Security floors for transitive dependencies (Dependabot). These packages are
 # pulled in indirectly; constraint-dependencies

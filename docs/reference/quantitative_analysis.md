@@ -179,21 +179,6 @@ print(f"Maximum Drawdown: {metrics.max_drawdown:.2f}%")
 print(f"VaR (95%): {metrics.var_95:.2f}%")
 ```
 
-### Portfolio Optimization
-
-```python
-# Optimize portfolio using modern portfolio theory
-optimization_result = analyzer.optimize_portfolio(price_data=price_data, method="max_sharpe", total_portfolio_value=100000)
-
-print("Optimal Weights:")
-for asset, weight in optimization_result.weights.items():
-    print(f"  {asset}: {weight:.2%}")
-
-print(f"Expected Return: {optimization_result.expected_annual_return:.2%}")
-print(f"Volatility: {optimization_result.annual_volatility:.2%}")
-print(f"Sharpe Ratio: {optimization_result.sharpe_ratio:.2f}")
-```
-
 ## Derivatives Pricing
 
 ### Options Pricing
@@ -272,7 +257,7 @@ SCREENER_MAX_RESULTS=50
 ```
 
 `QUANTITATIVE_ENABLED`, `YFINANCE_ENABLED`, `QUANTLIB_ENABLED`,
-`PYPFOPT_ENABLED`, `PLOTLY_ENABLED` and `DATA_CACHE_TTL` do not exist —
+and `DATA_CACHE_TTL` do not exist —
 `grep -rn` for each of them across `src/` returns no matches.
 
 ### Configuration Classes
@@ -332,8 +317,6 @@ which is quantitative-specific.
 
 ### Optional Dependencies
 
-- **PyPortfolioOpt**: Portfolio optimization
-- **plotly**: Interactive visualizations
 - **scipy**: Statistical functions
 
 ### Installation
@@ -343,7 +326,7 @@ which is quantitative-specific.
 uv pip install backtrader ta-lib numpy pandas yfinance
 
 # Install optional dependencies
-uv pip install PyPortfolioOpt plotly scipy
+uv pip install scipy
 
 # Note: TA-Lib may require system-level installation
 # macOS: brew install ta-lib
