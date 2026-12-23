@@ -292,7 +292,7 @@ class TestPortfolioPriceService:
 
         # Mock yfinance direct call
         mock_ticker = mocker.MagicMock()
-        mock_ticker.info = {"regularMarketPrice": 150.0}
+        mock_ticker.info = {"regularMarketPrice": 150.0, "currency": "USD"}
         mocker.patch("yfinance.Ticker", return_value=mock_ticker)
 
         # Act
@@ -319,6 +319,7 @@ class TestPortfolioPriceService:
 
         mock_history = pd.DataFrame({"Close": [148.0, 149.0, 150.0]})
         mock_ticker.history.return_value = mock_history
+        mock_ticker.history_metadata = {"currency": "USD"}
 
         mocker.patch("yfinance.Ticker", return_value=mock_ticker)
 
@@ -329,6 +330,43 @@ class TestPortfolioPriceService:
         assert result is not None
         assert result.price == approx(150.0)  # Latest close price
         assert result.source == "yfinance_history"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("primary", [err("API error"), ok({"current_price": 95.0}), ok({"current_price": 95.0, "currency": "N/A"})])
+    async def test_direct_fallback_keeps_the_quote_currency(self, price_service, mocker, primary):
+        """A Swiss line must never be valued as dollars, whichever way the primary route falls short."""
+        price_service.yahoo_tool._run.return_value = primary
+        ticker = mocker.MagicMock(info={"regularMarketPrice": 95.0, "currency": "CHF"})
+        mocker.patch("yfinance.Ticker", return_value=ticker)
+
+        result = await price_service.get_current_price("NESN.SW", "stock")
+
+        assert (result.source, result.price, result.currency) == ("yfinance_direct", 95.0, "CHF")
+
+    @pytest.mark.asyncio
+    async def test_history_fallback_keeps_pence(self, price_service, mocker):
+        """`GBp` is pence: the case carries a factor of 100."""
+        import pandas as pd
+
+        price_service.yahoo_tool._run.return_value = err("API error")
+        ticker = mocker.MagicMock(info={}, history_metadata={"currency": "GBp"})
+        ticker.history.return_value = pd.DataFrame({"Close": [4500.0]})
+        mocker.patch("yfinance.Ticker", return_value=ticker)
+
+        result = await price_service.get_current_price("ULVR.L", "stock")
+
+        assert (result.source, result.currency) == ("yfinance_history", "GBp")
+
+    @pytest.mark.asyncio
+    async def test_no_known_currency_means_no_price(self, price_service, mocker):
+        import pandas as pd
+
+        price_service.yahoo_tool._run.return_value = ok({"current_price": 95.0, "currency": "N/A"})
+        ticker = mocker.MagicMock(info={"regularMarketPrice": 95.0}, history_metadata={})
+        ticker.history.return_value = pd.DataFrame({"Close": [95.0]})
+        mocker.patch("yfinance.Ticker", return_value=ticker)
+
+        assert await price_service.get_current_price("NESN.SW", "stock") is None
 
     @pytest.mark.asyncio
     async def test_should_return_none_when_all_sources_fail(self, price_service, mock_portfolio_cache, mocker):
