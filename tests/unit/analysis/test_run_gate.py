@@ -6,7 +6,7 @@ import pytest
 
 from finwiz.analysis.run_gate import NOT_MEASURED, evaluate, exit_code_for, format_block, verdict
 from finwiz.config.settings import RunGateSettings
-from finwiz.schemas.run_summary import CostInput, CoverageInput, FactPackInput, GateCheck, PhasesInput, Severity, ValuationInput, Verdict
+from finwiz.schemas.run_summary import CostInput, CoverageInput, FactPackInput, GateCheck, PhasesInput, ReportInput, Severity, ValuationInput, Verdict
 
 T = RunGateSettings()
 
@@ -19,6 +19,7 @@ def _run_2026_09_05() -> dict:
         "fact_pack": FactPackInput(available=True, fresh=40, recent=6, stale=18, missing=0, total=64),
         "phases": PhasesInput(discovery_candidates=0, alternatives_found=0, underperformers=17, underperformers_available=True, stress_scenarios=6),
         "cost": CostInput(available=True, total_usd=0.0, call_count=2080, cost_known=False, unpriced_crews=["deep_analysis_crypto", "deep_analysis_etf", "deep_analysis_stock"]),
+        "report": ReportInput(available=True, written=True),
     }
 
 
@@ -37,9 +38,9 @@ class TestTheMotivatingRun:
         assert not by["alternatives"].passed and by["alternatives"].severity is Severity.WARN
         assert verdict(checks) is Verdict.FAIL
 
-    def test_eight_checks_always_present_in_stable_order(self) -> None:
+    def test_nine_checks_always_present_in_stable_order(self) -> None:
         names = [c.name for c in evaluate(**_run_2026_09_05(), thresholds=T)]
-        assert names == ["coverage", "valuation", "cost_known", "fact_pack_stale", "discovery", "alternatives", "stress_tests", "fact_pack_missing"]
+        assert names == ["coverage", "valuation", "cost_known", "fact_pack_stale", "discovery", "alternatives", "stress_tests", "fact_pack_missing", "report"]
 
 
 class TestThresholdsBothSides:
@@ -79,6 +80,7 @@ class TestNotMeasuredIsAFailNotASkip:
             ("valuation", ValuationInput(), "valuation"),
             ("fact_pack", FactPackInput(), "fact_pack_stale"),
             ("cost", CostInput(), "cost_known"),
+            ("report", ReportInput(), "report"),
         ],
     )
     def test_unavailable_input_fails_its_check(self, field: str, empty, check: str) -> None:
@@ -91,6 +93,20 @@ class TestNotMeasuredIsAFailNotASkip:
     def test_zero_total_is_not_measured_either(self) -> None:
         d = _run_2026_09_05() | {"coverage": CoverageInput(available=True, analyzed=0, total=0)}
         assert _by_name(evaluate(**d, thresholds=T))["coverage"].detail == NOT_MEASURED
+
+
+class TestReportWritten:
+    def test_a_report_that_was_not_written_fails_an_otherwise_good_run(self) -> None:
+        good = _run_2026_09_05() | {
+            "fact_pack": FactPackInput(available=True, fresh=64, total=64),
+            "phases": PhasesInput(discovery_candidates=1, alternatives_found=1, underperformers=1, underperformers_available=True, stress_scenarios=1),
+            "cost": CostInput(available=True, total_usd=0.5, call_count=64, cost_known=True),
+        }
+        assert verdict(evaluate(**good, thresholds=T)) is Verdict.PASS
+
+        checks = evaluate(**good | {"report": ReportInput(available=True, written=False)}, thresholds=T)
+        assert [c.name for c in checks if not c.passed] == ["report"]
+        assert verdict(checks) is Verdict.FAIL
 
 
 class TestVerdictAndExitCode:

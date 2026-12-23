@@ -35,6 +35,7 @@ from finwiz.flow_state import FinwizState
 from finwiz.infrastructure.monitoring.litellm_callback import TokenMonitorCallback
 from finwiz.orchestrators.discovery_orchestrator import DiscoveryOrchestrator
 from finwiz.orchestrators.portfolio_review_orchestrator import save_review_json
+from finwiz.orchestrators.reporting_orchestrator import ReportingOrchestrator
 from finwiz.orchestrators.run_gate_orchestrator import (
     RunGateOrchestrator,
     cost_from,
@@ -157,6 +158,7 @@ def _state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, discovered: int =
     state.alternatives_count = 0
     state.portfolio_gap_profile = _gap_profile(underperformers=3)
     state.stress_test_count = 6
+    state.report_generation_success = True
     state.llm_cost_summary = _cost()
     _discover(state, tmp_path, discovered, monkeypatch)
     for key, value in overrides.items():
@@ -292,7 +294,7 @@ class TestRun:
         assert (output / "run_ledger" / "run-abc.summary.json").exists()
 
         lines = [r.message for r in caplog.records if r.message.startswith("run gate: ")]
-        assert len(lines) == 9
+        assert len(lines) == 10
         assert lines[-1].startswith("run gate: verdict FAIL")
 
     def test_a_healthy_run_passes(self, tmp_path, monkeypatch, caplog) -> None:
@@ -363,6 +365,17 @@ class TestRun:
         assert state.gate_verdict == "ERROR"
         failures = [r for r in caplog.records if "run gate" in r.message.lower() and r.levelno >= logging.ERROR]
         assert failures and failures[0].exc_info is not None, "the gate's own failure must keep its traceback"
+
+    def test_a_report_crash_fails_the_run(self, tmp_path, monkeypatch, mocker) -> None:
+        """Driven through the real ReportingOrchestrator, which swallows the crash and leaves the old HTML in place."""
+        state = _healthy(tmp_path, monkeypatch)
+        mocker.patch.object(ReportingOrchestrator, "_generate_python_report", side_effect=OSError("disk full"))
+        ReportingOrchestrator(state).report()
+
+        summary = RunGateOrchestrator(state, output_dir=tmp_path / "output").run()
+
+        assert [c.name for c in summary.checks if not c.passed] == ["report"]
+        assert exit_code_for(state.gate_verdict) == 1
 
     def test_unavailable_inputs_still_produce_a_summary(self, tmp_path, monkeypatch) -> None:
         state = _state(tmp_path, monkeypatch, run_ledger=None, llm_cost_summary=None, fact_pack_freshness=None, portfolio_review=None)
@@ -435,7 +448,7 @@ class TestAWriteFailureDegradesTheArtifactNotTheVerdict:
         assert summary is not None and summary.verdict is Verdict.PASS
         assert state.gate_verdict == "PASS"
         assert exit_code_for(state.gate_verdict) == 0
-        assert len([r.message for r in caplog.records if r.message.startswith("run gate: ")]) == 9
+        assert len([r.message for r in caplog.records if r.message.startswith("run gate: ")]) == 10
         assert any(r.exc_info is not None for r in caplog.records if r.levelno >= logging.ERROR), "the write failure keeps its traceback"
 
     def test_the_summary_is_not_duplicated_onto_state(self, tmp_path, monkeypatch) -> None:

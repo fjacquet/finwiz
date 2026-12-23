@@ -104,6 +104,13 @@ class CostInput(BaseModel):
     unpriced_crews: list[str] = Field(default_factory=list)
 
 
+class ReportInput(BaseModel):
+    """Whether this run wrote its report. A crash leaves the previous HTML in place, so the file alone proves nothing."""
+
+    available: bool = False
+    written: bool = False
+
+
 class GateCheck(BaseModel):
     """One check: what was observed, what it was held to, whether it passed."""
 
@@ -127,5 +134,6 @@ class RunSummary(BaseModel):
     fact_pack: FactPackInput = Field(default_factory=FactPackInput)
     phases: PhasesInput = Field(default_factory=PhasesInput)
     cost: CostInput = Field(default_factory=CostInput)
+    report: ReportInput = Field(default_factory=ReportInput)
     checks: list[GateCheck] = Field(default_factory=list)
     verdict: Verdict

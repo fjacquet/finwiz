@@ -31,6 +31,7 @@ def _summary_json(stale: int = 18) -> dict:
         "fact_pack": {"available": True, "fresh": 64 - stale, "recent": 0, "stale": stale, "missing": 0, "total": 64, "oldest_stale_fetched_at": None},
         "phases": {"discovery_candidates": 3, "alternatives_found": 2, "underperformers": 17, "underperformers_available": True, "stress_scenarios": 6},
         "cost": {"available": True, "total_usd": 0.51, "call_count": 68, "cost_known": True, "unpriced_crews": []},
+        "report": {"available": True, "written": True},
         "checks": [],
         "verdict": "PASS",  # deliberately wrong: the script must re-evaluate, not trust this
     }
@@ -54,6 +55,15 @@ class TestRunGateScript:
         reset_settings()
 
         assert main([str(p)]) == 0
+
+    def test_a_summary_from_before_the_report_check_is_not_measured(self, tmp_path, capsys) -> None:
+        old = _summary_json(stale=0)
+        del old["report"]
+        p = tmp_path / "run_summary.json"
+        p.write_text(json.dumps(old))
+
+        assert main([str(p)]) == 1
+        assert "not measured" in capsys.readouterr().out
 
     def test_missing_file_is_exit_2(self, tmp_path) -> None:
         assert main([str(tmp_path / "nope.json")]) == 2

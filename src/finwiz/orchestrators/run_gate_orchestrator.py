@@ -5,7 +5,7 @@ through ``analysis/run_gate.py``, writes ``output/run_summary.json`` and a
 dated copy beside the ledger, logs one line per check, and leaves the verdict
 on state for ``core/app_initializer.py`` to turn into an exit code.
 
-Never raises. The report was written before this ran; a failure to *evaluate*
+Never raises. The report phase has already ended, well or badly; a failure to *evaluate*
 is recorded as verdict ERROR (exit 2), with its traceback, and the run ends. A
 failure to *write* is not: the run was judged either way, so the verdict is
 logged and stored first and the file is attempted after. A full disk degrades
@@ -22,7 +22,7 @@ from typing import Any
 from finwiz.analysis.run_gate import evaluate, format_block, verdict
 from finwiz.config.settings import RunGateSettings, get_settings
 from finwiz.infrastructure.time.datetime_utils import assume_local_aware
-from finwiz.schemas.run_summary import CostInput, CoverageInput, FactPackInput, PhasesInput, RunSummary, ValuationInput, Verdict
+from finwiz.schemas.run_summary import CostInput, CoverageInput, FactPackInput, PhasesInput, ReportInput, RunSummary, ValuationInput, Verdict
 from finwiz.tools.logger import get_logger
 
 logger = get_logger(__name__)
@@ -122,6 +122,11 @@ def cost_from(summary: dict[str, Any] | None) -> CostInput:
     )
 
 
+def report_from(state: Any) -> ReportInput:
+    """Read what ``ReportingOrchestrator.report()`` recorded; it swallows its own crash."""
+    return ReportInput(available=True, written=bool(getattr(state, "report_generation_success", False)))
+
+
 class RunGateOrchestrator:
     """Evaluates the finished run and records the verdict. See module docstring."""
 
@@ -141,14 +146,14 @@ class RunGateOrchestrator:
         try:
             summary = self._evaluate()
         except Exception:
-            # The report is already written. Record that we could not judge it --
+            # The report phase is over. Record that we could not judge it --
             # with the traceback, or the next person cannot either.
             logger.exception("run gate could not evaluate this run; verdict ERROR")
             self.state.gate_verdict = Verdict.ERROR.value
             return None
 
         # The verdict exists now. Publish it before persisting it: a read-only or
-        # full output/ used to turn a PASS into exit 2 and swallow all eight
+        # full output/ used to turn a PASS into exit 2 and swallow all nine
         # per-check lines, which is the gate reporting on its own disk rather
         # than on the run.
         self.state.gate_verdict = summary.verdict.value
@@ -170,7 +175,8 @@ class RunGateOrchestrator:
         fact_pack = fact_pack_from(getattr(self.state, "fact_pack_freshness", None))
         phases = phases_from(self.state)
         cost = cost_from(getattr(self.state, "llm_cost_summary", None))
-        checks = evaluate(coverage, valuation, fact_pack, phases, cost, thresholds)
+        report = report_from(self.state)
+        checks = evaluate(coverage, valuation, fact_pack, phases, cost, report, thresholds)
 
         finished = assume_local_aware(self._now())
         started = self._started_at()
@@ -185,6 +191,7 @@ class RunGateOrchestrator:
             fact_pack=fact_pack,
             phases=phases,
             cost=cost,
+            report=report,
             checks=checks,
             verdict=verdict(checks),
         )

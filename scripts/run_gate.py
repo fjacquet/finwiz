@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"run gate: could not load thresholds -- check FINWIZ_GATE__*: {exc}", file=sys.stderr)
         return exit_code_for(Verdict.ERROR)
 
-    checks = evaluate(summary.coverage, summary.valuation, summary.fact_pack, summary.phases, summary.cost, thresholds)
+    checks = evaluate(summary.coverage, summary.valuation, summary.fact_pack, summary.phases, summary.cost, summary.report, thresholds)
     v = verdict(checks)
     for line in format_block(checks, v, str(path)):
         print(line)
