@@ -108,3 +108,37 @@ class TestRunAllPredefined:
         engine = PortfolioStressTestEngine(holdings)
         result = engine.run_scenario(CRASH)
         assert result.most_affected[0] == "AAPL"  # highest beta = most impact
+
+
+def _fund(ticker: str, asset_mix: dict | None = None, sector_weights: dict | None = None, beta: float | None = None) -> dict:
+    return {"ticker": ticker, "weight": 1.0, "asset_type": "etf", "sector": "Unknown", "beta": beta, "asset_mix": asset_mix, "sector_weights": sector_weights}
+
+
+def _change(holding: dict, scenario: StressTestScenario) -> float:
+    return PortfolioStressTestEngine([holding]).run_scenario(scenario).holding_impacts[0].projected_change_pct
+
+
+class TestYahooSectorsAndFunds:
+    @pytest.mark.parametrize("name", ["Financial Services", "Financials", "financial_services"])
+    def test_banks_gain_from_rates_whatever_the_spelling(self, name):
+        """Yahoo says "Financial Services"; only the GICS name was known, so banks lost."""
+        assert _change(_stock("JPM", sector=name), RATE) == pytest.approx(0.02 * 2)
+
+    def test_bond_fund_loses_by_duration_and_ignores_a_tech_crash(self):
+        bonds = _fund("AGG", asset_mix={"bondPosition": 1.0, "stockPosition": 0.0})
+        assert _change(bonds, RATE) == pytest.approx(-6 * 0.02)
+        assert _change(bonds, SECTOR) == 0.0
+        assert _change(bonds, CRASH) == 0.0
+
+    def test_fund_is_hit_by_the_share_it_holds(self):
+        world = _fund("VWCE.DE", asset_mix={"stockPosition": 1.0}, sector_weights={"technology": 0.3, "realestate": 0.1, "energy": 0.6})
+        assert _change(world, SECTOR) == pytest.approx(0.3 * -0.35 + 0.7 * -0.05)
+        assert _change(world, RATE) == pytest.approx(0.02 * (0.3 * -5 + 0.1 * -4 + 0.6 * -2))
+
+    def test_a_beta_of_zero_is_a_measurement(self):
+        assert _change(_stock("X", beta=0.0), CRASH) == 0.0
+
+    def test_an_assumed_beta_is_not_reported_as_measured(self):
+        impact = PortfolioStressTestEngine([_fund("X")]).run_scenario(CRASH).holding_impacts[0]
+        assert impact.projected_change_pct == pytest.approx(-0.20)
+        assert impact.beta is None

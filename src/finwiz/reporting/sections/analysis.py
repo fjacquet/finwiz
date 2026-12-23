@@ -112,6 +112,10 @@ def _sensitivity_style(label: str) -> str:
     return 'style="color:#28a745"'
 
 
+def _beta_cell(beta: float | None) -> str:
+    return "non mesuré" if beta is None else f"{beta:.2f}"
+
+
 def generate_stress_test_section(stress_test_results: list[dict[str, Any]] | None) -> str:
     """Generate stress test analysis section.
 
@@ -130,7 +134,6 @@ def generate_stress_test_section(stress_test_results: list[dict[str, Any]] | Non
         name = escape(str(scenario.get("name", "Scenario inconnu")))
         description = escape(str(scenario.get("description", "")))
         impact_pct = result.get("total_portfolio_impact_pct", 0.0)
-        projected_pnl = result.get("total_projected_pnl", 0.0)
         holding_impacts = result.get("holding_impacts", [])
         most_affected = result.get("most_affected", [])
         least_affected = result.get("least_affected", [])
@@ -142,7 +145,7 @@ def generate_stress_test_section(stress_test_results: list[dict[str, Any]] | Non
             impact_rows.append(
                 f"<tr><td>{escape(str(hi.get('ticker', 'N/A')))}</td>"
                 f"<td>{escape(str(hi.get('sector', 'N/A')))}</td>"
-                f"<td>{hi.get('beta', 0):.2f}</td>"
+                f"<td>{_beta_cell(hi.get('beta'))}</td>"
                 f'<td style="{_impact_color(hi.get("projected_change_pct", 0))}">'
                 f"{hi.get('projected_change_pct', 0) * 100:+.1f}%</td>"
                 f"<td {_sensitivity_style(sens_label)}>{sens_label}</td></tr>"
@@ -161,10 +164,6 @@ def generate_stress_test_section(stress_test_results: list[dict[str, Any]] | Non
         <div class="stat-card">
           <div class="stat-number" style="{_impact_color(impact_pct)}">{impact_pct * 100:+.1f}%</div>
           <div>Impact total portefeuille</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-number">${projected_pnl:+,.0f}</div>
-          <div>P&amp;L projete</div>
         </div>
       </div>
       <p><strong>Plus affectes :</strong> {most_html} &nbsp;|&nbsp; <strong>Moins affectes :</strong> {least_html}</p>
@@ -185,7 +184,7 @@ def generate_stress_test_section(stress_test_results: list[dict[str, Any]] | Non
     return f"""
   <div class="section">
     <h2>Analyse de Stress du Portefeuille</h2>
-    <p class="muted">Projection de l'impact de scenarios de marche extremes sur le portefeuille.</p>
+    <p class="muted">Ordres de grandeur sur les positions valorisees, selon leur poids reel. Sensibilites aux taux et aux secteurs: hypotheses arrondies; part obligataire d'un fonds: duree supposee de 6 ans.</p>
     {cards_html}
   </div>
     """

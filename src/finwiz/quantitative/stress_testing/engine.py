@@ -1,10 +1,11 @@
 """Portfolio stress test engine with scenario-based impact calculations.
 
 All calculations are deterministic Python (AI Minimalism principle).
-Uses beta-adjusted returns for market crashes, duration-based impact
-for rate shocks, and sector mapping for sector-specific shocks.
+A crash follows beta; rate and sector shocks follow what each line holds, funds
+included. The sensitivities are round-number assumptions, not estimates.
 """
 
+import re
 from datetime import datetime
 from typing import Any
 
@@ -18,10 +19,44 @@ from finwiz.tools.logger import get_logger
 
 logger = get_logger(__name__)
 
-# Sectors sensitive to interest rate changes
-_RATE_SENSITIVE_GROWTH = {"Technology", "Communication Services", "Consumer Discretionary"}
-_RATE_SENSITIVE_FIXED = {"Real Estate", "Utilities"}
-_RATE_BENEFICIARIES = {"Financials"}
+# Price change per 1.00 of rate change, by sector, in the spelling of _sector_key.
+_RATE_SENSITIVITY = {
+    "technology": -5.0,
+    "communicationservices": -5.0,
+    "consumercyclical": -5.0,
+    "realestate": -4.0,
+    "utilities": -4.0,
+    "financialservices": 2.0,
+}
+_RATE_SENSITIVITY_OTHER = -2.0
+_RATE_SENSITIVITY_CRYPTO = -8.0
+# Yahoo gives no duration; this is that of a broad bond index. A short-term fund
+# loses less, a long-term one two to three times more.
+_ASSUMED_BOND_DURATION = 6.0
+# GICS names, for the four sectors Yahoo calls something else.
+_GICS_TO_YAHOO = {
+    "financials": "financialservices",
+    "consumerdiscretionary": "consumercyclical",
+    "consumerstaples": "consumerdefensive",
+    "materials": "basicmaterials",
+}
+
+
+def _sector_key(name: str | None) -> str:
+    """One spelling for "Financial Services", "financial_services" and "Financials"."""
+    key = re.sub(r"[^a-z]", "", (name or "").lower())
+    return _GICS_TO_YAHOO.get(key, key)
+
+
+def _sectors(holding: dict[str, Any]) -> dict[str, float]:
+    """Sector shares summing to 1: a fund's own mix when known, else the holding's single sector."""
+    weights = {_sector_key(k): v for k, v in (holding.get("sector_weights") or {}).items() if v > 0}
+    total = sum(weights.values())
+    return {k: v / total for k, v in weights.items()} if total else {_sector_key(holding.get("sector")): 1.0}
+
+
+def _bond_share(holding: dict[str, Any]) -> float:
+    return min(1.0, max(0.0, float((holding.get("asset_mix") or {}).get("bondPosition", 0.0))))
 
 
 class PortfolioStressTestEngine:
@@ -34,8 +69,9 @@ class PortfolioStressTestEngine:
 
     Optional fields:
         sector: str (GICS sector name)
-        beta: float (market beta, default 1.0)
-        duration: float (bond duration in years, for rate shock)
+        beta: float (market beta; without one the crash assumes 1.0 and the impact keeps beta=None)
+        asset_mix: dict (fund only, Yahoo keys such as "bondPosition", fractions)
+        sector_weights: dict (fund only, sector to fraction)
     """
 
     def __init__(self, holdings: list[dict[str, Any]]) -> None:
@@ -90,16 +126,15 @@ class PortfolioStressTestEngine:
 
     def _apply_market_crash(self, holding: dict, scenario: StressTestScenario) -> HoldingStressImpact:
         """Beta-adjusted market crash impact."""
-        beta = holding.get("beta", 1.0) or 1.0
+        beta = holding.get("beta")
         asset_type = holding.get("asset_type", "stock")
 
         # Crypto is more volatile (1.5x multiplier)
         multiplier = 1.5 if asset_type == "crypto" else 1.0
-        # Bonds have inverse/reduced correlation
-        if asset_type == "bond":
-            multiplier = -0.3
+        # Without a measured beta, only the part that is not bonds follows the market.
+        sensitivity = beta if beta is not None else 1.0 - _bond_share(holding)
 
-        change_pct = scenario.market_shock_pct * beta * multiplier
+        change_pct = scenario.market_shock_pct * sensitivity * multiplier
 
         return HoldingStressImpact(
             ticker=holding["ticker"],
@@ -112,30 +147,17 @@ class PortfolioStressTestEngine:
         )
 
     def _apply_rate_shock(self, holding: dict, scenario: StressTestScenario) -> HoldingStressImpact:
-        """Duration and sector-based rate shock impact."""
+        """Rate shock from the sector mix, and from an assumed duration for the bond part."""
         asset_type = holding.get("asset_type", "stock")
         sector = holding.get("sector", "Unknown")
-        duration = holding.get("duration", 0.0) or 0.0
         rate_decimal = scenario.rate_change_bps / 10000
 
-        if asset_type in ("bond", "fixed_income") or duration > 0:
-            # Fixed income: price drops with rate * duration
-            change_pct = -duration * rate_decimal
-        elif sector in _RATE_SENSITIVE_GROWTH:
-            # Growth stocks hurt by higher rates (DCF discount)
-            change_pct = -rate_decimal * 5  # ~5x rate sensitivity
-        elif sector in _RATE_SENSITIVE_FIXED:
-            # REITs, utilities hurt by higher rates
-            change_pct = -rate_decimal * 4
-        elif sector in _RATE_BENEFICIARIES:
-            # Banks benefit from wider spreads
-            change_pct = rate_decimal * 2
-        elif asset_type == "crypto":
-            # Crypto hurt by tighter monetary conditions
-            change_pct = -rate_decimal * 8
+        if asset_type == "crypto":
+            change_pct = rate_decimal * _RATE_SENSITIVITY_CRYPTO
         else:
-            # Generic equity: mild negative
-            change_pct = -rate_decimal * 2
+            bonds = _bond_share(holding)
+            equity = sum(share * _RATE_SENSITIVITY.get(key, _RATE_SENSITIVITY_OTHER) for key, share in _sectors(holding).items())
+            change_pct = rate_decimal * (-_ASSUMED_BOND_DURATION * bonds + equity * (1.0 - bonds))
 
         return HoldingStressImpact(
             ticker=holding["ticker"],
@@ -151,10 +173,9 @@ class PortfolioStressTestEngine:
         """Sector-specific shock with spillover to other sectors."""
         sector = holding.get("sector", "Unknown")
 
-        if sector == scenario.target_sector:
-            change_pct = scenario.sector_shock_pct
-        else:
-            change_pct = scenario.non_target_spillover_pct
+        hit = _sectors(holding).get(_sector_key(scenario.target_sector), 0.0)
+        # An equity shock; bonds are assumed not to move with it.
+        change_pct = (hit * scenario.sector_shock_pct + (1.0 - hit) * scenario.non_target_spillover_pct) * (1.0 - _bond_share(holding))
 
         return HoldingStressImpact(
             ticker=holding["ticker"],

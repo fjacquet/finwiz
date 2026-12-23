@@ -164,7 +164,6 @@ def test_stress_per_holding_table_is_folded() -> None:
     result = {
         "scenario": {"name": "Crash", "description": "d"},
         "total_portfolio_impact_pct": -0.1,
-        "total_projected_pnl": -100.0,
         "holding_impacts": [{"ticker": "AAPL", "sector": "Tech", "beta": 1.0, "projected_change_pct": -0.2, "sensitivity_label": "HIGH"}],
         "most_affected": ["AAPL"],
         "least_affected": [],

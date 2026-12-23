@@ -475,14 +475,14 @@ class BatchDataPreFetcher:
         """Add sector and beta enrichment data for stress testing.
 
         Extracts sector and beta from Yahoo Finance info data when available.
-        Falls back to 'Unknown' sector and 1.0 beta if not found.
+        A value Yahoo does not give stays None.
         """
         for ticker, data in combined_data.items():
             yf_ticker = yf_data.get(ticker, {})
             info = yf_ticker.get("info", {}) or {}
             data["enrichment"] = {
-                "sector": info.get("sector", "Unknown"),
-                "beta": info.get("beta", 1.0) if info.get("beta") is not None else 1.0,
+                "sector": info.get("sector"),
+                "beta": info.get("beta"),
             }
 
     def _save_to_cache(self, data: dict[str, dict[str, Any]]) -> None:

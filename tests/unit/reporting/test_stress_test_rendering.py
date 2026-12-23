@@ -8,7 +8,6 @@ def _make_stress_result(
     description: str = "Simulates a 20% broad market decline",
     scenario_type: str = "market_crash",
     impact_pct: float = -0.12,
-    projected_pnl: float = -24000.0,
     holding_impacts: list | None = None,
     most_affected: list | None = None,
     least_affected: list | None = None,
@@ -23,7 +22,6 @@ def _make_stress_result(
                 "beta": 1.25,
                 "current_weight_pct": 8.0,
                 "projected_change_pct": -0.25,
-                "projected_pnl": -5000.0,
                 "sensitivity_label": "HIGH",
             },
             {
@@ -33,7 +31,6 @@ def _make_stress_result(
                 "beta": 0.65,
                 "current_weight_pct": 4.0,
                 "projected_change_pct": -0.06,
-                "projected_pnl": -600.0,
                 "sensitivity_label": "LOW",
             },
             {
@@ -43,7 +40,6 @@ def _make_stress_result(
                 "beta": 0.95,
                 "current_weight_pct": 5.0,
                 "projected_change_pct": -0.10,
-                "projected_pnl": -1000.0,
                 "sensitivity_label": "MEDIUM",
             },
         ]
@@ -59,7 +55,6 @@ def _make_stress_result(
             "non_target_spillover_pct": 0.0,
         },
         "total_portfolio_impact_pct": impact_pct,
-        "total_projected_pnl": projected_pnl,
         "holding_impacts": holding_impacts,
         "most_affected": most_affected or ["AAPL", "XOM"],
         "least_affected": least_affected or ["JNJ"],
@@ -99,9 +94,14 @@ class TestStressTestSectionRendersWithData:
         assert "Plus affectes" in html
         assert "Moins affectes" in html
 
-    def test_contains_projected_pnl(self):
-        html = generate_stress_test_section([_make_stress_result(projected_pnl=-24000.0)])
-        assert "-24,000" in html
+    def test_no_profit_and_loss_line(self):
+        """Nothing ever computed it: the report showed "$+0" for every scenario."""
+        assert "P&amp;L" not in generate_stress_test_section([_make_stress_result()])
+
+    def test_assumed_beta_is_not_shown_as_measured(self):
+        result = _make_stress_result()
+        result["holding_impacts"][0]["beta"] = None
+        assert "non mesuré" in generate_stress_test_section([result])
 
     def test_renders_multiple_scenarios(self):
         results = [
