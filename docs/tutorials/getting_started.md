@@ -101,7 +101,7 @@ commands below would run the full flow and silently ignore everything after
 The supported entry point is:
 
 ```bash
-crewai flow kickoff
+uv run kickoff
 ```
 
 To analyse a specific holding, pass parameters through CrewAI's own inputs
@@ -120,7 +120,7 @@ Analyze your entire portfolio:
 
 ```bash
 # Portfolio review is Phase 2 of the single flow — there is no separate mode
-crewai flow kickoff
+uv run kickoff
 ```
 
 Your portfolio holdings should be stored in CSV files:
@@ -171,7 +171,7 @@ Eight grades, not six — a report row showing **B+** or **C+** is not an error.
 ```bash
 # Run with debug logging
 export LOG_LEVEL=DEBUG
-crewai flow kickoff
+uv run kickoff
 ```
 
 ### Staging
@@ -179,7 +179,7 @@ crewai flow kickoff
 ```bash
 # Run with validation warnings
 export VALIDATION_STRICTNESS=warn
-crewai flow kickoff
+uv run kickoff
 ```
 
 ### Production
@@ -188,7 +188,7 @@ crewai flow kickoff
 # Run with strict validation
 export VALIDATION_STRICTNESS=error
 export LOG_LEVEL=INFO
-crewai flow kickoff
+uv run kickoff
 ```
 
 ## Daily Operations

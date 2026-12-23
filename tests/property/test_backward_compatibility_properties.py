@@ -48,7 +48,6 @@ class TestImportBackwardCompatibility:
                 "get_batch_prefetch_config",
                 "create_retry_decorator",
                 # Utility function
-                "plot",
             ]
         )
     )
@@ -87,9 +86,6 @@ class TestImportBackwardCompatibility:
         elif import_name.startswith("get_") or import_name.startswith("create_"):
             # Should be a function
             assert inspect.isfunction(imported_object) or inspect.ismethod(imported_object), f"{import_name} should be a function"
-        elif import_name == "plot":
-            # Should be a function
-            assert inspect.isfunction(imported_object), f"{import_name} should be a function"
 
     @settings(
         max_examples=50,
@@ -103,7 +99,6 @@ class TestImportBackwardCompatibility:
                     "FinwizFlow",
                     "FinwizState",
                     "FlowStateManager",
-                    "plot",
                 ]
             ),
             min_size=2,
@@ -260,7 +255,7 @@ class TestAPIBackwardCompatibility:
         method_name=st.sampled_from(
             [
                 # Flow listener methods (public API)
-                "run_sequential_workflow",  # The only @start method; drives all six phases
+                "run_sequential_workflow",  # Drives all six phases
                 # Orchestrator property accessors
                 "error_handler_orch",
                 "progress_orch",
@@ -345,7 +340,7 @@ class TestAPIBackwardCompatibility:
     @given(
         method_name=st.sampled_from(
             [
-                "run_sequential_workflow",  # The only @start method; drives all six phases
+                "run_sequential_workflow",  # Drives all six phases
             ]
         )
     )
@@ -387,9 +382,7 @@ class TestAPIBackwardCompatibility:
                 "__init__",
                 "__class__",
                 "__module__",
-                "state",
                 "kickoff",
-                "plot",
             ]
         )
     )

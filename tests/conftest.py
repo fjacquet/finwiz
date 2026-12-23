@@ -136,7 +136,7 @@ def _isolate_global_state(monkeypatch):
     destructive global mutation.
 
     A test that needs a specific value sets it AFTER this fixture runs (e.g.
-    ``monkeypatch.setenv("SERPER_API_KEY", "test-serper-key-32-characters-long")``),
+    ``monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")``),
     which wins.
     """
     import finwiz.config.features.flags as _flags

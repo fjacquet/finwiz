@@ -35,16 +35,14 @@ class TestConfigurationManager:
 
         # Check that essential keys are present
         key_names = [key.env_var for key in config_manager.REQUIRED_API_KEYS]
-        assert "OPENAI_API_KEY" in key_names
-        assert "SERPER_API_KEY" in key_names
+        assert "OPENROUTER_API_KEY" in key_names
         assert "ALPHA_VANTAGE_API_KEY" in key_names
 
     def test_should_load_environment_from_custom_file(self):
         """Test loading environment variables from custom .env file."""
         # Arrange
         with tempfile.NamedTemporaryFile(mode="w", suffix=".env", delete=False) as f:
-            f.write("OPENAI_API_KEY=sk-test-key-from-file\n")
-            f.write("SERPER_API_KEY=test-serper-key\n")
+            f.write("OPENROUTER_API_KEY=sk-test-key-from-file\n")
             temp_env_file = f.name
 
         try:
@@ -52,8 +50,7 @@ class TestConfigurationManager:
             ConfigurationManager(env_file=temp_env_file)
 
             # Assert
-            assert os.getenv("OPENAI_API_KEY") == "sk-test-key-from-file"
-            assert os.getenv("SERPER_API_KEY") == "test-serper-key"
+            assert os.getenv("OPENROUTER_API_KEY") == "sk-test-key-from-file"
         finally:
             # Cleanup
             Path(temp_env_file).unlink()
@@ -64,8 +61,7 @@ class TestConfigurationManager:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
             },
         )
@@ -77,9 +73,8 @@ class TestConfigurationManager:
         # Assert
         assert result is True
         assert len(config_manager.missing_keys) == 0
-        assert len(config_manager.api_keys) >= 3
-        assert "OpenAI" in config_manager.api_keys
-        assert "Serper" in config_manager.api_keys
+        assert len(config_manager.api_keys) == 2
+        assert "OpenRouter" in config_manager.api_keys
 
     def test_should_raise_configuration_error_for_missing_required_keys(self):
         """Test that missing required API keys raise ConfigurationError."""
@@ -92,20 +87,20 @@ class TestConfigurationManager:
 
         error = exc_info.value
         assert len(error.missing_keys) > 0
-        assert "OPENAI_API_KEY" in error.missing_keys
+        assert "OPENROUTER_API_KEY" in error.missing_keys
         assert len(error.remediation_guidance) > 0
 
-    def test_should_validate_openai_api_key_format(self):
-        """Test OpenAI API key format validation."""
+    def test_should_validate_openrouter_api_key_format(self):
+        """Test OpenRouter API key format validation."""
         # Arrange
         config_manager = ConfigurationManager()
-        openai_config = next(k for k in config_manager.REQUIRED_API_KEYS if k.env_var == "OPENAI_API_KEY")
+        openrouter_config = next(k for k in config_manager.REQUIRED_API_KEYS if k.env_var == "OPENROUTER_API_KEY")
 
         # Act & Assert
-        assert config_manager._validate_key_format(openai_config, "sk-valid-key-1234567890") is True
-        assert config_manager._validate_key_format(openai_config, "invalid-key") is False
-        assert config_manager._validate_key_format(openai_config, "sk-short") is False
-        assert config_manager._validate_key_format(openai_config, "") is False
+        assert config_manager._validate_key_format(openrouter_config, "sk-or-valid-key-1234567890-abcdefgh") is True
+        assert config_manager._validate_key_format(openrouter_config, "invalid-key") is False
+        assert config_manager._validate_key_format(openrouter_config, "sk-short") is False
+        assert config_manager._validate_key_format(openrouter_config, "") is False
 
     def test_should_validate_other_api_key_formats(self):
         """Test validation of other API key formats."""
@@ -113,13 +108,9 @@ class TestConfigurationManager:
         config_manager = ConfigurationManager()
 
         # Get different API key configs
-        serper_config = next(k for k in config_manager.REQUIRED_API_KEYS if k.env_var == "SERPER_API_KEY")
         alpha_config = next(k for k in config_manager.REQUIRED_API_KEYS if k.env_var == "ALPHA_VANTAGE_API_KEY")
 
         # Act & Assert
-        assert config_manager._validate_key_format(serper_config, "a" * 32) is True
-        assert config_manager._validate_key_format(serper_config, "short") is False
-
         assert config_manager._validate_key_format(alpha_config, "a" * 16) is True
         assert config_manager._validate_key_format(alpha_config, "short") is False
 
@@ -140,14 +131,14 @@ class TestConfigurationManager:
         """Test generation of detailed remediation guidance."""
         # Arrange
         config_manager = ConfigurationManager()
-        config_manager.missing_keys = ["OPENAI_API_KEY", "SERPER_API_KEY"]
+        config_manager.missing_keys = ["OPENROUTER_API_KEY", "ALPHA_VANTAGE_API_KEY"]
 
         # Act
         guidance = config_manager._generate_remediation_guidance()
 
         # Assert
-        assert "OPENAI_API_KEY" in guidance
-        assert "SERPER_API_KEY" in guidance
+        assert "OPENROUTER_API_KEY" in guidance
+        assert "ALPHA_VANTAGE_API_KEY" in guidance
         assert ".env file" in guidance
         assert "environment variables" in guidance
         assert "Example .env file:" in guidance
@@ -158,8 +149,7 @@ class TestConfigurationManager:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
             },
         )
@@ -167,10 +157,10 @@ class TestConfigurationManager:
         config_manager.validate_api_keys()
 
         # Act
-        api_key = config_manager.get_api_key("OpenAI")
+        api_key = config_manager.get_api_key("OpenRouter")
 
         # Assert
-        assert api_key == "sk-test-openai-key-1234567890"
+        assert api_key == "sk-or-test-openrouter-key-1234567890"
 
     def test_should_return_none_for_unconfigured_service(self, mocker):
         """Test that None is returned for unconfigured services."""
@@ -189,8 +179,7 @@ class TestConfigurationManager:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
             },
         )
@@ -198,7 +187,7 @@ class TestConfigurationManager:
         config_manager.validate_api_keys()
 
         # Act & Assert
-        assert config_manager.is_service_available("OpenAI") is True
+        assert config_manager.is_service_available("OpenRouter") is True
         assert config_manager.is_service_available("NonExistentService") is False
 
     def test_should_provide_configuration_summary(self, mocker):
@@ -207,8 +196,7 @@ class TestConfigurationManager:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
             },
         )
@@ -249,8 +237,7 @@ class TestConfigurationManager:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
             },
         )
@@ -290,8 +277,7 @@ class TestConfigurationManagerConvenienceFunctions:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
             },
         )
@@ -307,18 +293,17 @@ class TestConfigurationManagerConvenienceFunctions:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
             },
         )
         validate_startup_configuration()  # Initialize configuration
 
         # Act
-        api_key = get_api_key("OpenAI")
+        api_key = get_api_key("OpenRouter")
 
         # Assert
-        assert api_key == "sk-test-openai-key-1234567890"
+        assert api_key == "sk-or-test-openrouter-key-1234567890"
 
     def test_should_check_service_availability_via_convenience_function(self, mocker):
         """Test is_service_available convenience function."""
@@ -326,15 +311,14 @@ class TestConfigurationManagerConvenienceFunctions:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
             },
         )
         validate_startup_configuration()  # Initialize configuration
 
         # Act & Assert
-        assert is_service_available("OpenAI") is True
+        assert is_service_available("OpenRouter") is True
         assert is_service_available("NonExistentService") is False
 
 
@@ -404,8 +388,7 @@ class TestConfigurationManagerIntegration:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
                 "CHART_IMG_API_KEY": "test-chart-img-key-16chars",
             },
@@ -426,8 +409,7 @@ class TestConfigurationManagerIntegration:
         mocker.patch.dict(
             os.environ,
             {
-                "OPENAI_API_KEY": "sk-test-openai-key-1234567890",
-                "SERPER_API_KEY": "test-serper-key-32-characters-long",
+                "OPENROUTER_API_KEY": "sk-or-test-openrouter-key-1234567890",
                 "ALPHA_VANTAGE_API_KEY": "test-alpha-vantage-key",
                 # Missing optional keys like CHART_IMG_API_KEY
             },
@@ -440,5 +422,5 @@ class TestConfigurationManagerIntegration:
         # Assert
         assert result is True  # Should succeed with just required keys
         assert len(config_manager.missing_keys) == 0
-        assert "OpenAI" in config_manager.api_keys
+        assert "OpenRouter" in config_manager.api_keys
         assert "Chart-img" not in config_manager.api_keys  # Optional key not configured

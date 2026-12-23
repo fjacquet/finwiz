@@ -75,12 +75,6 @@ def kickoff() -> None:
         # Step 6: The run gate left its verdict on state. PASS/WARN → 0, FAIL → 1,
         # ERROR or no verdict at all → 2. "Nothing to report" and "I did not look"
         # must never share an exit code.
-        #
-        # Read it off the FLOW's state, not off `flow_state`: crewai's Flow.__init__
-        # validates the state argument into a copy (`finwiz_flow.state is not
-        # flow_state`, and even its `id` differs), so the gate wrote the verdict on
-        # an object the caller never sees. Reading the outer one gave None — exit 2
-        # — for PASS, WARN and FAIL alike.
         gate_verdict = getattr(finwiz_flow.state, "gate_verdict", None)
         exit_code = exit_code_for(gate_verdict)
         logger.info(f"✅ FinWiz analysis workflow completed — run gate {gate_verdict or 'ERROR'} (exit {exit_code})")
@@ -95,8 +89,8 @@ def kickoff() -> None:
         logger.critical(f"❌ FinWiz analysis workflow failed: {e!s}", exc_info=True)
         logger.critical(f"Check the logs above for detailed error information; the run gate never judged this run (exit {exit_code})")
 
-    # Step 7: Force-exit the process so third-party thread pools
-    # (CrewAI, LiteLLM, httpx) don't block Python's threading._shutdown().
+    # Step 7: Force-exit: the thread of a holding that timed out cannot be stopped,
+    # and Python would wait for it in threading._shutdown().
     # Flush logs first to ensure nothing is lost.
     logging.shutdown()
     os._exit(exit_code)

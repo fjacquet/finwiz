@@ -67,13 +67,15 @@ tree of whatever branch is checked out. Fence fragments as `text` instead.
 ## Architecture
 
 Entry: `main.py` → `core/app_initializer.py` → `flows/orchestrator.py` (`FinwizFlow`).
-The analysis pipeline lives in `analysis/stages/` (`run_pipeline`). Phase 4 (Discovery) is Python scoring, not the crews.
+The analysis pipeline lives in `analysis/stages/` (`run_pipeline`). Phase 4 (Discovery) is Python scoring.
 
-### Crew Pattern
+### The LLM calls
 
-Each crew lives in `crews/<name>/` with `config/agents.yaml`, `config/tasks.yaml`, and a crew class using `@CrewBase`.
-
-**`deep_analysis` is the only crew.** It is reached from `analysis/_helpers.py`. The six crews that used to exist — `stock_crew`, `etf_crew`, `crypto_crew`, `investment_discovery_crew`, `portfolio_rebalancing_crew`, `report_crew` — were deleted along with `CrewFactory` (the dependency-injected factory that constructed them at flow startup but never called any of them; see #187) because nothing invoked their execution methods. No `*_export.json` was ever produced by any of them.
+There is no agent framework (ADR-017). `analysis/qualitative_request.py` makes the
+one call that analyses a holding; its prompt is `analysis/prompts/qualitative.yaml`.
+Research (SWOT, Porter, news, posture) goes through `infrastructure/resilience/research_retry.py`.
+Both use `infrastructure/research/openrouter_structured.py`. Do not add an agent
+where one request with a schema does the job.
 
 ## Critical Rules
 
@@ -111,9 +113,8 @@ Testing conventions and gotchas live in `tests/CLAUDE.md`.
 ## Environment Variables
 
 ```bash
-OPENAI_API_KEY=...              # Required
-SERPER_API_KEY=...              # Required
-# Optional: ANTHROPIC_API_KEY, PERPLEXITY_API_KEY, ALPHA_VANTAGE_API_KEY, etc.
+OPENROUTER_API_KEY=...          # Required: every LLM call
+# Optional: PERPLEXITY_API_KEY (research fallback), SERPER_API_KEY, ALPHA_VANTAGE_API_KEY, etc.
 # Research providers, research cache and FF_PERPLEXITY_RESEARCH: see src/finwiz/analysis/CLAUDE.md
 # Feature flags are all FF_-prefixed, e.g. FF_PERPLEXITY_RESEARCH
 #   (full registry: config/features/definitions.py)
@@ -127,14 +128,10 @@ SERPER_API_KEY=...              # Required
 
 ### Parameterizing a flow run
 
-`crewai flow kickoff` is the sole production entry point. Flow parameters are
-passed via CrewAI-native mechanisms — not via argparse.
+`uv run kickoff` is the sole production entry point. There is no argparse: a run
+is configured by the environment.
 
-**Reading the exit code:** use `uv run kickoff`, not `crewai flow kickoff`. The
-run gate sets the process exit code (0 pass/warn, 1 fail, 2 could-not-evaluate),
-but the vendored CLI catches the child's `CalledProcessError` and returns 0
-regardless, so `crewai flow kickoff` reports success for every run. Anything
-that inspects `$?` — cron, CI, a shell `&&` — must call `uv run kickoff`.
+**Exit code:** the run gate sets it (0 pass/warn, 1 fail, 2 could-not-evaluate).
 `make gate` re-judges a saved `output/run_summary.json`, but read its verdict
 from the printed block, not from `$?`: GNU make exits 2 whenever a recipe
 fails, so it reports 2 for FAIL and 2 for ERROR alike — collapsing the one
@@ -142,11 +139,8 @@ distinction the exit codes exist to draw. Anything inspecting `$?` must call
 `uv run python scripts/run_gate.py output/run_summary.json` directly; that
 does return 0/1/2 truthfully.
 
-- **Programmatic:** call `FinwizFlow(state=FinwizState()).kickoff(inputs={...})`.
-  Inputs populate the structured `FinwizState` Pydantic fields before any
-  `@start()` method runs. The `discovery_enabled` field is preserved for API
-  stability but Phase 4 runs unconditionally regardless of its value.
-
+- **Programmatic:** `FinwizFlow(state=FinwizState(...)).kickoff()`. The flow works on
+  the state object you pass, so read the results there.
 
 ## grepai - Semantic Code Search
 

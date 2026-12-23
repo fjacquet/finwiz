@@ -1,7 +1,7 @@
 [project]
 name = "finwiz"
 version = "5.21.0"
-description = "finwiz using crewAI"
+description = "Portfolio analysis: Python scores, one LLM call per holding for the qualitative part"
 authors = [{ name = "Frederic Jacquet", email = "fred.jacquet@gmail.com" }]
 license = "MIT"
 license-files = ["LICENSE"]
@@ -36,8 +36,6 @@ dependencies = [
 
 [project.scripts]
 kickoff = "finwiz.main:kickoff"
-run_crew = "finwiz.main:kickoff"
-plot = "finwiz.main:plot"
 
 [build-system]
 requires = ["hatchling"]
@@ -45,10 +43,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.metadata]
 allow-direct-references = true
-
-[tool.crewai]
-type = "flow"
-project_id = "6bdba4bf-05fb-4d05-a7b9-0c0c87fdd82c"
 
 [tool.deptry.per_rule_ignores]
 # Imported directly but intentionally not declared as top-level dependencies:

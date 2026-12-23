@@ -44,7 +44,7 @@ USE_MINIMAL_RISK_TOOLS=true
 # Both optimizations enabled (fastest, cheapest)
 RISK_ASSESSMENT_USE_MINI=true
 USE_MINIMAL_RISK_TOOLS=true
-crewai flow kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
+uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
 ```
 
 **Baseline Configuration (No Optimizations):**
@@ -53,7 +53,7 @@ crewai flow kickoff  # analyzes the whole configured portfolio — main.py takes
 # Both optimizations disabled (for comparison)
 RISK_ASSESSMENT_USE_MINI=false
 USE_MINIMAL_RISK_TOOLS=false
-crewai flow kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
+uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
 ```
 
 ## Phase 1: gpt-4o-mini for Risk Assessment
@@ -202,28 +202,28 @@ export USE_MINIMAL_RISK_TOOLS=false
 
 ```bash
 RISK_ASSESSMENT_USE_MINI=true USE_MINIMAL_RISK_TOOLS=true \
-  time crewai flow kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
+  time uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
 ```
 
 **Scenario 2: Phase 1 Only**
 
 ```bash
 RISK_ASSESSMENT_USE_MINI=true USE_MINIMAL_RISK_TOOLS=false \
-  time crewai flow kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
+  time uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
 ```
 
 **Scenario 3: Phase 2 Only**
 
 ```bash
 RISK_ASSESSMENT_USE_MINI=false USE_MINIMAL_RISK_TOOLS=true \
-  time crewai flow kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
+  time uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
 ```
 
 **Scenario 4: Baseline (No Optimizations)**
 
 ```bash
 RISK_ASSESSMENT_USE_MINI=false USE_MINIMAL_RISK_TOOLS=false \
-  time crewai flow kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
+  time uv run kickoff  # analyzes the whole configured portfolio — main.py takes no CLI args
 ```
 
 ### Expected Results
@@ -248,16 +248,16 @@ RISK_ASSESSMENT_USE_MINI=false USE_MINIMAL_RISK_TOOLS=false \
 Compare risk scores between optimized and baseline configurations:
 
 ```bash
-# crewai flow kickoff analyzes the whole configured portfolio (main.py
+# uv run kickoff analyzes the whole configured portfolio (main.py
 # takes no CLI args — a single-ticker run isn't possible this way)
 
 # Generate optimized results
 RISK_ASSESSMENT_USE_MINI=true USE_MINIMAL_RISK_TOOLS=true \
-  crewai flow kickoff > output_optimized.txt
+  uv run kickoff > output_optimized.txt
 
 # Generate baseline results
 RISK_ASSESSMENT_USE_MINI=false USE_MINIMAL_RISK_TOOLS=false \
-  crewai flow kickoff > output_baseline.txt
+  uv run kickoff > output_baseline.txt
 
 # Compare risk scores
 diff output_optimized.txt output_baseline.txt

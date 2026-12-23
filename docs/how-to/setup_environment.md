@@ -163,7 +163,7 @@ FF_PERPLEXITY_RESEARCH=false
 ENABLE_ALPHA_VANTAGE=false
 
 # Run it
-crewai flow kickoff
+uv run kickoff
 ```
 
 ### Staging Environment
@@ -179,7 +179,7 @@ FF_PERPLEXITY_RESEARCH=false
 ENABLE_ALPHA_VANTAGE=false
 
 # Run it
-crewai flow kickoff
+uv run kickoff
 ```
 
 ### Production Environment
@@ -195,7 +195,7 @@ FF_PERPLEXITY_RESEARCH=true
 ENABLE_ALPHA_VANTAGE=true
 
 # Run it
-crewai flow kickoff
+uv run kickoff
 ```
 
 ## Directory Structure
@@ -294,7 +294,7 @@ except Exception as e:
 
 ```bash
 # Run a simple analysis to test everything works
-crewai flow kickoff
+uv run kickoff
 ```
 
 ## Advanced Configuration
@@ -519,7 +519,7 @@ export VALIDATION_STRICTNESS=error
 # (no such script — `make check` is the closest equivalent)
 
 # Start application
-crewai flow kickoff
+uv run kickoff
 ```
 
 ## Next Steps

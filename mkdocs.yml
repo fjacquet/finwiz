@@ -226,6 +226,7 @@ nav:
       - ADR-014: adr/ADR-014-crypto-market-data-sources.md
       - ADR-015: adr/ADR-015-research-result-cache.md
       - ADR-016: adr/ADR-016-review-level-not-stop-loss.md
+      - ADR-017: adr/ADR-017-direct-llm-call-instead-of-crewai.md
 
   - Development:
       - Dependency Policy: development/dependencies.md

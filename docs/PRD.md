@@ -16,7 +16,7 @@ Individual investors managing diversified multi-asset portfolios (stocks, ETFs, 
 
 | ID | Story | Acceptance Criteria |
 |----|-------|---------------------|
-| US-1 | As an investor, I want to run a complete portfolio analysis with a single command | `crewai flow kickoff` executes all 6 phases end-to-end |
+| US-1 | As an investor, I want to run a complete portfolio analysis with a single command | `uv run kickoff` executes all 6 phases end-to-end |
 | US-2 | As an investor, I want each holding graded A+ to F with a composite score | Composite = 40% fundamental + 30% technical + 30% risk |
 | US-3 | As an investor, I want AI-generated qualitative insights alongside Python scores | SEC analysis, market narrative, risk assessment produced per holding |
 | US-4 | As an investor, I want discovery of A+ investment opportunities I don't hold | Discovery crews screen stocks, ETFs, and crypto separately |

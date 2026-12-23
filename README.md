@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-success)](https://pre-commit.com/)
 
-FinWiz analyzes portfolios of stocks, ETFs, and crypto using a hybrid approach: deterministic Python scoring ($0, <100ms) for quantitative analysis and CrewAI crews for qualitative insights only. Each holding is graded A+ to F with a composite score (40% fundamental, 30% technical, 30% risk) and an honest trust banner that shows exactly how much of the analysis succeeded.
+FinWiz analyzes portfolios of stocks, ETFs, and crypto using a hybrid approach: deterministic Python scoring ($0, <100ms) for quantitative analysis and one LLM call per holding for the qualitative part, plus web-grounded research. Each holding is graded A+ to F with a composite score (40% fundamental, 30% technical, 30% risk) and an honest trust banner that shows exactly how much of the analysis succeeded.
 
 ## Quick Start
 
@@ -19,13 +19,10 @@ git clone https://github.com/fjacquet/finwiz.git && cd finwiz
 uv sync
 
 # Configure
-cp .env.example .env   # add OPENAI_API_KEY and SERPER_API_KEY at minimum
+cp .env.example .env   # add OPENROUTER_API_KEY at minimum
 
-# Run a full portfolio analysis
-crewai flow kickoff
-
-# Same run, but the shell sees the run gate's exit code (0 pass, 1 fail, 2 could-not-evaluate).
-# `crewai flow kickoff` always exits 0, so use this in cron/CI or anywhere you check $?.
+# Run a full portfolio analysis.
+# Exit code: 0 the run gate passed, 1 it failed, 2 nobody could judge the run.
 uv run kickoff
 ```
 
@@ -44,8 +41,8 @@ Reports are written to `output/` as styled HTML files, one per phase.
 
 **For contributors / extenders** — modifying FinWiz:
 
-- [Developer Guide](docs/development/DEVELOPER_GUIDE.md) — architecture, code organization, core patterns, custom crews, testing, performance, deployment, contributing
-- [Architecture Decision Records](docs/adr/) — ADR-001 through ADR-010 (latest: [ADR-010 Fact Pack — Grounded Qualitative](docs/adr/ADR-010-fact-pack-grounded-qualitative.md))
+- [Developer Guide](docs/development/DEVELOPER_GUIDE.md) — architecture, code organization, core patterns, testing, performance, deployment, contributing
+- [Architecture Decision Records](docs/adr/) — start with [ADR-003](docs/adr/ADR-003-ai-minimalism.md) (what the AI may do), [ADR-014](docs/adr/ADR-014-crypto-market-data-sources.md) (missing data stays missing) and [ADR-017](docs/adr/ADR-017-direct-llm-call-instead-of-crewai.md) (why there is no agent framework)
 - [PRD](docs/PRD.md) — product requirements and scope boundaries
 - [CLAUDE.md](CLAUDE.md) — Claude Code conventions, MCP usage, coding standards
 
