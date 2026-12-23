@@ -10,8 +10,6 @@ import logging
 import os
 import warnings
 
-from dotenv import load_dotenv
-
 from finwiz.analysis.run_gate import exit_code_for
 from finwiz.cli.argument_parser import (
     initialize_configuration,
@@ -21,10 +19,6 @@ from finwiz.flow_state import FinwizState
 from finwiz.flows.orchestrator import FinwizFlow
 from finwiz.schemas.run_summary import Verdict
 from finwiz.tools.logger import get_logger, setup_logging
-
-# Load .env at module import so configuration from .env is available regardless
-# of which crew modules get imported first.
-load_dotenv()
 
 # Setup logging configuration
 log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "logs")

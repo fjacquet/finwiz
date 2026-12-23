@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `.env` is loaded before the modules that read the environment when imported. `FINWIZ_CREW_TIMEOUT`, `RESEARCH_CONCURRENCY` and the endpoint URLs relied on CrewAI loading it early.
 - A holdings CSV that is missing, unreadable, without a `Ticker` column, or that holds an unreadable quantity (`1'000`, `1,5`) now stops the run with the file and every bad line named (exit 2), before any paid call. It used to shrink the portfolio silently. If you own no crypto, keep a file with only its header.
 - A holding's page shows one verdict. Its headline was written before the strategic rating and the ranking changed the grade, so it could read « D, HOLD » above « F, SELL ».
 - A failed analysis keeps its asset class, so its specific reason reaches the report and a failed ETF is no longer filed under `output/stock/`.

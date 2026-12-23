@@ -16,6 +16,9 @@ instead of `LLM_MODEL_MINI`. Without any of these, both use
 `google/gemini-3.8-flash`. Model ids are OpenRouter's (`provider/model`); a leading
 `openrouter/` is accepted and removed.
 
+The analysis call is made only with `DEEP_ANALYSIS_AI_SUMMARY=true` (see
+[Performance](performance.md)). Without it, pages carry short Python text.
+
 ## Settings
 
 | Variable | Default | Effect |

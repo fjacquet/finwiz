@@ -34,9 +34,13 @@ with Homebrew, check `/opt/homebrew/bin/uv --version` and run
 
 ## Configuration
 
-The start-up log names a mode (`maximum_speed`, `balanced`, `baseline`) derived from
-these variables, with expected times and costs. Those figures are old estimates, not
-measurements, and the mode changes nothing else.
+**`DEEP_ANALYSIS_AI_SUMMARY` decides whether the AI writes at all.** Its default is
+`false`: with `RISK_ASSESSMENT_USE_MINI=true` that is the `maximum_speed` mode, which
+makes no qualitative call. Each page then carries short Python text and says so. Set
+it to `true` for the full analysis.
+
+The start-up log names the mode (`maximum_speed`, `balanced`, `baseline`) with expected
+times and costs. Those figures are old estimates, not measurements.
 
 ### Configuration Management
 
@@ -70,7 +74,7 @@ else:
 | Variable                   | Default | Description                            | Impact                           |
 | -------------------------- | ------- | -------------------------------------- | -------------------------------- |
 | `RISK_ASSESSMENT_USE_MINI` | `true`  | Use `LLM_MODEL_MINI` for the analysis   | cheaper, depends on the model    |
-| `DEEP_ANALYSIS_AI_SUMMARY` | `false` | Generate optional AI summary           | +5-10s per ticker, +\$0.01 cost  |
+| `DEEP_ANALYSIS_AI_SUMMARY` | `false` | Ask the AI for the qualitative text     | about 30 s and one call per holding |
 | `DEEP_ANALYSIS_BATCH_SIZE` | `10`    | Concurrent analysis batch size         | Higher = faster but more memory  |
 
 #### Automatic Mode Detection
