@@ -6,6 +6,8 @@ No API key required.
 
 from __future__ import annotations
 
+import requests
+
 from finwiz.data.adapters.base_adapter import DataAcquisitionError
 from finwiz.tools.logger import get_logger
 
@@ -55,8 +57,15 @@ class FearGreedAdapter:
         # Primary: fear-and-greed library
         try:
             import fear_and_greed
+            from fear_and_greed.cnn import URL, USER_AGENTS
 
-            result = fear_and_greed.get()
+            def fetch() -> dict:
+                """Make the library's own request, with the time limit it lacks."""
+                resp = requests.get(URL, headers={"User-Agent": USER_AGENTS[0]}, timeout=self.timeout_seconds)
+                resp.raise_for_status()
+                return resp.json()
+
+            result = fear_and_greed.get(fetcher=fetch)
             value = int(result.value)
             label = result.description
             self._cached_value = (value, label)
@@ -67,8 +76,6 @@ class FearGreedAdapter:
 
         # Fallback: direct HTTP to CNN endpoint
         try:
-            import requests
-
             from finwiz.config.endpoints import FEAR_GREED_BASE
 
             resp = requests.get(FEAR_GREED_BASE, timeout=self.timeout_seconds)

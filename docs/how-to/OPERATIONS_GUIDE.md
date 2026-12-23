@@ -359,6 +359,10 @@ a re-run can appear to skip work it is in fact redoing.
 
 The system enforces timeouts to prevent indefinite hangs:
 
+**Keep the machine awake.** Sleep drops open connections. Each silent one is given up
+after 15 seconds, but the run still pauses: on a Mac, use `caffeinate -i uv run kickoff`
+with the lid open.
+
 **Per-Holding Timeout:**
 
 - Default: 5 minutes per holding

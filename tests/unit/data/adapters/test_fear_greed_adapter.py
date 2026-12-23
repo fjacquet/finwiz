@@ -48,6 +48,16 @@ class TestFearGreedAdapter:
         assert value == 35
         assert label == "Fear"
 
+    def test_library_request_has_a_time_limit(self, mocker):
+        """The library calls requests without a timeout, which the socket default does not reach."""
+        response = mocker.MagicMock()
+        response.json.return_value = {"fear_and_greed": {"score": 49.0, "rating": "neutral", "timestamp": "2026-12-23T17:00:00+00:00"}}
+        get = mocker.patch("requests.get", return_value=response)
+
+        assert FearGreedAdapter(timeout_seconds=5.0).get_fear_greed() == (49, "neutral")
+        assert get.call_count == 1
+        assert get.call_args.kwargs["timeout"] == 5.0
+
     def test_http_fallback_when_library_fails(self, mocker):
         mock_fg = mocker.patch("fear_and_greed.get", side_effect=ConnectionError("Library failed"))
 
