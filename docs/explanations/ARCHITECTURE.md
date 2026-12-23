@@ -37,7 +37,7 @@ graph TB
     T --> W[JSON Exports]
     T --> X[PDF Generation]
 
-    Y[AI Crews] -.-> |Optional Deep Analysis| F
+    Y[LLM calls] -.-> |Optional Deep Analysis| F
     Y -.-> |Data Collection Only| M
 ```
 
@@ -46,7 +46,6 @@ graph TB
 ### Python Scoring Engine (Primary)
 
 - **DeepAnalysisScorer**: Deterministic financial scoring (10-20x faster than AI)
-- **PortfolioDeepAnalyzer**: Sequential portfolio analysis with Python calculations (holdings are processed one at a time in a `for` loop; concurrency across holdings lives in `DeepAnalysisOrchestrator`, not here)
 - **Asset-Specific Analyzers**: Stock, ETF, and Crypto specialized scoring
 - **Performance**: 10-30 seconds per ticker vs 5-10 minutes with AI
 
@@ -57,12 +56,16 @@ graph TB
 - **JSON Export Pipeline**: Structured data exports for integration
 - **A+ Discovery Integration**: Automatic opportunity identification
 
-### CrewAI Flow Orchestration
+### Orchestration
 
-- **Flow Management**: Coordinates Python and AI workflows
-- **State Management**: Structured Pydantic state models
-- **Conditional Routing**: Python-first with optional AI enhancement
-- **Error Handling**: Graceful degradation and recovery
+`FinwizFlow` (`flows/orchestrator.py`) is a plain class: `kickoff()` runs six phases
+in order on one `FinwizState`. Holdings are analysed in parallel inside phase 3.
+
+### LLM Calls
+
+One request per holding writes the qualitative text; up to four gather web research.
+Python computes every number and makes every decision. There is no agent framework:
+[ADR-017](../adr/ADR-017-direct-llm-call-instead-of-crewai.md).
 
 ### Data Integration Layer
 
@@ -70,13 +73,6 @@ graph TB
 - **Multi-source Data**: Yahoo Finance, Alpha Vantage, SEC filings
 - **Data Validation**: Pydantic v2 strict validation
 - **Rate Limiting**: Intelligent API throttling and management
-
-### AI Crews (Selective Use)
-
-- **Data Collection**: Fetch and structure financial data
-- **Deep Analysis**: Optional reasoning for complex scenarios
-- **Quality Assurance**: Validation and enhancement of Python results
-- **Research Mode**: Experimental analysis and methodology development
 
 ## Design Principles
 
@@ -90,7 +86,7 @@ graph TB
 
 ## Technology Stack
 
-- **Framework**: CrewAI Flow with Python 3.12+
+- **Framework**: none; Python 3.13, Pydantic, one HTTP client for LLM calls
 - **Package Management**: uv for fast dependency resolution
 - **Validation**: Pydantic v2 with strict mode
 - **Testing**: pytest with pytest-mock (unittest.mock banned)

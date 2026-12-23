@@ -68,6 +68,13 @@ $0.017.
   providers may reject the schema outright (`RESEARCH_MODEL` overrides are
   unverified).
 
+## Measured since (2026-12-23)
+
+The predicted saving did not show. The run of 2026-09-21 cost $4.58 in research, not
+$2.3: news took 134 calls where 67 were assumed, so the comparison is not like for
+like. The decision stands for its other reasons: one key, and a cost that is visible.
+ADR-015 cut the cost of repeated runs.
+
 ## References
 
 - `src/finwiz/infrastructure/research/openrouter_structured.py`

@@ -14,5 +14,3 @@ Data quality, contract compliance, and runtime validation for the FinWiz platfor
 | `manager.py` | `ValidationManager` | Central validation coordinator |
 | `registry.py` | `SchemaRegistry` | Schema registration and lookup |
 | `contract.py` | `ContractValidator` | Validate against Pydantic schemas |
-| `ai_output.py` | `validate_ai_output_structure()` | Validate LLM output structure |
-| `template.py` | `validate_template_variables_at_startup()` | Validate Jinja2 template vars |

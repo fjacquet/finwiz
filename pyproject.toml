@@ -1,7 +1,7 @@
 [project]
 name = "finwiz"
 version = "5.21.0"
-description = "finwiz using crewAI"
+description = "Portfolio analysis: Python scores, one LLM call per holding for the qualitative part"
 authors = [{ name = "Frederic Jacquet", email = "fred.jacquet@gmail.com" }]
 license = "MIT"
 license-files = ["LICENSE"]
@@ -29,15 +29,17 @@ dependencies = [
     "jinja2>=3.1.6",
     "python-dateutil>=2.9.0.post0",
     "tenacity>=9.2.1",
-    "crewai>=1.15.49",
-    "litellm>=1.109.1",
-    "crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@v0.32.3",
+    "pydantic>=2.12.0",
+    "pydantic-settings>=2.11.0",
+    "pyyaml>=6.0.3",
+    "requests>=2.32.5",
+    # Installed without its [crewai] extra (ADR-017). Pinned to the branch commit until
+    # v0.33.0 is tagged; then: @v0.33.0.
+    "crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@794a67be60df44704000001cf1ae95d73c328473",
 ]
 
 [project.scripts]
 kickoff = "finwiz.main:kickoff"
-run_crew = "finwiz.main:kickoff"
-plot = "finwiz.main:plot"
 
 [build-system]
 requires = ["hatchling"]
@@ -45,10 +47,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.metadata]
 allow-direct-references = true
-
-[tool.crewai]
-type = "flow"
-project_id = "6bdba4bf-05fb-4d05-a7b9-0c0c87fdd82c"
 
 [tool.deptry.per_rule_ignores]
 # Imported directly but intentionally not declared as top-level dependencies:
@@ -156,10 +154,8 @@ max-complexity = 10
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["ANN", "D", "S", "B017", "RUF013", "RUF043", "C901", "PLR0915"]
 "src/finwiz/schemas/**/*.py" = ["D100", "D101", "D102", "D103", "D401", "UP045"]
-"src/finwiz/crews/**/*.py" = ["D102"]
 "scripts/**/*.py" = ["ANN", "D", "S", "B", "RUF", "C901", "PLR0915"]
 "tests/property/*.py" = ["D400", "D415"]
-"src/finwiz/crews/deep_analysis/deep_analysis.py" = ["D401"]
 
 # --- Complexity grandfathering (Pass 3): shrink this list, never grow it ---
 # Files with BOTH C901 (cyclomatic complexity) and PLR0915 (too many statements):
@@ -178,7 +174,6 @@ max-complexity = 10
 "src/finwiz/config/resilience_config.py" = ["C901"]
 "src/finwiz/discovery/market_data.py" = ["C901"]
 "src/finwiz/flow_state_utils.py" = ["C901"]
-"src/finwiz/infrastructure/json/repair.py" = ["C901"]
 "src/finwiz/infrastructure/monitoring/freshness_checker.py" = ["C901"]
 "src/finwiz/integration/cache.py" = ["C901"]
 "src/finwiz/integration/config.py" = ["C901"]
@@ -195,14 +190,12 @@ max-complexity = 10
 "src/finwiz/schemas/migration.py" = ["C901"]
 "src/finwiz/scoring/discovery/pipeline.py" = ["C901"]
 "src/finwiz/scoring/macro_scorer.py" = ["C901"]
-"src/finwiz/scoring/portfolio_deep_analyzer.py" = ["C901"]
 "src/finwiz/scoring/risk_scorer.py" = ["C901"]
 "src/finwiz/scoring/technical_fallback.py" = ["C901"]
 "src/finwiz/tools/alternative_finder_tool.py" = ["C901"]
 "src/finwiz/tools/backtesting_tool.py" = ["C901"]
 "src/finwiz/tools/enhanced_crypto_tool.py" = ["C901"]
 "src/finwiz/tools/portfolio_price_service.py" = ["C901"]
-"src/finwiz/tools/robust_tool_wrapper.py" = ["C901"]
 "src/finwiz/tools/standardized_sentiment_tool.py" = ["C901"]
 "src/finwiz/validation/quality_metrics.py" = ["C901"]
 "src/finwiz/validation/url.py" = ["C901"]
@@ -333,22 +326,17 @@ allow_untyped_defs = true
 [[tool.mypy.overrides]]
 module = [
     "docx.*",
-    "litellm.*",
     "pandas.*",
     "numpy.*",
     "scipy.*",
     "bs4.*",
     "QuantLib.*",
-    "crewai.*",
-    "crewai_tools.*",
     "dotenv.*",
     "backtrader.*",
     "yfinance.*",
     "empyrical.*",
     "talib.*",
     "pyportfolioopt.*",
-    "langchain.*",
-    "langchain_core.*",
     "pydantic_settings.*",
     "supabase.*",
     "jinja2.*",
@@ -381,19 +369,15 @@ ignore_missing_imports = true
 # `feedback_no_coverage_on_ai.md` for the full rationale.
 omit = [
     # Entire crew tree — agents, tasks, crew wiring, prompt config.
-    "src/finwiz/crews/*",
-    "src/finwiz/crews/**/*",
     # LLM configuration (model choice, temperature, API keys).
-    "src/finwiz/config/llm/*",
-    "src/finwiz/config/llm/**/*",
     # Perplexity LLM-backed search / analysis wrappers.
     "src/finwiz/tools/perplexity_analysis_integration.py",
     "src/finwiz/tools/perplexity_errors.py",
     "src/finwiz/tools/perplexity_feature_utils.py",
     "src/finwiz/tools/perplexity_logging.py",
     "src/finwiz/tools/perplexity_performance.py",
-    # litellm telemetry — LLM-specific, not deterministic.
-    "src/finwiz/infrastructure/monitoring/litellm_callback.py",
+    # LLM cost bookkeeping.
+    "src/finwiz/infrastructure/monitoring/cost_monitor.py",
 ]
 
 [tool.bandit]
@@ -452,14 +436,11 @@ required-version = ">=0.14.0"
 # certifi/filelock/setuptools/uv/virtualenv are transitive but exempted so
 # their security patches (Dependabot, Oct 2026) are not held back a week.
 exclude-newer = "P7D"
-exclude-newer-package = { types-pyyaml = "P0D", mkdocs-material = "P0D", ruff = "P0D", hypothesis = "P0D", crewai = "P0D", crewai-core = "P0D", crewai-cli = "P0D", crewai-tools = "P0D", langchain-core = "P0D", litellm = "P0D", python-dotenv = "P0D", yfinance = "P0D", ta-lib = "P0D", backtrader = "P0D", quantlib = "P0D", pyportfolioopt = "P0D", plotly = "P0D", numpy = "P0D", scipy = "P0D", pandas = "P0D", beautifulsoup4 = "P0D", nest-asyncio = "P0D", empyrical-reloaded = "P0D", finnhub-python = "P0D", fredapi = "P0D", vaderSentiment = "P0D", feedparser = "P0D", gnews = "P0D", fear-and-greed = "P0D", aiohttp = "P0D", httpx = "P0D", jinja2 = "P0D", psutil = "P0D", python-dateutil = "P0D", tenacity = "P0D", gitpython = "P0D", certifi = "P0D", filelock = "P0D", setuptools = "P0D", uv = "P0D", virtualenv = "P0D", cyclonedx-bom = "P0D" }
+exclude-newer-package = { types-pyyaml = "P0D", mkdocs-material = "P0D", ruff = "P0D", hypothesis = "P0D", python-dotenv = "P0D", yfinance = "P0D", ta-lib = "P0D", backtrader = "P0D", quantlib = "P0D", pyportfolioopt = "P0D", plotly = "P0D", numpy = "P0D", scipy = "P0D", pandas = "P0D", beautifulsoup4 = "P0D", nest-asyncio = "P0D", empyrical-reloaded = "P0D", finnhub-python = "P0D", fredapi = "P0D", vaderSentiment = "P0D", feedparser = "P0D", gnews = "P0D", fear-and-greed = "P0D", aiohttp = "P0D", httpx = "P0D", jinja2 = "P0D", psutil = "P0D", python-dateutil = "P0D", tenacity = "P0D", gitpython = "P0D", certifi = "P0D", filelock = "P0D", setuptools = "P0D", uv = "P0D", virtualenv = "P0D", cyclonedx-bom = "P0D" }
 
 # Security floors for transitive dependencies (Dependabot). These packages are
-# pulled in indirectly (mostly via crewai/langchain); constraint-dependencies
+# pulled in indirectly; constraint-dependencies
 # raise their minimum resolved version without adding them as direct deps.
-# NOTE: chromadb (GHSA-f4j7-r4q5-qw2c, pre-auth code injection in its server)
-# has NO patched release yet (latest is the vulnerable 1.5.9) and FinWiz never
-# runs a Chroma server, so it is intentionally not pinned here.
 constraint-dependencies = [
     # GitPython 6 GHSA advisories (unguarded option forwarding / injection
     # enabling RCE and arbitrary file read/write), fixed in 3.1.58. Pulled in
@@ -479,9 +460,8 @@ constraint-dependencies = [
 #   cyclonedx-bom's >=8,<12 and pip-audit's own >=5 floor), which allows
 #   lxml<7 and unblocks the lxml 6.1.0+ security fix.
 override-dependencies = [
-    "mcp>=1.30.0",  # crewai pins mcp~=1.28.1; GHSA-84m7-p3x7-pcfv fixed in 1.30.0
     "cyclonedx-python-lib[validation]>=11,<12",
-    "filelock>=4.2.1,<5",  # litellm caps filelock<4 (as does safety, dev); 4.2.1 fixes GHSA-v4x8-3wr5-3wq8,
+    "filelock>=4.2.1,<5",  # safety (dev) caps filelock<4; 4.2.1 fixes GHSA-v4x8-3wr5-3wq8,
                            # GHSA-9vhv-jxww-xfm5, GHSA-567q-5qvw-pf92. Dependents use FileLock, SoftFileLock,
-                           # BaseFileLock, Timeout only. Drop once litellm allows filelock>=4.2.1.
+                           # BaseFileLock, Timeout only. Drop once safety allows filelock>=4.2.1.
 ]

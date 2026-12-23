@@ -101,14 +101,6 @@ def _build_sentiment_summary(raw_data: dict[str, Any]) -> dict[str, Any] | None:
         return None
 
 
-def _get_analysis_crew(asset_class: str) -> Any:
-    """Factory for asset-specific crews."""
-    from finwiz.crews.deep_analysis.deep_analysis import DeepAnalysisCrew
-
-    # DeepAnalysisCrew handles all asset classes
-    return DeepAnalysisCrew()
-
-
 def _summarize_metrics(metrics: dict[str, float] | None, max_items: int = 10) -> str:
     """Summarize metrics dict to a compact string for AI context.
 
@@ -165,7 +157,7 @@ def _today_french() -> str:
     return f"{today.day} {_FR_MONTHS[today.month]} {today.year}"
 
 
-def _build_crew_inputs(
+def _build_prompt_inputs(
     ctx: AnalysisContext,
     quant: QuantitativeAnalysis,
     raw_data: dict[str, Any] | None = None,
@@ -210,6 +202,7 @@ def _build_crew_inputs(
         "fundamental_metrics": _summarize_metrics(quant.fundamental_metrics, max_items=12) or "N/A",
         "technical_indicators": _summarize_metrics(quant.technical_indicators, max_items=10) or "N/A",
         "risk_metrics": _summarize_metrics(quant.risk_metrics, max_items=8) or "N/A",
+        "missing_metrics": ", ".join(quant.data_quality.missing_fields) or "aucune",
         # Truncate rationale to prevent large text fields causing overflow
         "python_rationale": _truncate_text(quant.python_rationale, max_chars=500),
     }
@@ -240,11 +233,6 @@ def _build_crew_inputs(
     # Strategic research (SWOT/Porter) now runs before the crew (stages/__init__.py)
     # and is rendered by one renderer so the prompt cannot drift from the report.
     inputs["strategic_block"] = strategic_to_prompt_block(strategic, current_date)
-
-    # Retry guidance is empty on the first attempt. The qualify-stage retry
-    # callback overrides this with explicit JSON format instructions when the
-    # first crew output fails structured parsing (see qualify._try_ai_qualify).
-    inputs["retry_guidance"] = ""
 
     # DIAGNOSTIC: Log sizes of each input field for debugging
     total_chars = sum(len(str(v)) for v in inputs.values() if v is not None)

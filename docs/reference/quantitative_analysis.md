@@ -49,7 +49,7 @@ src/finwiz/quantitative/
 
 The quantitative framework integrates with the existing FinWiz architecture through:
 
-1. **QuantitativeAnalysisTool**: CrewAI tool for crew integration
+1. **QuantitativeAnalysisTool**: entry point used by the data collector
 2. **Quantitative Schemas**: Pydantic models in the `src/finwiz/schemas/quantitative/` package (a package, not a single `quantitative.py` file)
 3. **Configuration System**: Environment variables and config classes
 4. **Caching Layer**: Intelligent caching for expensive computations
@@ -287,47 +287,6 @@ backtest_config = BacktestConfig(initial_capital=100000.0, commission_pct=0.001,
 quant_config = QuantConfig(risk_free_rate=0.02, confidence_level=0.95, lookback_period=252, min_data_points=50)
 ```
 
-## Integration with Crews
-
-### Using QuantitativeAnalysisTool
-
-```python
-from finwiz.tools.quantitative_analysis_tool import QuantitativeAnalysisTool
-
-# Add to crew tools
-tools = [
-    QuantitativeAnalysisTool(),
-    # ... other tools
-]
-
-# Use in agent task
-result = quantitative_tool.run(symbol="AAPL", asset_class="stock", analysis_type="comprehensive", timeframe="1y")
-```
-
-### Enhanced Schemas
-
-The quantitative framework provides enhanced schemas for crew outputs. None
-of the three classes below are exported by the `finwiz.schemas.quantitative`
-package — they live in the separate module `finwiz.schemas.quantitative_crew`:
-
-```python
-from finwiz.schemas.quantitative_crew import (
-    EnhancedStockAnalysis,
-    QuantitativeRecommendation,
-    QuantitativeBacktestResult,
-)
-
-# Enhanced stock analysis with quantitative data
-enhanced_analysis = EnhancedStockAnalysis(
-    ticker="AAPL",
-    company_name="Apple Inc.",
-    technical_analysis=technical_result,
-    backtest_result=backtest_result,
-    performance_metrics=performance_metrics,
-    quantitative_recommendation=recommendation,
-)
-```
-
 ## Testing
 
 The quantitative framework includes comprehensive test coverage:
@@ -349,7 +308,7 @@ uv run pytest tests/unit/quantitative/test_performance.py -v
 `tests/integration/test_quantitative_analysis_integration.py` does not
 exist. The quantitative framework is currently covered only by the unit
 tests above; `tests/integration/` contains `test_ai_output_validation.py`,
-`test_data_source_orchestrator.py`, `test_deep_analysis_crew_integration.py`,
+`test_data_source_orchestrator.py`,
 `test_fact_pack_cache.py`, `test_fx_rates_live.py`,
 `test_orchestrator_integration.py` and the `analysis/` subpackage — none of
 which is quantitative-specific.

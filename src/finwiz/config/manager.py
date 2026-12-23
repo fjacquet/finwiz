@@ -13,7 +13,6 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from finwiz.config.endpoints import OPENAI_BASE
 from finwiz.config.features.flags import get_feature_flags
 from finwiz.tools.logger import get_logger
 
@@ -51,14 +50,7 @@ class ConfigurationManager:
 
     # Required API keys with standardized environment variable names
     REQUIRED_API_KEYS = [
-        APIKeyConfig(
-            name="OpenAI",
-            env_var="OPENAI_API_KEY",
-            required=True,
-            description="OpenAI API key for LLM operations",
-            test_endpoint=f"{OPENAI_BASE}/models",
-        ),
-        APIKeyConfig(name="Serper", env_var="SERPER_API_KEY", required=True, description="Serper API key for web search functionality"),
+        APIKeyConfig(name="OpenRouter", env_var="OPENROUTER_API_KEY", required=True, description="OpenRouter API key: every LLM call goes through it"),
         APIKeyConfig(
             name="Alpha Vantage",
             env_var="ALPHA_VANTAGE_API_KEY",
@@ -187,9 +179,7 @@ class ConfigurationManager:
 
         # Basic validation rules for different APIs
         validation_rules = {
-            "OPENAI_API_KEY": lambda k: k.startswith("sk-") and len(k) > 20,
             "OPENROUTER_API_KEY": lambda k: k.startswith("sk-or-") and len(k) > 30,
-            "SERPER_API_KEY": lambda k: len(k) >= 32,
             "ALPHA_VANTAGE_API_KEY": lambda k: len(k) >= 16,
             "CHART_IMG_API_KEY": lambda k: len(k) >= 16,
             "TWELVE_DATA_API_KEY": lambda k: len(k) >= 16,
@@ -227,9 +217,7 @@ class ConfigurationManager:
                 "3. Use your deployment platform's environment variable configuration",
                 "",
                 "Example .env file:",
-                "OPENAI_API_KEY=sk-your-openai-key-here",
                 "OPENROUTER_API_KEY=sk-or-your-openrouter-key-here",
-                "SERPER_API_KEY=your-serper-key-here",
                 "ALPHA_VANTAGE_API_KEY=your-alpha-vantage-key-here",
                 "",
                 "For optional APIs, you can disable features using feature flags:",
@@ -244,7 +232,7 @@ class ConfigurationManager:
         Get API key for a specific service.
 
         Args:
-            service_name: Name of the service (e.g., "OpenAI", "Alpha Vantage")
+            service_name: Name of the service (e.g., "OpenRouter", "Alpha Vantage")
 
         Returns:
             API key if available, None otherwise

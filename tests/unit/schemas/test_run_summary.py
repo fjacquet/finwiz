@@ -10,6 +10,7 @@ from finwiz.schemas.run_summary import (
     FactPackInput,
     GateCheck,
     PhasesInput,
+    ReportInput,
     RunSummary,
     Severity,
     ValuationInput,
@@ -23,6 +24,7 @@ class TestInputsDefaultToNotMeasured:
         assert ValuationInput().available is False
         assert FactPackInput().available is False
         assert CostInput().available is False
+        assert ReportInput().available is False
 
     def test_phases_carry_one_flag_for_the_count_whose_zero_is_ambiguous(self) -> None:
         """A phase that never ran honestly delivered zero candidates -- but zero underperformers

@@ -1,5 +1,9 @@
 # Reviewed Requirements: FinWiz Architectural Consolidation
 
+> **Historical document.** It describes the 2025 design, built on CrewAI crews. FinWiz no longer
+> uses crews or CrewAI ([ADR-017](adr/ADR-017-direct-llm-call-instead-of-crewai.md)). For the
+> current system read the [architecture](explanations/ARCHITECTURE.md) and the [PRD](PRD.md).
+
 ## 1. Introduction
 
 This document provides a unified and consistent set of requirements for the FinWiz platform. It is the result of a comprehensive review of multiple requirement specifications, which were found to have critical contradictions in architectural approach and process flow.

@@ -2,7 +2,6 @@
 *[API]: Application Programming Interface
 *[CLI]: Command Line Interface
 *[CPU]: Central Processing Unit
-*[CrewAI]: Multi-agent AI framework
 *[CSV]: Comma-Separated Values
 *[DCA]: Dollar Cost Averaging
 *[ETF]: Exchange-Traded Fund

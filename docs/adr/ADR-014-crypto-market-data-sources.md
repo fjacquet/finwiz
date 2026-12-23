@@ -80,3 +80,25 @@ adapter, recording per-field lineage and a pinned confidence.
 - `portfolio_deep_analyzer`'s crypto branch no longer fabricates, but unlike its
   ETF neighbour it does not raise either: the holding is kept and graded on what
   survived.
+
+## Extended to every asset class (2026-12-23)
+
+The rule was only applied to crypto. Stocks, ETFs and technical signals still
+used stand-ins: sector averages for company figures, 0.5 for ETF tracking error
+and size, RSI 50 / MACD 0 / price-as-moving-average for technicals. An empty
+technical record scored 0.72. Now, for all three classes:
+
+- An unobserved value is `None`, is left out, and the weights are rescaled.
+- `IndustryAveragesAdapter` and the `SAFE_DEFAULTS` table are removed.
+- One implausible field no longer discards a source's whole record. The bounds
+  are wide: Mastercard's ROE (231 %) and Colgate's debt/equity (12) are real.
+- `roe`, `debt_to_equity` and `revenue_growth` move to `OPTIONAL_FIELDS`, for the
+  reason given above for `market_cap`: only the stand-ins had satisfied the gate.
+- `data_quality.missing_fields` is filled, which closes the follow-up noted under
+  Consequences.
+- A holding without any technical signal is not graded. Scoring it on volatility
+  alone would be a guess.
+
+Known limit: a company with negative equity has no ROE and no debt/equity at
+Yahoo, so its fundamental score rests on growth and margin. That can flatter it.
+The page names the missing figures; no penalty is invented.

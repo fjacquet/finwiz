@@ -16,10 +16,10 @@ Individual investors managing diversified multi-asset portfolios (stocks, ETFs, 
 
 | ID | Story | Acceptance Criteria |
 |----|-------|---------------------|
-| US-1 | As an investor, I want to run a complete portfolio analysis with a single command | `crewai flow kickoff` executes all 6 phases end-to-end |
+| US-1 | As an investor, I want to run a complete portfolio analysis with a single command | `uv run kickoff` executes all 6 phases end-to-end |
 | US-2 | As an investor, I want each holding graded A+ to F with a composite score | Composite = 40% fundamental + 30% technical + 30% risk |
 | US-3 | As an investor, I want AI-generated qualitative insights alongside Python scores | SEC analysis, market narrative, risk assessment produced per holding |
-| US-4 | As an investor, I want discovery of A+ investment opportunities I don't hold | Discovery crews screen stocks, ETFs, and crypto separately |
+| US-4 | As an investor, I want discovery of A+ investment opportunities I don't hold | Python screening of stocks, ETFs, and crypto separately |
 | US-5 | As an investor, I want rebalancing recommendations with specific trade instructions | Output includes buy/sell/hold actions with target allocations |
 | US-6 | As an investor, I want all results as styled HTML reports | Reports viewable in any browser, one per phase |
 | US-7 | As an investor, I want the system to work with my existing CSV portfolio files | Reads `data/stock.csv`, `data/etf.csv`, `data/crypto.csv` |
@@ -31,9 +31,9 @@ Individual investors managing diversified multi-asset portfolios (stocks, ETFs, 
 - **Deep analysis pipeline** -- 4-step per-holding process:
   1. `collect_raw_data()` -- Python tools fetch market data ($0)
   2. `calculate_quantitative()` -- Python scorer computes composite grade ($0)
-  3. `generate_qualitative()` -- AI crew produces narrative insights (~$0.05)
+  3. `generate_qualitative()` -- one LLM call writes the narrative (under $0.01)
   4. `synthesize()` -- Python merges quantitative and qualitative ($0)
-- **Investment discovery** -- Separate AI crews screen stocks, ETFs, and crypto for A+ opportunities. Runs unconditionally on every flow execution (no kill switch).
+- **Investment discovery** -- Python screens stocks, ETFs, and crypto for A+ opportunities. Runs unconditionally on every flow execution (no kill switch).
 - **Alternative matching** -- Suggest replacements for underperforming holdings.
 - **HTML reporting** -- Generate styled reports for portfolio review, deep analysis, discovery, and rebalancing.
 - **RunLedger artifact** -- Every flow run writes a JSONL ledger to `output/run_ledger/<run_id>.jsonl` capturing each pipeline stage (ticker, stage, status, duration, error). Provides replayable post-mortem without re-running.
@@ -44,12 +44,12 @@ Individual investors managing diversified multi-asset portfolios (stocks, ETFs, 
 
 | Requirement | Target | Rationale |
 |-------------|--------|-----------|
-| Token budget | <100K tokens per crew run | LiteLLM alert threshold; prevents cost explosion |
+| Token budget | <100K tokens per LLM call | Reply size is capped; the exact cost is reported |
 | LLM response cap | max_tokens per model type (10240-40960) | Prevents unbounded output; configurable via `LLM_MAX_TOKENS` |
 | Cost per ticker | <$0.10 for deep analysis | Python handles deterministic work for $0 |
-| Execution time | 10-30s per deep analysis (Python); 5-10min per discovery crew (AI) | Acceptable for batch portfolio analysis |
+| Execution time | 10-30s per deep analysis (Python); about 8 min for discovery | Acceptable for batch portfolio analysis |
 | Test coverage | 65% minimum | Enforced by pytest-cov |
-| Python version | >=3.13, <3.14 | Required by CrewAI and TA-Lib |
+| Python version | >=3.13, <3.14 | Required by TA-Lib |
 | Line length | 180 characters | Configured in ruff |
 | File size | 300 lines max | Enforced by `make check-file-size` |
 | Trust banner accuracy | 0 false positives on silent failure | Regression test guards v0.3.0 silent-success class; TrustBanner derived from RunLedger, not self-reported crew status |

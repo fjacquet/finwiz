@@ -58,25 +58,6 @@ class TestCryptoAnalyzer:
         assert details["volume_score"] == approx(0.2)
         assert details["age_score"] == approx(0.2)
 
-    def test_extract_metrics(self, analyzer, excellent_crypto_data):
-        """Test metric extraction."""
-        metrics = analyzer.extract_metrics(excellent_crypto_data)
-
-        assert metrics["market_cap"] == 500e9
-        assert metrics["volume_24h"] == 20e9
-        assert metrics["age_years"] == approx(10.0)
-        assert metrics["circulating_supply"] == 19e6
-        assert metrics["max_supply"] == 21e6
-
-    def test_validate_data_valid(self, analyzer, excellent_crypto_data):
-        """Test data validation with valid data."""
-        assert analyzer.validate_data(excellent_crypto_data) is True
-
-    def test_validate_data_missing_fields(self, analyzer):
-        """Test data validation with missing fields."""
-        incomplete_data = {"market_cap": 100e9}  # Missing other required fields
-        assert analyzer.validate_data(incomplete_data) is False
-
     def test_score_market_cap_thresholds(self, analyzer):
         """Test market cap scoring thresholds."""
         assert analyzer._score_market_cap(200e9) == approx(1.0)  # Mega cap

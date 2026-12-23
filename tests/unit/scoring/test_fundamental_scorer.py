@@ -68,20 +68,6 @@ class TestFundamentalScorer:
         assert details["tracking_score"] == approx(1.0)
         assert details["aum_score"] == approx(1.0)
 
-    def test_etf_fundamental_score_missing_tracking_error(self, scorer):
-        """Test ETF scoring with missing tracking error."""
-        scorer.set_context("TEST", None)
-        data = {
-            "expense_ratio": 0.0005,  # 0.05% (excellent)
-            "aum": 10e9,  # $10B (excellent)
-        }
-
-        score, details = scorer.calculate_fundamental_score("etf", data)
-
-        assert details["tracking_error"] is None
-        assert details["tracking_error_available"] is False
-        assert details["tracking_score"] == approx(0.5)  # Neutral score
-
     def test_crypto_fundamental_score_excellent(self, scorer):
         """Test crypto scoring with excellent metrics."""
         data = {
@@ -121,35 +107,5 @@ class TestFundamentalScorer:
         """Test handling of unknown asset class."""
         data = {"some_field": 123}
 
-        score, details = scorer.calculate_fundamental_score("unknown", data)
-
-        assert score == approx(0.5)  # Default score
-        assert "error" in details
-
-    def test_safe_get_float_with_valid_value(self, scorer):
-        """Test _safe_get_float with valid float value (via analyzer)."""
-        # FundamentalScorer delegates to analyzers, test through them
-        from finwiz.scoring.asset_analyzers.stock_analyzer import StockAnalyzer
-
-        analyzer = StockAnalyzer()
-        data = {"value": 123.45}
-        result = analyzer._safe_get_float(data, "value", 0.0)
-        assert result == approx(123.45)
-
-    def test_safe_get_float_with_missing_value(self, scorer):
-        """Test _safe_get_float with missing value (via analyzer)."""
-        from finwiz.scoring.asset_analyzers.stock_analyzer import StockAnalyzer
-
-        analyzer = StockAnalyzer()
-        data = {}
-        result = analyzer._safe_get_float(data, "value", 99.0)
-        assert result == approx(99.0)
-
-    def test_safe_get_float_with_invalid_value(self, scorer):
-        """Test _safe_get_float with invalid value (via analyzer)."""
-        from finwiz.scoring.asset_analyzers.stock_analyzer import StockAnalyzer
-
-        analyzer = StockAnalyzer()
-        data = {"value": "not_a_number"}
-        result = analyzer._safe_get_float(data, "value", 50.0)
-        assert result == approx(50.0)
+        with pytest.raises(ValueError, match="Unknown asset class"):
+            scorer.calculate_fundamental_score("unknown", data)

@@ -2,7 +2,7 @@
 
 ## Overview
 
-FinWiz's Batch Processing System revolutionizes portfolio analysis by implementing parallel data fetching and concurrent crew execution. This system delivers 10-20x performance improvements, reducing analysis time from hours to minutes while maintaining analysis quality.
+FinWiz's Batch Processing System revolutionizes portfolio analysis by implementing parallel data fetching and concurrent holding analysis. This system delivers 10-20x performance improvements, reducing analysis time from hours to minutes while maintaining analysis quality.
 
 ## Architecture
 
@@ -14,9 +14,9 @@ flowchart TD
 
     Phase1["Phase 1: Batch Data Pre-Fetching (2-5 seconds)<br/>Yahoo Finance API: all 66 tickers in parallel<br/>Alpha Vantage API: rate-limited requests (optional)<br/>Result: pre-fetched data cache for all tickers"]
 
-    Phase2["Phase 2: Concurrent Crew Execution (15-35 min)<br/>Batch 1: [AAPL, MSFT, GOOGL, TSLA, NVDA]<br/>Batch 2: [AMZN, META, NFLX, CRM, ADBE]<br/>Batch 3: [ORCL, INTC, AMD, QCOM, AVGO]<br/>...<br/>Batch 14: [Final remaining tickers]<br/>Each batch: 5 crews running in parallel<br/>Zero API latency (uses pre-fetched data)"]
+    Phase2["Phase 2: Concurrent Holding Analysis (15-35 min)<br/>Batch 1: [AAPL, MSFT, GOOGL, TSLA, NVDA]<br/>Batch 2: [AMZN, META, NFLX, CRM, ADBE]<br/>Batch 3: [ORCL, INTC, AMD, QCOM, AVGO]<br/>...<br/>Batch 14: [Final remaining tickers]<br/>Each batch: 5 crews running in parallel<br/>Zero API latency (uses pre-fetched data)"]
 
-    Phase3["Phase 3: Results Consolidation (&lt; 1 minute)<br/>Collect all crew results<br/>Generate performance metrics<br/>Create consolidated portfolio analysis"]
+    Phase3["Phase 3: Results Consolidation (&lt; 1 minute)<br/>Collect all results<br/>Generate performance metrics<br/>Create consolidated portfolio analysis"]
 
     Start --> Phase1 --> Phase2 --> Phase3
 ```
@@ -49,9 +49,9 @@ prefetched_data = prefetcher.prefetch_all_data(["AAPL", "MSFT", "GOOGL"])
 # }
 ```
 
-#### 2. Concurrent Crew Execution
+#### 2. Concurrent Holding Analysis
 
-The Flow orchestrator manages concurrent crew execution:
+The Flow orchestrator manages concurrent holding analysis:
 
 ```python
 # Called from run_sequential_workflow(), after check_portfolio() — FinwizFlow
@@ -63,13 +63,13 @@ def execute_deep_analysis_with_prefetch(self) -> dict[str, Any]:
     prefetcher = BatchDataPreFetcher(tickers=underperforming_tickers)
     prefetched_data = await prefetcher.prefetch_all_data()
 
-    # Phase 2: Concurrent crew execution in batches
+    # Phase 2: Concurrent holding analysis in batches
     batch_size = get_batch_size()
     batches = create_batches(underperforming_tickers, batch_size)
 
     for batch_num, batch_tickers in enumerate(batches):
         # Execute batch concurrently
-        batch_results = await asyncio.gather(*[execute_deep_analysis_crew(ticker, prefetched_data[ticker]) for ticker in batch_tickers])
+        batch_results = await asyncio.gather(*[analyze_holding(ticker, prefetched_data[ticker]) for ticker in batch_tickers])
 
         # Process batch results
         for ticker, result in zip(batch_tickers, batch_results):
@@ -86,7 +86,7 @@ def execute_deep_analysis_with_prefetch(self) -> dict[str, Any]:
 |----------|---------|-------------|---------|
 | `BATCH_PREFETCH_ENABLED` | `true` | Enable/disable batch processing | 10-20x performance improvement |
 | `BATCH_PREFETCH_MIN_HOLDINGS` | `10` | Minimum holdings to trigger batch mode | Avoids overhead for small portfolios |
-| `DEEP_ANALYSIS_BATCH_SIZE` | `10` | Concurrent crew execution batch size | Balances speed vs memory usage |
+| `DEEP_ANALYSIS_BATCH_SIZE` | `10` | Concurrent holding analysis batch size | Balances speed vs memory usage |
 | `ENABLE_ALPHA_VANTAGE` | `false` | Use Alpha Vantage as secondary source | Adds ~13 minutes for 66 tickers |
 
 ### Configuration Examples
@@ -208,7 +208,7 @@ print(f"Minimum holdings for batch: {config.min_holdings_for_batch}")
 | Phase | Sequential Mode | Batch Mode | Improvement |
 |-------|-----------------|------------|-------------|
 | **Data Fetching** | 330-660 minutes | 2-5 minutes | **66-132x faster** |
-| **Crew Execution** | 330-660 minutes | 15-35 minutes | **9-19x faster** |
+| **holding analysis** | 330-660 minutes | 15-35 minutes | **9-19x faster** |
 | **Total Time** | 660-1320 minutes | 20-40 minutes | **16-33x faster** |
 
 ### Memory Usage
@@ -356,7 +356,7 @@ no memory usage captured here — memory is monitored separately by
 ### Real-Time Performance Logging
 
 `run_batch_prefetch` logs the following during execution — nothing more
-granular than this (no per-batch/per-crew log lines, since crew execution
+granular than this (no per-batch/per-holding log lines, since holding analysis
 itself doesn't operate on "batches" in code):
 
 ```

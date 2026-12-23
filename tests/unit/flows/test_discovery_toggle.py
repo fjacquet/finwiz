@@ -40,7 +40,6 @@ class TestAppInitializerDoesNotForwardKillSwitch:
 
     def test_kickoff_called_without_inputs(self, mocker) -> None:
         """The kill switch was removed, so flow.kickoff() takes no inputs."""
-        mocker.patch("finwiz.validation.validate_template_variables_at_startup")
         mocker.patch("finwiz.core.app_initializer.initialize_configuration")
         mocker.patch("finwiz.core.app_initializer.initialize_environment")
         mocker.patch("finwiz.core.app_initializer.logging.shutdown")

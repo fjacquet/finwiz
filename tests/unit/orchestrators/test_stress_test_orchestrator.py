@@ -5,63 +5,54 @@ from types import SimpleNamespace
 import pytest
 
 from finwiz.orchestrators.stress_test_orchestrator import StressTestOrchestrator
+from finwiz.schemas.hybrid_analysis.fact_pack import FundFacts
 
 
-def _make_state(tickers: list[str] | None = None, prefetched: dict | None = None):
-    """Build a minimal state-like object."""
-    results = {}
-    if tickers:
-        for t in tickers:
-            results[t] = SimpleNamespace(asset_type="stock")
+def _line(ticker: str, weight: float | None, asset_class: str = "stock") -> dict:
+    return {"ticker": ticker, "weight": weight, "asset_class": asset_class}
 
-    return SimpleNamespace(
-        deep_analysis_results=results,
-        prefetched_data=prefetched or {},
-    )
+
+def _state(lines: list[dict], results: dict | None = None, prefetched: dict | None = None) -> SimpleNamespace:
+    """The dict review, results and prefetch the flow leaves on state."""
+    return SimpleNamespace(portfolio_review={"holdings": lines}, deep_analysis_results=results or {}, prefetched_data=prefetched or {})
+
+
+def _holdings(state: SimpleNamespace) -> dict[str, dict]:
+    return {h["ticker"]: h for h in StressTestOrchestrator(state)._build_holdings_list()}
 
 
 class TestStressTestOrchestrator:
-    def test_runs_with_holdings(self):
-        state = _make_state(tickers=["AAPL", "MSFT", "GOOGL"])
-        orch = StressTestOrchestrator(state)
-        results = orch.run_stress_tests()
-        assert len(results) == 3  # 3 default scenarios
+    def test_real_weights_drive_the_portfolio_impact(self):
+        """A 99 % / 1 % portfolio used to be stressed as 50 % / 50 %."""
+        results = {"BIG": SimpleNamespace(risk_details={"beta": 1.0}), "SMALL": SimpleNamespace(risk_details={"beta": 2.0})}
+        crash = StressTestOrchestrator(_state([_line("BIG", 0.99), _line("SMALL", 0.01, "crypto")], results)).run_stress_tests()[0]
 
-    def test_empty_holdings_returns_empty(self):
-        state = _make_state(tickers=[])
-        orch = StressTestOrchestrator(state)
-        results = orch.run_stress_tests()
-        assert results == []
+        assert crash.total_portfolio_impact_pct == pytest.approx(-0.15 * (0.99 * 1.0 + 0.01 * 2.0 * 1.5))
 
-    def test_enrichment_data_used(self):
-        prefetched = {
-            "AAPL": {"enrichment": {"sector": "Technology", "beta": 1.3}},
-        }
-        state = _make_state(tickers=["AAPL"], prefetched=prefetched)
-        orch = StressTestOrchestrator(state)
-        holdings = orch._build_holdings_list()
-        assert holdings[0]["sector"] == "Technology"
-        assert holdings[0]["beta"] == 1.3
+    def test_watched_lines_are_left_out_and_failed_analyses_are_not(self):
+        """Held is what counts: a failed analysis does not sell the position."""
+        assert set(_holdings(_state([_line("HELD", 1.0), _line("WATCHED", None)]))) == {"HELD"}
 
-    def test_missing_enrichment_defaults(self):
-        state = _make_state(tickers=["AAPL"])
-        orch = StressTestOrchestrator(state)
-        holdings = orch._build_holdings_list()
-        assert holdings[0]["sector"] == "Unknown"
-        assert holdings[0]["beta"] == 1.0
+    def test_enrichment_wins_over_the_scorer_and_zero_is_kept(self):
+        results = {"A": SimpleNamespace(risk_details={"beta": 1.7})}
+        assert _holdings(_state([_line("A", 1.0)], results, {"A": {"enrichment": {"beta": 0.0, "sector": "Energy"}}}))["A"]["beta"] == 0.0
+        assert _holdings(_state([_line("A", 1.0)], results, {"A": {"enrichment": {"beta": None, "sector": None}}}))["A"]["beta"] == 1.7
+
+    def test_unknown_stays_unknown(self):
+        holding = _holdings(_state([_line("A", 1.0)]))["A"]
+        assert holding["beta"] is None and holding["sector"] == "Unknown"
+
+    def test_fund_content_comes_from_its_fact_pack(self):
+        facts = FundFacts(issuer="X", asset_mix={"bondPosition": 1.0}, sector_weights={})
+        results = {"AGG": SimpleNamespace(risk_details={}, fact_pack=SimpleNamespace(details=facts))}
+        assert _holdings(_state([_line("AGG", 1.0, "etf")], results))["AGG"]["asset_mix"] == {"bondPosition": 1.0}
+
+    def test_no_valued_holding_returns_empty(self):
+        assert StressTestOrchestrator(_state([_line("A", None)])).run_stress_tests() == []
 
     def test_graceful_failure(self, mocker):
-        state = _make_state(tickers=["AAPL"])
         mocker.patch(
             "finwiz.orchestrators.stress_test_orchestrator.PortfolioStressTestEngine.run_all_predefined",
             side_effect=RuntimeError("engine error"),
         )
-        orch = StressTestOrchestrator(state)
-        results = orch.run_stress_tests()
-        assert results == []
-
-    def test_equal_weights(self):
-        state = _make_state(tickers=["A", "B", "C", "D"])
-        orch = StressTestOrchestrator(state)
-        holdings = orch._build_holdings_list()
-        assert all(h["weight"] == pytest.approx(0.25) for h in holdings)
+        assert StressTestOrchestrator(_state([_line("A", 1.0)])).run_stress_tests() == []

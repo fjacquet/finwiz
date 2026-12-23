@@ -23,7 +23,7 @@ class TestYFinanceDebtToEquityNormalization:
         }
         result = adapter._parse_yfinance_data("AAPL", data)
         assert result.debt_to_equity == pytest.approx(1.0263, rel=1e-4)
-        assert result.is_valid()
+        assert result.discard_implausible() == []
 
     def test_should_normalize_low_debt_to_equity(self, adapter):
         """Low debtToEquity like GOOGL=16.13 should become 0.1613."""
@@ -33,7 +33,7 @@ class TestYFinanceDebtToEquityNormalization:
         }
         result = adapter._parse_yfinance_data("GOOGL", data)
         assert result.debt_to_equity == pytest.approx(0.1613, rel=1e-4)
-        assert result.is_valid()
+        assert result.discard_implausible() == []
 
     def test_should_handle_none_debt_to_equity(self, adapter):
         """None debt_to_equity should remain None."""
@@ -46,4 +46,4 @@ class TestYFinanceDebtToEquityNormalization:
         data = {"symbol": "TEST", "debtToEquity": 0.0}
         result = adapter._parse_yfinance_data("TEST", data)
         assert result.debt_to_equity == 0.0
-        assert result.is_valid()
+        assert result.discard_implausible() == []

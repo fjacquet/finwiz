@@ -59,24 +59,19 @@ class FundamentalScorer:
             Tuple of (score, details_dict)
 
         """
-        try:
-            # Get appropriate analyzer using factory (Strategy Pattern)
-            analyzer = AnalyzerFactory.get_analyzer(asset_class)
+        # Get appropriate analyzer using factory (Strategy Pattern). An unknown asset
+        # class raises: the caller records a failed analysis, not a neutral 0.5.
+        analyzer = AnalyzerFactory.get_analyzer(asset_class)
 
-            # Pass thresholds to analyzer
-            analyzer.set_thresholds(self.thresholds)
+        # Pass thresholds to analyzer
+        analyzer.set_thresholds(self.thresholds)
 
-            # Pass data quality metrics to analyzer for field tracking
-            if self._data_quality_metrics is not None:
-                analyzer.set_data_quality_metrics(self._data_quality_metrics)
+        # Pass data quality metrics to analyzer for field tracking
+        if self._data_quality_metrics is not None:
+            analyzer.set_data_quality_metrics(self._data_quality_metrics)
 
-            # Delegate to asset-specific analyzer
-            return analyzer.calculate_fundamental_score(data)
-
-        except ValueError as e:
-            # Unknown asset class
-            self.logger.warning(f"Unknown asset class: {asset_class} - {e}")
-            return 0.5, {"error": str(e)}
+        # Delegate to asset-specific analyzer
+        return analyzer.calculate_fundamental_score(data)
 
     def set_context(self, ticker: str, data_quality_metrics: Any = None) -> None:
         """

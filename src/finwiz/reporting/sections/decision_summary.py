@@ -11,14 +11,20 @@ from finwiz.schemas.portfolio_review import HoldingDecision, PortfolioReview
 from finwiz.scoring.grading_system import REVIEW_GRADES
 
 
+def _watched(h: HoldingDecision) -> bool:
+    """A CSV line without ``Quantity``: graded, but not a position (same rule as the run gate)."""
+    return h.quantity is None and h.eur_value is None
+
+
 def _allocation(review: PortfolioReview, inputs: DecisionInputs, concentration: float) -> str:
     mandate = inputs.mandate
     if not mandate:
         return "Montant à affecter indéterminé. Préciser le versement, la réserve, les frais et les poids cibles avant de choisir un support."
-    if not review.holdings or any(h.eur_value is None or h.eur_value <= 0 or h.ticker not in mandate.sleeves for h in review.holdings):
+    held = [h for h in review.holdings if not _watched(h)]
+    if not held or any(h.eur_value is None or h.eur_value <= 0 or h.ticker not in mandate.sleeves for h in held):
         return "Simulation suspendue. Vérifier les cours, les changes et la poche de chaque position."
     values = dict.fromkeys(mandate.targets, 0.0)
-    for h in review.holdings:
+    for h in held:
         values[mandate.sleeves[h.ticker]] += h.eur_value or 0.0
     orders, fees, cash = allocate(values, mandate)
     before = sum(values.values())
@@ -300,7 +306,8 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
         raise ValueError("Performance period extends beyond the portfolio date")
     exposure_html, concentration = _exposures(review, inputs)
     pending = [h.ticker for h in holdings if h.grade == "N/A"]
-    unpriced = [h.ticker for h in holdings if h.eur_value is None]
+    held = [h for h in holdings if not _watched(h)]
+    unpriced = [h.ticker for h in held if h.eur_value is None]
     total = sum(h.eur_value or 0 for h in holdings)
     graded = [h for h in holdings if h.grade != "N/A" and h.eur_value is not None]
     covered = sum(h.eur_value or 0 for h in graded)
@@ -312,6 +319,8 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     weak = [h for h in ranked if h.grade in {"D", "D+", "D-", "F"} and h.eur_value]
     items = _priority_items([h for h in weak if h.confidence == "high"], [h for h in weak if h.confidence != "high"])
     benchmark = inputs.mandate.benchmark if inputs.mandate else None
+    n_watched = len(holdings) - len(held)
+    watched = f" ({n_watched} surveillée{'s' if n_watched > 1 else ''} sans quantité, à part)" if n_watched else ""
     missing = ""
     conflicts = sum(h.has_currency_conflict for h in holdings)
     if conflicts:
@@ -332,8 +341,8 @@ def decision_page(review: PortfolioReview, inputs: DecisionInputs | None = None,
     .copy{{float:right;font:inherit;font-size:.85rem;padding:.2rem .6rem;border:1px solid #9bb;border-radius:6px;background:#f6faf9;cursor:pointer}}
     td:first-child,th:first-child{{text-align:left}}@media(max-width:760px){{main{{display:block}}}}@media print{{article{{break-inside:avoid}}}}
     </style><header>FINWIZ &nbsp; / &nbsp; {review.as_of:%d.%m.%Y} &nbsp; / &nbsp; Valorisation en EUR · Devise du portefeuille {escape(review.base_currency)}
-    <h1>{_fmt_eur(total if len(holdings) > len(unpriced) else None)} · {"sous-total valorisé" if unpriced else "portefeuille"}</h1>
-    {len(holdings) - len(unpriced)}/{len(holdings)} valorisées · {len(holdings) - len(pending)}/{len(holdings)} notées · Score pondéré des positions notées et valorisées — {score_label}
+    <h1>{_fmt_eur(total if len(held) > len(unpriced) else None)} · {"sous-total valorisé" if unpriced else "portefeuille"}</h1>
+    {len(held) - len(unpriced)}/{len(held)} valorisées{watched} · {len(holdings) - len(pending)}/{len(holdings)} notées · Score pondéré des positions notées et valorisées — {score_label}
     {missing}</header>
     {_mood_block(inputs.market)}
     <article><h2>Où affecter le prochain versement ?</h2>{_allocation(review, inputs, concentration)}</article>

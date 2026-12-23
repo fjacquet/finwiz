@@ -36,7 +36,7 @@ class StockAnalyzer(AssetAnalyzer):
         self.logger = logger
         self.thresholds = get_thresholds()  # Default thresholds
 
-    def calculate_fundamental_score(self, data: dict[str, Any]) -> tuple[float, dict[str, Any]]:
+    def calculate_fundamental_score(self, data: dict[str, Any]) -> tuple[float | None, dict[str, Any]]:
         """
         Calculate fundamental score for stocks.
 
@@ -46,87 +46,33 @@ class StockAnalyzer(AssetAnalyzer):
         - Growth (20%): Revenue growth
         - Margin (10%): Profit margin
 
+        A component without data is left out and the other weights are rescaled.
+        A stock without any company figure is not scored: that is a failed fetch,
+        and price action alone is not an opinion on a company.
+
         Args:
             data: Dictionary containing stock analysis data
 
         Returns:
             Tuple of (score, details_dict)
 
+        Raises:
+            ValueError: If no company figure was found
+
         """
-        details = {}
-
-        # ROE (Return on Equity) - target 15%+
-        roe = self._safe_get_float(data, "roe", 0.0)
-        roe_score = self._score_roe(roe)
-        details["roe"] = roe
-        details["roe_score"] = roe_score
-
-        # Debt-to-Equity ratio - lower is better
-        debt_equity = self._safe_get_float(data, "debt_to_equity", 1.0)
-        debt_score = self._score_debt_to_equity(debt_equity)
-        details["debt_to_equity"] = debt_equity
-        details["debt_score"] = debt_score
-
-        # Revenue growth - target 10%+
-        revenue_growth = self._safe_get_float(data, "revenue_growth", 0.0)
-        growth_score = self._score_revenue_growth(revenue_growth)
-        details["revenue_growth"] = revenue_growth
-        details["growth_score"] = growth_score
-
-        # Profit margin
-        profit_margin = self._safe_get_float(data, "profit_margin", 0.0)
-        margin_score = self._score_profit_margin(profit_margin)
-        details["profit_margin"] = profit_margin
-        details["margin_score"] = margin_score
-
-        # Weighted average using configured weights
-        fundamental_score = (
-            self.thresholds.weight_stock_roe * roe_score
-            + self.thresholds.weight_stock_debt * debt_score
-            + self.thresholds.weight_stock_growth * growth_score
-            + self.thresholds.weight_stock_margin * margin_score
+        t = self.thresholds
+        score, details = self._score_observed(
+            data,
+            [
+                ("roe", t.weight_stock_roe, "roe_score", self._score_roe),
+                ("debt_to_equity", t.weight_stock_debt, "debt_score", self._score_debt_to_equity),
+                ("revenue_growth", t.weight_stock_growth, "growth_score", self._score_revenue_growth),
+                ("profit_margin", t.weight_stock_margin, "margin_score", self._score_profit_margin),
+            ],
         )
-
-        details["fundamental_score"] = fundamental_score
-        return fundamental_score, details
-
-    def extract_metrics(self, data: dict[str, Any]) -> dict[str, Any]:
-        """
-        Extract stock-specific metrics from raw data.
-
-        Args:
-            data: Dictionary containing raw analysis data
-
-        Returns:
-            Dictionary with stock-specific metrics
-
-        """
-        return {
-            "roe": self._safe_get_float(data, "roe", 0.0),
-            "debt_to_equity": self._safe_get_float(data, "debt_to_equity", 1.0),
-            "revenue_growth": self._safe_get_float(data, "revenue_growth", 0.0),
-            "profit_margin": self._safe_get_float(data, "profit_margin", 0.0),
-            "earnings_per_share": self._safe_get_float(data, "earnings_per_share", 0.0),
-            "price_to_earnings": self._safe_get_float(data, "price_to_earnings", 0.0),
-            "price_to_book": self._safe_get_float(data, "price_to_book", 0.0),
-            "free_cash_flow": self._safe_get_float(data, "free_cash_flow", 0.0),
-            "current_ratio": self._safe_get_float(data, "current_ratio", 1.0),
-            "quick_ratio": self._safe_get_float(data, "quick_ratio", 1.0),
-        }
-
-    def validate_data(self, data: dict[str, Any]) -> bool:
-        """
-        Validate that required stock data fields are present.
-
-        Args:
-            data: Dictionary containing analysis data
-
-        Returns:
-            True if all required fields are present, False otherwise
-
-        """
-        required_fields = ["roe", "debt_to_equity", "revenue_growth", "profit_margin"]
-        return all(field in data and data[field] is not None for field in required_fields)
+        if score is None:
+            raise ValueError("Stock scoring requires at least one company figure")
+        return score, details
 
     def _score_roe(self, roe: float) -> float:
         """Score ROE (Return on Equity) using configured thresholds."""
@@ -185,17 +131,3 @@ class StockAnalyzer(AssetAnalyzer):
             return 0.4
         else:
             return 0.2
-
-    def _safe_get_float(self, data: dict[str, Any], key: str, default: float) -> float:
-        """Safely extract float value from data dictionary."""
-        try:
-            value = data.get(key)
-            if value is None:
-                self._track_calculated_field(key, None, default)
-                return default
-            float_value = float(value)
-            self._track_calculated_field(key, float_value, default)
-            return float_value
-        except (ValueError, TypeError):
-            self._track_calculated_field(key, None, default)
-            return default

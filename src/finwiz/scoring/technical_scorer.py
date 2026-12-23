@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from finwiz.scoring.components import observed, weighted_mean
 from finwiz.scoring.thresholds import ScoringThresholds, get_thresholds
 
 logger = logging.getLogger(__name__)
@@ -54,117 +55,91 @@ class TechnicalScorer:
         """
         Calculate technical score based on RSI, trend analysis, and momentum.
 
+        A signal without data is left out and the other weights are rescaled.
+
         Args:
             data: Dictionary containing technical analysis data
 
         Returns:
             Tuple of (score, details_dict)
 
+        Raises:
+            ValueError: If no technical signal was observed at all
+
         """
-        details: dict[str, Any] = {}
-
-        # RSI (Relative Strength Index) - target neutral range using configured thresholds
-        rsi = self._safe_get_float(data, "rsi", 50.0)
-        if self.thresholds.rsi_neutral_min <= rsi <= self.thresholds.rsi_neutral_max:  # Neutral zone
-            rsi_score = 1.0
-        elif self.thresholds.rsi_good_min <= rsi <= self.thresholds.rsi_good_max:  # Good range
-            rsi_score = 0.8
-        elif self.thresholds.rsi_acceptable_min <= rsi <= self.thresholds.rsi_acceptable_max:  # Acceptable range
-            rsi_score = 0.6
-        elif self.thresholds.rsi_warning_min <= rsi <= self.thresholds.rsi_warning_max:  # Warning range
-            rsi_score = 0.4
-        else:  # Extreme overbought/oversold
-            rsi_score = 0.2
-
-        details["rsi"] = rsi
-        details["rsi_score"] = rsi_score
-
-        # Trend analysis (moving averages)
-        price = self._safe_get_float(data, "current_price", 100.0)
-        ma_50 = self._safe_get_float(data, "moving_avg_50", price)
-        ma_200 = self._safe_get_float(data, "moving_avg_200", price)
-
-        # Price vs moving averages
-        if price > ma_50 > ma_200:  # Strong uptrend
-            trend_score = 1.0
-            trend_direction = "strong_uptrend"
-        elif price > ma_50 and price > ma_200:  # Uptrend
-            trend_score = 0.8
-            trend_direction = "uptrend"
-        elif price > ma_200:  # Weak uptrend
-            trend_score = 0.6
-            trend_direction = "weak_uptrend"
-        elif price < ma_50 and price < ma_200 and ma_50 < ma_200:  # Strong downtrend
-            trend_score = 0.2
-            trend_direction = "strong_downtrend"
-        elif price < ma_50 or price < ma_200:  # Downtrend
-            trend_score = 0.4
-            trend_direction = "downtrend"
-        else:  # Sideways
-            trend_score = 0.5
-            trend_direction = "sideways"
-
-        details["current_price"] = price
-        details["moving_avg_50"] = ma_50
-        details["moving_avg_200"] = ma_200
-        details["trend_score"] = trend_score
-        details["trend_direction"] = trend_direction
-
-        # MACD momentum using configured threshold
-        macd = self._safe_get_float(data, "macd", 0.0)
-        macd_signal = self._safe_get_float(data, "macd_signal", 0.0)
-        macd_diff = macd - macd_signal
-
-        if macd_diff > 0 and macd > 0:  # Strong bullish momentum
-            momentum_score = 1.0
-        elif macd_diff > 0:  # Bullish momentum
-            momentum_score = 0.8
-        elif abs(macd_diff) < self.thresholds.macd_neutral_threshold:  # Neutral momentum
-            momentum_score = 0.6
-        elif macd_diff < 0:  # Bearish momentum
-            momentum_score = 0.4
-        else:  # Strong bearish momentum
-            momentum_score = 0.2
-
-        details["macd"] = macd
-        details["macd_signal"] = macd_signal
-        details["macd_diff"] = macd_diff
-        details["momentum_score"] = momentum_score
-
-        # Weighted average using configured weights
-        technical_score = (
-            self.thresholds.weight_technical_rsi * rsi_score + self.thresholds.weight_technical_trend * trend_score + self.thresholds.weight_technical_momentum * momentum_score
+        t = self.thresholds
+        rsi, price, ma_50, ma_200, macd, macd_signal = (self._observed(data, key) for key in ("rsi", "current_price", "moving_avg_50", "moving_avg_200", "macd", "macd_signal"))
+        trend_score, trend_direction = self._score_trend(price, ma_50, ma_200)
+        details: dict[str, Any] = {
+            "rsi": rsi,
+            "rsi_score": self._score_rsi(rsi),
+            "current_price": price,
+            "moving_avg_50": ma_50,
+            "moving_avg_200": ma_200,
+            "trend_score": trend_score,
+            "trend_direction": trend_direction,
+            "macd": macd,
+            "macd_signal": macd_signal,
+            "macd_diff": None if macd is None or macd_signal is None else macd - macd_signal,
+            "momentum_score": self._score_momentum(macd, macd_signal),
+        }
+        technical_score, excluded = weighted_mean(
+            [
+                ("rsi", t.weight_technical_rsi, details["rsi_score"]),
+                ("trend", t.weight_technical_trend, trend_score),
+                ("momentum", t.weight_technical_momentum, details["momentum_score"]),
+            ]
         )
-
+        if technical_score is None:
+            raise ValueError("Technical scoring requires at least one observed signal")
+        details["excluded_components"] = excluded
         details["technical_score"] = technical_score
         return technical_score, details
 
-    def _safe_get_float(self, data: dict[str, Any], key: str, default: float | None = None) -> float:
-        """
-        Safely extract float value from data dictionary.
+    def _score_rsi(self, rsi: float | None) -> float | None:
+        """Score RSI: 1.0 in the neutral zone, less towards either extreme."""
+        if rsi is None:
+            return None
+        t = self.thresholds
+        bands = (
+            (t.rsi_neutral_min, t.rsi_neutral_max, 1.0),
+            (t.rsi_good_min, t.rsi_good_max, 0.8),
+            (t.rsi_acceptable_min, t.rsi_acceptable_max, 0.6),
+            (t.rsi_warning_min, t.rsi_warning_max, 0.4),
+        )
+        return next((score for low, high, score in bands if low <= rsi <= high), 0.2)
 
-        Args:
-            data: Data dictionary
-            key: Key to extract
-            default: Default value if key is missing
+    @staticmethod
+    def _score_trend(price: float | None, ma_50: float | None, ma_200: float | None) -> tuple[float | None, str | None]:
+        """Score price against both moving averages; needs all three."""
+        if price is None or ma_50 is None or ma_200 is None:
+            return None, None
+        if price > ma_50 > ma_200:
+            return 1.0, "strong_uptrend"
+        if price > ma_50 and price > ma_200:
+            return 0.8, "uptrend"
+        if price > ma_200:
+            return 0.6, "weak_uptrend"
+        if price < ma_50 < ma_200:
+            return 0.2, "strong_downtrend"
+        if price < ma_50 or price < ma_200:
+            return 0.4, "downtrend"
+        return 0.5, "sideways"
 
-        Returns:
-            Float value from data
+    def _score_momentum(self, macd: float | None, macd_signal: float | None) -> float | None:
+        """Score MACD against its signal line; needs both."""
+        if macd is None or macd_signal is None:
+            return None
+        diff = macd - macd_signal
+        if diff > 0:
+            return 1.0 if macd > 0 else 0.8
+        return 0.6 if abs(diff) < self.thresholds.macd_neutral_threshold else 0.4
 
-        """
-        try:
-            value = data.get(key)
-            final_default = default if default is not None else 0.0
-            if value is None:
-                self._track_calculated_field(key, None, final_default)
-                return final_default
-            float_value = float(value)
-            self._track_calculated_field(key, float_value, final_default)
-            return float_value
-        except (ValueError, TypeError):
-            final_default = default if default is not None else 0.0
-            self._track_calculated_field(key, None, final_default)
-            return final_default
+    def _observed(self, data: dict[str, Any], key: str) -> float | None:
+        """Read one signal and record whether it was there."""
+        value = observed(data, key)
+        self._track_calculated_field(key, value, None)
+        return value
 
     def _track_calculated_field(self, field_name: str, value: Any, default: Any) -> None:
         """

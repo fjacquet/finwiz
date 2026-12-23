@@ -23,7 +23,7 @@ Complete reference documentation for FinWiz's analysis tools, including financia
 
 ## Overview
 
-FinWiz tools are specialized components that crews use to gather data, perform calculations, and validate information. Each tool has a specific purpose and provides standardized outputs.
+FinWiz tools are specialized components used to gather data, perform calculations, and validate information. Each tool has a specific purpose and provides standardized outputs.
 
 ## Tool Categories
 
@@ -371,28 +371,6 @@ tool = QuantitativeAnalysisTool(asset_class="stock")
 tool = QuantitativeAnalysisTool(asset_class="stock", lookback_days=252, confidence_level=0.95, enable_caching=True)
 ```
 
-### Tool Factories
-
-Use tool factories for standardized tool sets. `get_stock_crew_tools` only
-accepts `include_quantitative`, `include_valuation`, and `prefetched_data` —
-passing `include_rag` or `collection_suffix` raises `TypeError`.
-`get_minimal_risk_tools` is not in `tool_factories` at all; it lives in
-`finwiz.crews.helpers.tool_routing` (re-exported from `finwiz.crews.helpers`):
-
-```python
-from finwiz.tools.tool_factories import get_stock_crew_tools
-from finwiz.crews.helpers import get_minimal_risk_tools
-
-# Get complete tool set for stock analysis
-tools = get_stock_crew_tools(
-    include_quantitative=True,
-    include_valuation=True,
-)
-
-# Get minimal tool set for risk assessment
-minimal_tools = get_minimal_risk_tools("stock")
-```
-
 ## Error Handling
 
 ### Common Error Types
@@ -542,19 +520,6 @@ finally:
 
 ## Integration Examples
 
-### Crew Integration
-
-Use tools within CrewAI crews:
-
-```python
-from crewai import Agent, Task, Crew
-
-
-@agent
-def analyst(self) -> Agent:
-    return Agent(config=self.agents_config["analyst"], tools=[YahooFinanceTickerInfoTool(), QuantitativeAnalysisTool(asset_class="stock"), StandardizedRiskScoringTool()])
-```
-
 ### Custom Tool Development
 
 For current guidance on building custom tools, see `src/finwiz/tools/CLAUDE.md`
@@ -598,7 +563,6 @@ modules directly rather than a crew tool.
 
 ## Related Documentation
 
-- **[Crews Reference](crews.md)** - How crews use tools
 - **[Schemas Reference](schemas.md)** - Tool output schemas
 
 ---

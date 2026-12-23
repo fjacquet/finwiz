@@ -38,10 +38,9 @@ class HoldingStressImpact(BaseModel):
     ticker: str
     asset_type: str = Field(description="stock, etf, or crypto")
     sector: str | None = None
-    beta: float | None = None
+    beta: float | None = Field(default=None, description="Measured beta; None when the scenario had to assume one")
     current_weight_pct: float = Field(description="Portfolio weight as percentage")
     projected_change_pct: float = Field(description="Projected price change as decimal")
-    projected_pnl: float = Field(default=0.0, description="Projected P&L contribution")
     sensitivity_label: str = Field(description="HIGH, MEDIUM, or LOW")
 
 
@@ -50,7 +49,6 @@ class PortfolioStressTestResult(BaseModel):
 
     scenario: StressTestScenario
     total_portfolio_impact_pct: float = Field(description="Weighted portfolio impact as decimal")
-    total_projected_pnl: float = Field(default=0.0)
     holding_impacts: list[HoldingStressImpact] = Field(default_factory=list)
     most_affected: list[str] = Field(default_factory=list, description="Top 3 most impacted tickers")
     least_affected: list[str] = Field(default_factory=list, description="Top 3 least impacted tickers")

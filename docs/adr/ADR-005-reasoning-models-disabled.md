@@ -1,6 +1,6 @@
 # ADR-005: Reasoning Models Disabled by Default
 
-- **Status:** Accepted, but **not reflected in the current codebase** — see note below
+- **Status:** Superseded by [ADR-017](ADR-017-direct-llm-call-instead-of-crewai.md) (2026-12-23)
 - **Date:** 2025-03-01
 - **Deciders:** FinWiz Core Team
 
@@ -53,6 +53,12 @@ Disable reasoning/thinking mode by default on all crew agents.
 
 - Quality reduction for edge cases requiring deep reasoning (e.g., complex SEC filings).
 - Can be mitigated by selectively enabling reasoning for specific crews if needed.
+
+## Closing note (2026-12-23)
+
+This ADR mixed two things: CrewAI's agent reasoning loop, which is gone, and the
+model's own reasoning effort, which is `LLM_REASONING_EFFORT` (default `low`; `none`
+sends nothing).
 
 ## References
 

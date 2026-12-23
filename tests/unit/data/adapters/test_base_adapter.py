@@ -43,133 +43,30 @@ class TestFundamentalData:
                 confidence=1.5,  # Invalid: > 1.0
             )
 
-    def test_should_validate_roe_range(self):
-        """Test ROE validation (-1.0 to 2.0)."""
-        # Valid ROE
-        data_valid = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            return_on_equity=0.25,
-        )
-        assert data_valid.is_valid()
+    def test_one_implausible_field_does_not_discard_the_others(self):
+        data = FundamentalData("X", "Test", datetime.now(), 0.9, return_on_equity=6.0, debt_to_equity=0.5, revenue_growth=float("nan"), profit_margin=0.2)
 
-        # Invalid ROE (too high)
-        data_invalid_high = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            return_on_equity=2.5,  # > 2.0
-        )
-        assert not data_invalid_high.is_valid()
+        assert data.discard_implausible() == ["return_on_equity", "revenue_growth"]
+        assert (data.return_on_equity, data.debt_to_equity, data.revenue_growth, data.profit_margin) == (None, 0.5, None, 0.2)
 
-        # Invalid ROE (too low)
-        data_invalid_low = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            return_on_equity=-1.5,  # < -1.0
-        )
-        assert not data_invalid_low.is_valid()
+    @pytest.mark.parametrize(
+        ("field", "real"),
+        [
+            ("return_on_equity", 2.31),  # Mastercard, Dec 2026
+            ("debt_to_equity", 12.06),  # Colgate, Dec 2026
+            ("revenue_growth", 7.0),  # a small company after its first big contract
+            ("profit_margin", -30.0),  # a biotech with almost no sales
+        ],
+    )
+    def test_extreme_but_real_values_are_kept(self, field, real):
+        data = FundamentalData("X", "Test", datetime.now(), 0.9, **{field: real})
+        assert data.discard_implausible() == []
+        assert getattr(data, field) == real
 
-    def test_should_validate_debt_to_equity_range(self):
-        """Test Debt/Equity validation (>= 0 and < 10.0)."""
-        # Valid D/E
-        data_valid = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            debt_to_equity=0.5,
-        )
-        assert data_valid.is_valid()
-
-        # Invalid D/E (negative)
-        data_invalid_neg = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            debt_to_equity=-0.1,
-        )
-        assert not data_invalid_neg.is_valid()
-
-        # Invalid D/E (too high)
-        data_invalid_high = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            debt_to_equity=10.5,  # >= 10.0
-        )
-        assert not data_invalid_high.is_valid()
-
-    def test_should_validate_revenue_growth_range(self):
-        """Test Revenue Growth validation (-0.5 to 5.0)."""
-        # Valid growth
-        data_valid = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            revenue_growth=0.15,
-        )
-        assert data_valid.is_valid()
-
-        # Invalid growth (too low)
-        data_invalid_low = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            revenue_growth=-0.6,  # < -0.5
-        )
-        assert not data_invalid_low.is_valid()
-
-        # Invalid growth (too high)
-        data_invalid_high = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            revenue_growth=5.5,  # > 5.0
-        )
-        assert not data_invalid_high.is_valid()
-
-    def test_should_validate_profit_margin_range(self):
-        """Test Profit Margin validation (-1.0 to 1.0)."""
-        # Valid margin
-        data_valid = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            profit_margin=0.20,
-        )
-        assert data_valid.is_valid()
-
-        # Invalid margin (too low)
-        data_invalid_low = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            profit_margin=-1.5,  # < -1.0
-        )
-        assert not data_invalid_low.is_valid()
-
-        # Invalid margin (too high)
-        data_invalid_high = FundamentalData(
-            ticker="AAPL",
-            source="Test",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            profit_margin=1.5,  # > 1.0
-        )
-        assert not data_invalid_high.is_valid()
+    @pytest.mark.parametrize(("field", "wrong"), [("debt_to_equity", -0.1), ("debt_to_equity", 450.0), ("profit_margin", 1.5), ("revenue_growth", -1.2)])
+    def test_impossible_values_are_discarded(self, field, wrong):
+        data = FundamentalData("X", "Test", datetime.now(), 0.9, **{field: wrong})
+        assert data.discard_implausible() == [field]
 
     def test_should_get_available_fields(self):
         """Test getting list of populated fields."""

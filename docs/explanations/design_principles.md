@@ -20,7 +20,7 @@ This document outlines the core design principles and architectural philosophy t
 
 FinWiz leverages AI for analysis while maintaining human oversight and control:
 
-- **AI for Analysis**: Use CrewAI agents for complex financial analysis requiring reasoning
+- **AI for Analysis**: Ask an LLM only for qualitative reasoning, one request at a time
 - **Python for Logic**: Use deterministic Python code for calculations and data processing
 - **Human for Decisions**: Provide recommendations, not automated trading decisions
 - **Transparency**: Always show reasoning and data sources behind recommendations
@@ -38,7 +38,7 @@ Prioritize analysis quality and accuracy over execution speed:
 
 Design for flexibility and future growth:
 
-- **Crew-Based Architecture**: Specialized crews for different asset classes
+- **Typed stages**: each holding goes through collect, quantify, facts, qualify, synthesize and emit
 - **Tool Composition**: Reusable tools that can be combined in different ways
 - **Schema-Driven**: Pydantic models define clear contracts between components
 - **Plugin Architecture**: Easy to add new analysis capabilities

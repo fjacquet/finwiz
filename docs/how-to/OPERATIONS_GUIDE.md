@@ -6,7 +6,7 @@ Complete guide for deploying, operating, and migrating FinWiz.
 
 1. [Deployment](#deployment)
 2. [Operations](#operations)
-3. [Deep Analysis Crew](#deep-analysis-crew)
+3. [Deep Analysis](#deep-analysis)
 4. [Migration](#migration)
 5. [Troubleshooting](#troubleshooting)
 
@@ -24,8 +24,7 @@ Complete guide for deploying, operating, and migrating FinWiz.
 
 **Required API Keys**:
 
-- `OPENAI_API_KEY` - LLM operations ([Get key](https://platform.openai.com/api-keys))
-- `SERPER_API_KEY` - Web search ([Get key](https://serper.dev/))
+- `OPENROUTER_API_KEY` - every LLM call ([Get key](https://openrouter.ai/keys))
 - `ALPHA_VANTAGE_API_KEY` - Financial data ([Get key](https://www.alphavantage.co/support/#api-key))
 
 **Optional API Keys**:
@@ -59,8 +58,7 @@ Create `.env` file with required configuration:
 
 ```bash
 # Required API Keys
-OPENAI_API_KEY=your_openai_key
-SERPER_API_KEY=your_serper_key
+OPENROUTER_API_KEY=sk-or-your-key
 ALPHA_VANTAGE_API_KEY=your_alpha_vantage_key
 
 # Validation Configuration
@@ -79,7 +77,6 @@ PORTFOLIO_REVIEW_ENABLED=true
 
 # Performance Optimization (Deep Analysis)
 RISK_ASSESSMENT_USE_MINI=true    # Use gpt-4o-mini for risk assessment (faster, cheaper)
-USE_MINIMAL_RISK_TOOLS=true      # Use minimal tool set for risk assessor (Phase 2 optimization)
 
 # Portfolio Configuration
 PORTFOLIO_ETF_CSV=data/etf.csv
@@ -235,219 +232,17 @@ cp -r backups/20250310/config/ .
 cp -r backups/20250310/data/ .
 ```
 
-## Deep Analysis Crew
-
-### Overview
-
-The `DeepAnalysisCrew` is a unified crew for comprehensive single-ticker analysis across all asset classes (stocks, ETFs, cryptocurrencies). It provides detailed grading (A+ to F) and comprehensive analysis for portfolio holdings evaluation.
-
-**Key Features:**
-
-- Single crew for all asset classes (no duplication)
-- Dynamic tool routing based on asset_class parameter
-- Fresh data for real money decisions
-- Comprehensive analysis with grading
-- API efficiency through smart batching
-
-### When to Use DeepAnalysisCrew
-
-**Use DeepAnalysisCrew for:**
-
-- ✅ Analyzing specific tickers you already own
-- ✅ Evaluating individual portfolio holdings
-- ✅ Making keep/sell decisions
-- ✅ Getting detailed grades (A+ to F)
-
-**Use Discovery Crews for:**
-
-- ✅ Finding NEW investment opportunities
-- ✅ Screening for "top 10" candidates
-- ✅ Discovering assets you don't own
-- ✅ Comparative analysis across multiple assets
-
-### Basic Usage
-
-**Analyze a Stock:**
-
-```python
-from finwiz.crews.deep_analysis.deep_analysis import DeepAnalysisCrew
-
-# Initialize crew
-crew = DeepAnalysisCrew()
-
-# Execute analysis
-result = crew.crew().kickoff(inputs={"ticker": "AAPL", "asset_class": "stock"})
-
-# Access results
-print(f"Grade: {result.grade}")
-print(f"Composite Score: {result.composite_score}")
-```
-
-**Analyze an ETF:**
-
-```python
-result = crew.crew().kickoff(inputs={"ticker": "VOO", "asset_class": "etf"})
-```
-
-**Analyze Crypto:**
-
-```python
-result = crew.crew().kickoff(inputs={"ticker": "BTC", "asset_class": "crypto"})
-```
-
-### Configuration
-
-**Deep portfolio analysis has no on/off switch.** It always runs. The
-`DEEP_PORTFOLIO_ANALYSIS` variable is still parsed into
-`PortfolioAnalysisConfig` for API stability, but it gates nothing.
-
-```bash
-# In .env file
-PORTFOLIO_CACHE_TTL_HOURS=24
-```
-
-**Performance Settings:**
-
-```bash
-# Crew execution settings
-CREW_MAX_RPM=20              # Rate limiting
-CREW_TIMEOUT_MINUTES=5       # Execution timeout
-```
-
-### Output
-
-The crew returns a `DeepAnalysisResult` with:
-
-- **Scores**: fundamental_score, technical_score, risk_score, composite_score (0.0-1.0)
-- **Grade**: A+ to F based on composite_score
-- **Metadata**: ticker, asset_class, analyzed_at, data_freshness
-
-**Grade Mapping:**
-
-- A+ ≥ 0.95 (Exceptional)
-- A ≥ 0.85 (Excellent)
-- B+ ≥ 0.80 (Good+)
-- B ≥ 0.75 (Good)
-- C+ ≥ 0.70 (Fair+)
-- C ≥ 0.65 (Fair)
-- D ≥ 0.50 (Poor)
-- F < 0.50 (Failing)
-
-### Integration with Portfolio Analysis
-
-The DeepAnalysisCrew integrates into the 6-phase flow:
-
-1. **Phase 1: Validation** - Check data systems
-2. **Phase 2: Portfolio Analysis** - Analyze what you have
-3. **Phase 3: Deep Analysis & Update** ⭐ DeepAnalysisCrew runs here
-   - Grade each holding
-   - Match alternatives for underperformers
-   - Update portfolio review (ONCE)
-4. **Phase 4: Discovery** - Find A+ opportunities (always runs)
-5. **Phase 5: Alternative Matching** - Match replacements for underperformers
-6. **Phase 6: Reporting** - Present recommendations
-
-Rebalancing is not a numbered phase in the sequential workflow. Two
-sub-phases also run between 3 and 4: Phase 3.5 stress testing (when deep
-analysis produced results) and Phase 3.6, which builds the portfolio gap
-profile that discovery scores candidates against.
-
-### Performance
-
-**Expected Execution Time:**
-
-- Target: < 5 minutes per ticker
-- Typical: 2-3 minutes for complete analysis
-
-**API Efficiency:**
-
-- Smart batching of indicator requests
-- Context sharing between tasks
-- Parallel execution where possible
-- Fresh data validation
-
-### Performance Optimizations
-
-The DeepAnalysisCrew includes two performance optimizations that can be configured via environment variables:
-
-**Phase 1: gpt-4o-mini for Risk Assessment**
-
-```bash
-# Enable gpt-4o-mini for risk assessment (default: true)
-RISK_ASSESSMENT_USE_MINI=true
-
-# Disable to use default LLM (GPT-4)
-RISK_ASSESSMENT_USE_MINI=false
-```
-
-**Benefits:**
-
-- Faster execution (gpt-4o-mini is optimized for speed)
-- Lower cost per analysis
-- Maintains accuracy for straightforward risk calculations
-
-**When to disable:**
-
-- Complex risk scenarios requiring advanced reasoning
-- Regulatory compliance requiring specific model versions
-- Comparative analysis with baseline results
-
-**Phase 2: Minimal Tool Set for Risk Assessor**
-
-```bash
-# Enable minimal tool set for risk assessor (default: true)
-USE_MINIMAL_RISK_TOOLS=true
-
-# Disable to use full tool set
-USE_MINIMAL_RISK_TOOLS=false
-```
-
-**Benefits:**
-
-- Reduced tool initialization overhead
-- Faster agent startup time
-- Focused on essential risk calculation tools only
-
-**Minimal Tool Set Includes:**
-
-- `QuantitativeAnalysisTool` (core risk metrics)
-- `TickerExistenceValidationTool` (ticker validation)
-- Asset-specific tool (`EnhancedSECAnalysisTool`, `EnhancedETFAnalysisTool`, or `EnhancedCryptoAnalysisTool`)
-
-**When to disable:**
-
-- Need full tool set for comprehensive analysis
-- Debugging tool-related issues
-- Comparative analysis with baseline results
-
-**Combined Optimization:**
-
-For maximum performance, enable both optimizations (default configuration):
-
-```bash
-RISK_ASSESSMENT_USE_MINI=true
-USE_MINIMAL_RISK_TOOLS=true
-```
-
-**Performance Impact:**
-
-- Faster execution: 20-30% reduction in analysis time
-- Lower cost: Reduced LLM API costs
-- Maintained accuracy: Risk scores remain consistent
-
-### Troubleshooting
-
-**Issue: Crew hangs for hours**
-
-Solution: Check task descriptions don't contain "top 10" language. DeepAnalysisCrew is for single-ticker analysis only.
-
-**Issue: Stale data in analysis**
-
-Solution: Check data freshness timestamps in result. Adjust cache TTL if needed.
-
-**Issue: API failures**
-
-Solution: Check API keys are valid. Enable graceful degradation for fallback behavior.
+## Deep Analysis
+
+Each holding goes through the same steps: collect data, score it in Python, gather
+facts and web research, ask the model once for the qualitative text, then assemble
+the page. The model never computes a number.
+
+- One holding's failure does not stop the others. It is reported as pending, with
+  its reason, and the run gate counts it.
+- An LLM outage fails the holding; an unusable answer leaves the Python grade and a
+  notice on the page.
+- Model, budget and reply size: see [LLM Configuration](llm_configuration.md).
 
 ## Flow Resilience and Recovery
 
@@ -458,7 +253,6 @@ FinWiz includes comprehensive resilience and recovery capabilities to ensure rel
 **Key Features:**
 
 - Automatic retry with exponential backoff for transient failures
-- Progress checkpointing using CrewAI native persistence
 - Resume capability for interrupted flows
 - Timeout management to prevent indefinite hangs
 - Real-time progress tracking
@@ -493,11 +287,11 @@ FINWIZ_RETRY_BASE_DELAY=2               # Base delay in seconds (default: 2)
 FINWIZ_RETRY_MAX_DELAY=60               # Maximum delay in seconds (default: 60)
 
 # Timeout Configuration
-# Two layers. The OUTER per-holding budget must exceed the INNER per-crew
+# Two layers. The OUTER per-holding budget must exceed the INNER AI
 # budget plus retry time, or a retry is killed before it can finish — so the
 # orchestrator auto-raises holding_timeout to FINWIZ_CREW_TIMEOUT + 300s when
 # it is set lower.
-FINWIZ_CREW_TIMEOUT=600                 # Inner per-crew-attempt budget (default: 600 = 10 min)
+FINWIZ_CREW_TIMEOUT=600                 # AI call, retries included (default: 600 = 10 min)
 FINWIZ_HOLDING_TIMEOUT=900              # Outer per-holding budget (default: 900 = 15 min)
 FINWIZ_FLOW_TIMEOUT=7200                # Global flow timeout in seconds (default: 7200 = 2 hours)
 
@@ -1080,7 +874,7 @@ rm -rf cache/*
 
 ```bash
 # Solution: Check rate limiting configuration
-# Reduce max_rpm in crew configuration
+# Lower RESEARCH_CONCURRENCY
 # Add delays between API calls
 ```
 
@@ -1180,7 +974,6 @@ FinWiz uses **real-time information retrieval** instead of a static knowledge ba
 
 **Web Search**:
 
-- `SerperDevTool` - General web searches
 - `YoutubeVideoSearchTool` - Video content
 
 **Financial Data**:
@@ -1430,8 +1223,7 @@ Configure required API keys:
 
 ```bash
 # Required keys
-OPENAI_API_KEY=sk-your-openai-key-here
-SERPER_API_KEY=your-serper-key-here
+OPENROUTER_API_KEY=sk-or-your-key
 ALPHA_VANTAGE_API_KEY=your-alpha-vantage-key-here
 
 # Optional keys (controlled by feature flags)
@@ -1461,7 +1253,7 @@ degradation_manager.update_service_config(
 
 ### Overview
 
-Centralized data management and coordination between analysis crews with validation, freshness checking, and error handling.
+Centralized data management and coordination between analysis steps with validation, freshness checking, and error handling.
 
 ### Environment Variables
 
@@ -1543,7 +1335,7 @@ FINWIZ_GRACEFUL_DEGRADATION=true
 
 ### Integration
 
-1. **Configure Freshness**: Set appropriate thresholds per crew
+1. **Configure Freshness**: Set appropriate thresholds per data type
 2. **Enable Validation**: Use strict validation in production
 3. **Monitor Metrics**: Track cache hit rate and latency
 

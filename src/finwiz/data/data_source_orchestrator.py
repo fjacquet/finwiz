@@ -15,7 +15,6 @@ from finwiz.data.adapters.base_adapter import (
     TimeoutError,
 )
 from finwiz.data.adapters.eod_adapter import EODAdapter
-from finwiz.data.adapters.industry_averages import IndustryAveragesAdapter
 from finwiz.data.adapters.tiingo_adapter import TiingoAdapter
 from finwiz.data.adapters.yfinance_adapter import YFinanceAdapter
 from finwiz.tools.logger import get_logger
@@ -60,7 +59,6 @@ class OrchestrationResult:
     sources_succeeded: list[str] = field(default_factory=list)
     sources_failed: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-    used_fallback: bool = False
 
     def is_complete(self) -> bool:
         """Check if all fields have been populated."""
@@ -92,12 +90,14 @@ class DataSourceOrchestrator:
     1. YFinance (primary, fast, free)
     2. Alpha Vantage (fallback, good fundamentals)
     3. Tiingo/EOD (international stocks)
-    4. Industry Averages (last resort)
+
+    A field no source provides stays None (ADR-014). It is never filled with a
+    sector average: downstream, an average is indistinguishable from a measurement.
 
     Features:
     - 10-second total timeout across all sources
     - 3-second timeout per source
-    - Data validation (reject invalid values)
+    - Data validation (discard implausible fields, keep the rest)
     - Data lineage tracking
     - Automatic fallback on failure
     """
@@ -128,19 +128,14 @@ class DataSourceOrchestrator:
             EODAdapter(timeout_seconds=per_source_timeout),
         ]
 
-        # Industry averages as last resort
-        self.fallback_adapter = IndustryAveragesAdapter()
-
     async def get_fundamental_data(
         self,
         ticker: str,
-        sector: str | None = None,
     ) -> OrchestrationResult:
         """Get fundamental data using waterfall strategy.
 
         Args:
             ticker: Stock ticker symbol
-            sector: Industry sector (for fallback only)
 
         Returns:
             OrchestrationResult with fundamental data and metadata
@@ -153,15 +148,13 @@ class DataSourceOrchestrator:
 
         try:
             # Try to get data with total timeout
-            await asyncio.wait_for(self._orchestrate_data_acquisition(ticker, sector, result), timeout=self.total_timeout)
+            await asyncio.wait_for(self._orchestrate_data_acquisition(ticker, result), timeout=self.total_timeout)
         except builtins.TimeoutError:
             self.logger.warning(f"Total timeout ({self.total_timeout}s) exceeded for {ticker}")
             result.warnings.append(f"Total timeout ({self.total_timeout}s) exceeded")
 
-        # If still incomplete, use industry averages as last resort
         if not result.is_complete():
-            self.logger.warning(f"Using industry averages for {ticker} - completeness: {result.get_completeness_score():.1%}")
-            await self._apply_fallback(ticker, sector, result)
+            self.logger.warning(f"Fundamentals incomplete for {ticker}: {result.get_completeness_score():.0%} of fields found")
 
         # Calculate final confidence
         result.confidence = self._calculate_confidence(result)
@@ -171,7 +164,6 @@ class DataSourceOrchestrator:
     async def _orchestrate_data_acquisition(
         self,
         ticker: str,
-        sector: str | None,
         result: OrchestrationResult,
     ) -> None:
         """Orchestrate data acquisition across sources."""
@@ -191,12 +183,9 @@ class DataSourceOrchestrator:
             try:
                 data = await adapter.get_fundamental_data(ticker)
 
-                # Validate data if enabled
-                if self.enable_validation and not data.is_valid():
-                    self.logger.warning(f"{adapter.source_name} returned invalid data for {ticker}")
-                    result.sources_failed.append(adapter.source_name)
-                    result.warnings.append(f"{adapter.source_name}: Data failed validation")
-                    continue
+                if self.enable_validation and (discarded := data.discard_implausible()):
+                    self.logger.warning(f"{adapter.source_name} returned implausible {', '.join(discarded)} for {ticker}; discarded")
+                    result.warnings.append(f"{adapter.source_name}: implausible {', '.join(discarded)} discarded")
 
                 # Merge data into result
                 self._merge_data(data, result)
@@ -236,38 +225,13 @@ class DataSourceOrchestrator:
         if data.warnings:
             result.warnings.extend([f"{data.source}: {w}" for w in data.warnings])
 
-    async def _apply_fallback(
-        self,
-        ticker: str,
-        sector: str | None,
-        result: OrchestrationResult,
-    ) -> None:
-        """Apply industry averages as fallback for missing fields."""
-        try:
-            fallback_data = await self.fallback_adapter.get_fundamental_data(ticker, sector)
-
-            # Only fill fields that are still None
-            self._merge_data(fallback_data, result)
-
-            result.used_fallback = True
-            result.sources_attempted.append("IndustryAverages")
-            result.sources_succeeded.append("IndustryAverages")
-            result.warnings.append("Used industry averages for missing fields")
-
-        except Exception as e:
-            self.logger.error(f"Fallback failed for {ticker}: {e}")
-            result.warnings.append(f"Fallback failed: {e!s}")
-
     def _calculate_confidence(self, result: OrchestrationResult) -> float:
         """Calculate confidence score based on data sources and completeness."""
         # Base confidence on completeness
         completeness = result.get_completeness_score()
 
         # Adjust based on sources used
-        if result.used_fallback:
-            # Low confidence if using industry averages
-            confidence = 0.5 * completeness
-        elif "YFinance" in result.sources_succeeded:
+        if "YFinance" in result.sources_succeeded:
             # High confidence if primary source succeeded
             confidence = 0.95 * completeness
         elif "AlphaVantage" in result.sources_succeeded:
@@ -284,12 +248,8 @@ class DataSourceOrchestrator:
 
     def get_available_adapters(self) -> list[str]:
         """Get list of available adapter names."""
-        available = [adapter.source_name for adapter in self.adapters if adapter.is_available()]
-        available.append("IndustryAverages")  # Always available
-        return available
+        return [adapter.source_name for adapter in self.adapters if adapter.is_available()]
 
     def get_adapter_info(self) -> list[dict[str, Any]]:
         """Get information about all adapters."""
-        info = [adapter.get_source_info() for adapter in self.adapters]
-        info.append(self.fallback_adapter.get_source_info())
-        return info
+        return [adapter.get_source_info() for adapter in self.adapters]

@@ -157,43 +157,6 @@ class CryptoAnalyzer(AssetAnalyzer):
         details["fundamental_score"] = fundamental_score
         return fundamental_score, details
 
-    def extract_metrics(self, data: dict[str, Any]) -> dict[str, Any]:
-        """
-        Extract crypto-specific metrics from raw data.
-
-        Args:
-            data: Dictionary containing raw analysis data
-
-        Returns:
-            Dictionary with crypto-specific metrics
-
-        """
-        return {
-            "market_cap": self._safe_get_float(data, "market_cap", 0.0),
-            "volume_24h": self._safe_get_float(data, "volume_24h", 0.0),
-            "age_years": self._safe_get_float(data, "age_years", 0.0),
-            "circulating_supply": self._safe_get_float(data, "circulating_supply", 0.0),
-            "max_supply": self._safe_get_float(data, "max_supply", 0.0),
-            "total_supply": self._safe_get_float(data, "total_supply", 0.0),
-            "market_cap_rank": data.get("market_cap_rank", 0),
-            "all_time_high": self._safe_get_float(data, "all_time_high", 0.0),
-            "all_time_low": self._safe_get_float(data, "all_time_low", 0.0),
-        }
-
-    def validate_data(self, data: dict[str, Any]) -> bool:
-        """
-        Validate that required crypto data fields are present.
-
-        Args:
-            data: Dictionary containing analysis data
-
-        Returns:
-            True if all required fields are present, False otherwise
-
-        """
-        required_fields = ["market_cap", "volume_24h", "age_years"]
-        return all(field in data and data[field] is not None for field in required_fields)
-
     def _score_market_cap(self, market_cap: float) -> float:
         """Score market capitalization (higher is better) using configured thresholds."""
         if market_cap >= self.thresholds.market_cap_mega:
@@ -253,17 +216,3 @@ class CryptoAnalyzer(AssetAnalyzer):
             return 0.4
         else:
             return 0.2
-
-    def _safe_get_float(self, data: dict[str, Any], key: str, default: float) -> float:
-        """Safely extract float value from data dictionary."""
-        try:
-            value = data.get(key)
-            if value is None:
-                self._track_calculated_field(key, None, default)
-                return default
-            float_value = float(value)
-            self._track_calculated_field(key, float_value, default)
-            return float_value
-        except (ValueError, TypeError):
-            self._track_calculated_field(key, None, default)
-            return default

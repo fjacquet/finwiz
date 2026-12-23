@@ -310,7 +310,7 @@ Before committing code:
 | Sensitive logs | Mask keys (first 8 chars), anonymize financial data |
 | Input validation | Pydantic v2 strict mode with `extra='forbid'` |
 | Type safety | Full annotations, `mypy` strict mode |
-| Rate limits | `RateLimiter` decorator, CrewAI `max_rpm=20` |
+| Rate limits | `RateLimiter` decorator, `RESEARCH_CONCURRENCY` |
 | Timeouts | `httpx.AsyncClient(timeout=30.0)` |
 | Error messages | Generic to users, detailed to logs |
 | SQL injection | Parameterized queries |

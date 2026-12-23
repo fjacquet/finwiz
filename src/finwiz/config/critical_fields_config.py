@@ -1,7 +1,7 @@
 """
 Critical Fields Configuration for FinWiz.
 
-Defines which fields are CRITICAL (must have real data) vs OPTIONAL (can use defaults).
+Defines which fields are CRITICAL (must have real data) vs OPTIONAL (left out of the score when missing, ADR-014).
 Missing critical fields should cause analysis to FAIL rather than use fallback values.
 """
 
@@ -12,9 +12,6 @@ from typing import Any, Literal
 CRITICAL_FIELDS = {
     "stock": [
         "current_price",  # Cannot analyze without price
-        "roe",  # Core fundamental metric
-        "debt_to_equity",  # Core risk metric
-        "revenue_growth",  # Core growth metric
         "volatility",  # Core risk metric
         "beta",  # Core risk metric
     ],
@@ -31,9 +28,12 @@ CRITICAL_FIELDS = {
     ],
 }
 
-# Optional fields - can use reasonable defaults if missing
+# Optional fields - left out of the score when missing
 OPTIONAL_FIELDS = {
     "stock": [
+        "roe",  # Yahoo gives none when equity is negative (Philip Morris, Dell)
+        "debt_to_equity",  # Same
+        "revenue_growth",  # Core growth metric
         "profit_margin",  # Nice to have but not critical
         "rsi",  # Technical indicator
         "macd",  # Technical indicator
@@ -56,23 +56,6 @@ OPTIONAL_FIELDS = {
         "rsi",  # Technical indicator
         "macd",  # Technical indicator
     ],
-}
-
-# Reasonable defaults for OPTIONAL fields only
-SAFE_DEFAULTS = {
-    # Technical indicators - neutral values
-    "rsi": 50.0,  # Neutral RSI
-    "macd": 0.0,  # Neutral MACD
-    "macd_signal": 0.0,  # Neutral signal
-    # Optional fundamentals
-    "profit_margin": 0.10,  # Conservative 10% margin
-    "dividend_yield": 0.0,  # No dividend assumption
-    # Optional ETF metrics
-    "tracking_error": None,  # No default - will be flagged in reports
-    "aum": None,  # No default - will be flagged in reports
-    # Optional crypto metrics
-    "circulating_supply": 0.0,  # Unknown supply
-    "max_supply": 0.0,  # Unknown max
 }
 
 # Minimum data quality thresholds
@@ -119,20 +102,6 @@ def get_optional_fields(asset_class: Literal["stock", "etf", "crypto"]) -> list[
 
     """
     return OPTIONAL_FIELDS.get(asset_class, [])
-
-
-def get_safe_default(field_name: str) -> float | None:
-    """
-    Get safe default value for OPTIONAL field.
-
-    Args:
-        field_name: Field name
-
-    Returns:
-        Default value if field is optional, None if field is critical
-
-    """
-    return SAFE_DEFAULTS.get(field_name)
 
 
 # Annualized volatility above this is not a real reading — it is a units error
@@ -193,12 +162,7 @@ def validate_critical_fields(ticker: str, asset_class: Literal["stock", "etf", "
     # Sanity check ranges for critical numeric fields
     # These catch data extraction errors (e.g., defaults of 0.0 that passed through)
     SANITY_CHECKS = {
-        # Stock metrics — only flag extreme outliers likely caused by data errors
-        "roe": lambda v: v is not None and (v < -5.0 or v > 5.0),  # ROE outside -500%..500% is suspicious
         "current_price": lambda v: v is not None and v <= 0.0,  # Price must be positive
-        # These CAN be 0.0 legitimately, so only check for None or extreme values
-        "debt_to_equity": lambda v: v is None or v < 0.0 or v > 100.0,
-        "revenue_growth": lambda v: v is None or v < -0.95 or v > 10.0,  # -95% to 1000%
         # Backstop only — normalize_volatility() already rejects/rescales upstream in the
         # loop below, so a normalized value can never trip this. Kept so the field's
         # contract doesn't silently depend on the caller remembering to normalize first.

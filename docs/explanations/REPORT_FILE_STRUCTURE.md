@@ -50,7 +50,7 @@ output/
 │   └── <run_id>.jsonl              # one file per per-holding analysis run — see below
 ├── finwiz_family_financial_plan.html   # the one report every run always produces
 ├── finwiz_posture_strategique.html     # companion strategic-posture report
-└── run_summary.json                # the run gate's verdict and eight checks (see the Quick Reference in root CLAUDE.md)
+└── run_summary.json                # the run gate's verdict and nine checks (see the Quick Reference in root CLAUDE.md)
 ```
 
 ### Where each file comes from
@@ -89,7 +89,7 @@ output/
   `src/finwiz/orchestrators/reporting/enrichment.py:147`.
 - **`run_summary.json`** is written by the run gate orchestrator
   (`src/finwiz/orchestrators/run_gate_orchestrator.py`) and holds the `verdict` and the
-  eight named checks; see root `CLAUDE.md`'s "Parameterizing a flow run" section for how
+  nine named checks (the last, `report`, fails when this run did not write its report); see root `CLAUDE.md`'s "Parameterizing a flow run" section for how
   to read it.
 
 ## File Naming Conventions

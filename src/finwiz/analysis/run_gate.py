@@ -1,11 +1,12 @@
 """The run gate, as a pure function.
 
-Five measured inputs and a set of thresholds go in; eight checks and a verdict
+Six measured inputs and a set of thresholds go in; nine checks and a verdict
 come out. Nothing here reads state, touches the disk or consults a clock, so a
-test needs five small models and nothing else.
+test needs six small models and nothing else.
 
 Severity is decided here, in code. FAIL means the report is not trustworthy --
-coverage, valuation, cost visibility, fact-pack freshness. WARN means a gap the
+coverage, valuation, cost visibility, fact-pack freshness, a report that was
+not written. WARN means a gap the
 roadmap already tracks is still a gap -- discovery, alternatives, stress tests.
 A gate that FAILs on the known gaps is red from its first run until they are
 closed, and a gate that is always red is the mechanism by which Requirement 9.2
@@ -19,7 +20,7 @@ passed by breaking the data.
 from __future__ import annotations
 
 from finwiz.config.settings import RunGateSettings
-from finwiz.schemas.run_summary import CostInput, CoverageInput, FactPackInput, GateCheck, PhasesInput, Severity, ValuationInput, Verdict
+from finwiz.schemas.run_summary import CostInput, CoverageInput, FactPackInput, GateCheck, PhasesInput, ReportInput, Severity, ValuationInput, Verdict
 
 NOT_MEASURED = "not measured"
 
@@ -32,9 +33,10 @@ def evaluate(
     fact_pack: FactPackInput,
     phases: PhasesInput,
     cost: CostInput,
+    report: ReportInput,
     thresholds: RunGateSettings,
 ) -> list[GateCheck]:
-    """Return the eight checks, always all of them, always in this order."""
+    """Return the nine checks, always all of them, always in this order."""
     # Both fact-pack checks read one denominator, so they cannot disagree about
     # whether there were any fact packs to look at.
     fact_pack_measured = fact_pack.available and fact_pack.total > 0
@@ -65,6 +67,14 @@ def evaluate(
             observed=f"{fact_pack.missing} missing" if fact_pack_measured else NOT_MEASURED,
             threshold="= 0",
             detail="" if fact_pack_measured else NOT_MEASURED,
+        ),
+        GateCheck(
+            name="report",
+            severity=Severity.FAIL,
+            passed=report.available and report.written,
+            observed=("written" if report.written else "not written; any HTML in output/ is from an earlier run") if report.available else NOT_MEASURED,
+            threshold="written by this run",
+            detail="" if report.available else NOT_MEASURED,
         ),
     ]
 

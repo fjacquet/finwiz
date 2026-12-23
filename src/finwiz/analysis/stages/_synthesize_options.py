@@ -28,7 +28,8 @@ def _compute_options_probabilities(raw_data: dict[str, Any]) -> ScenarioProbabil
 
     Returns None when options IV data is unavailable (crypto, niche ETFs, etc.) or when
     the raw data contains non-numeric values (malformed yfinance response).
-    Priority: options-implied > Python formula > AI guess.
+    These are risk-neutral odds over about three months: what option prices imply,
+    not a forecast. US rate for every line: Yahoo only lists options on US listings.
     """
     try:
         bull_iv_raw = raw_data.get("options_bull_iv")

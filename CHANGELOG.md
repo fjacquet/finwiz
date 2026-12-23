@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **CrewAI is no longer used to run FinWiz.** The deep-analysis crew (one agent, one task, no tool) is one direct OpenRouter call, and the flow is a plain class. `crewai flow kickoff`, `run_crew` and `plot` are gone: use `uv run kickoff`, whose exit code is the run gate's. Every LLM call goes through OpenRouter, so `OPENROUTER_API_KEY` is required; `OPENAI_API_KEY` and `SERPER_API_KEY` no longer are. Costs are the provider's exact figures, not estimates. See ADR-017.
+- `PortfolioDeepAnalyzer` and `analyze_portfolio_with_python` (`scoring/portfolio_deep_analyzer.py`): no caller since the demo scripts went in #64.
+- `IndustryAveragesAdapter`, and the `sector` argument of `DataSourceOrchestrator.get_fundamental_data` that only fed it.
+- `USE_MINIMAL_RISK_TOOLS`: it chose tools for an agent that no longer exists. Setting it does nothing.
+
+### Changed
+
+- Missing data is no longer replaced by invented numbers, for any asset class (ADR-014 extended). Sector averages, neutral ETF scores and neutral RSI/MACD are gone; what is missing is left out of the grade and named on the page, in the JSON and in the AI prompt. **Grades change**, mostly for cheap ETFs without a tracking error (up) and for companies with incomplete figures.
+- Stress tests use the real weight of each valued position instead of equal weights, recognise Yahoo's sector names (banks now gain from a rate rise), and look inside funds: bond share and sector mix. The profit-and-loss figure, always `$+0`, is gone. An assumed beta is no longer shown as measured.
+- The protection level is a review level, placed six average daily moves away instead of the nearest support or 2 × ATR, which was hit within 20 trading days 70 % of the time. ADR-016 replaces ADR-011 and its advice to place broker orders.
+- Scenario percentages come from option prices (45 to 180 days) and are labelled as such, or are not shown. AI guesses and the score-based formula no longer fill the same bar.
+- A stock for which no source returns any company figure is not graded. The per-source timeout goes from 3 to 15 seconds: under parallel load Yahoo often needed more, and each miss had silently become a sector average.
+- A single implausible figure no longer discards a source's whole record.
+
+### Fixed
+
+- `.env` is loaded before the modules that read the environment when imported. `FINWIZ_CREW_TIMEOUT`, `RESEARCH_CONCURRENCY` and the endpoint URLs relied on CrewAI loading it early.
+- A holdings CSV that is missing, unreadable, without a `Ticker` column, or that holds an unreadable quantity (`1'000`, `1,5`) now stops the run with the file and every bad line named (exit 2), before any paid call. It used to shrink the portfolio silently. If you own no crypto, keep a file with only its header.
+- A holding's page shows one verdict. Its headline was written before the strategic rating and the ranking changed the grade, so it could read « D, HOLD » above « F, SELL ».
+- A failed analysis keeps its asset class, so its specific reason reaches the report and a failed ETF is no longer filed under `output/stock/`.
+- Decision page: watched lines (no `Quantity`) no longer suspend the contribution simulation, and are counted apart from positions.
+- When the company-data lookup crashes, its Yahoo backup applies the same range checks. A negative debt ratio used to earn the best debt score there, and a missing figure could be refilled with Yahoo's raw percentage (450 instead of 4.5).
+- A price from a Yahoo fallback keeps the quote's own currency instead of being labelled USD. A quote without a known currency is no longer a price.
+- The run gate has a ninth check, `report`: a run whose report was not written now FAILs (exit 1). `make gate` on an older `run_summary.json` reports it as `not measured` and FAILs.
+
 ### Changed
 
 - Trimmed derivable content from `CLAUDE.md` files and removed 19 unused generic agents from `.claude/agents/`.

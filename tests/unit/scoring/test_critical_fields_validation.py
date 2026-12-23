@@ -54,7 +54,7 @@ class TestCriticalFieldsValidation:
         """Test that analysis FAILS when critical field is missing."""
         # Arrange - Remove critical field
         incomplete_data = complete_stock_data.copy()
-        del incomplete_data["roe"]
+        del incomplete_data["beta"]
 
         # Act & Assert
         with pytest.raises(CriticalFieldError) as exc_info:
@@ -64,7 +64,19 @@ class TestCriticalFieldsValidation:
         assert exc_info.value.ticker == "AAPL"
         assert exc_info.value.asset_class == "stock"
         # Implementation adds " (missing)" suffix to field names
-        assert any("roe" in field for field in exc_info.value.missing_fields)
+        assert any("beta" in field for field in exc_info.value.missing_fields)
+
+    def test_missing_company_figures_are_scored_without_not_dropped(self, scorer, complete_stock_data):
+        """Negative equity: Yahoo has no ROE and no debt/equity. Graded on the rest, and said so."""
+        data = {**complete_stock_data, "roe": None, "debt_to_equity": None}
+
+        result = scorer.calculate_composite_score("PM", "stock", data)
+
+        assert result.grade != "N/A"
+        assert result.fundamental_details["excluded_components"] == ["roe", "debt_to_equity"]
+        assert result.fundamental_score == approx((0.20 * 0.8 + 0.10 * 0.8) / 0.30)
+        assert "ROE of unavailable" in result.rationale
+        assert {"roe", "debt_to_equity"} <= set(result.data_quality["field_tracking"]["defaulted_fields"])
 
     def test_should_fail_when_multiple_critical_fields_missing(self, scorer):
         """Test that analysis FAILS when multiple critical fields are missing."""
@@ -82,21 +94,7 @@ class TestCriticalFieldsValidation:
         # Verify multiple fields reported (implementation adds " (missing)" suffix)
         assert len(exc_info.value.missing_fields) > 1
         assert any("current_price" in field for field in exc_info.value.missing_fields)
-        assert any("roe" in field for field in exc_info.value.missing_fields)
-
-    def test_should_use_safe_default_for_optional_field(self, scorer, complete_stock_data):
-        """Test that optional fields can use safe defaults."""
-        # Arrange - Remove optional field
-        data_without_optional = complete_stock_data.copy()
-        del data_without_optional["rsi"]  # Optional field
-
-        # Act - Should succeed with default RSI
-        result = scorer.calculate_composite_score("AAPL", "stock", data_without_optional)
-
-        # Assert
-        assert result is not None
-        assert result.ticker == "AAPL"
-        # Analysis should complete successfully
+        assert any("volatility" in field for field in exc_info.value.missing_fields)
 
     def test_should_fail_for_etf_missing_critical_fields(self, scorer):
         """Test that ETF analysis fails when critical fields missing."""
@@ -132,6 +130,7 @@ class TestCriticalFieldsValidation:
             "volatility": 0.60,
             "circulating_supply": 19_000_000.0,
             "max_supply": 21_000_000.0,
+            "rsi": 55.0,
             # market_cap deliberately absent — CoinGecko-only, no fallback source
         }
 
@@ -161,6 +160,7 @@ class TestCriticalFieldsValidation:
             "asset_class": "crypto",
             "current_price": 50000.0,
             "volatility": 0.60,
+            "rsi": 55.0,
             # market_cap, volume_24h, age_years, circulating_supply all absent
         }
 
@@ -257,9 +257,7 @@ class TestCriticalFieldsConfig:
         critical = get_critical_fields("stock")
 
         assert "current_price" in critical
-        assert "roe" in critical
-        assert "debt_to_equity" in critical
-        assert "revenue_growth" in critical
+        assert not {"roe", "debt_to_equity", "revenue_growth"} & set(critical)
         assert "volatility" in critical
         assert "beta" in critical
 
@@ -300,15 +298,3 @@ class TestCriticalFieldsConfig:
         assert "market_cap" in optional
         assert "volume_24h" in optional
         assert "age_years" in optional
-
-    def test_optional_fields_have_safe_defaults(self):
-        """Test that optional fields have safe default values."""
-        from finwiz.config.critical_fields_config import get_safe_default
-
-        # Technical indicators should have neutral defaults
-        assert get_safe_default("rsi") == approx(50.0)  # Neutral RSI
-        assert get_safe_default("macd") == approx(0.0)  # Neutral MACD
-
-        # Critical fields should NOT have defaults
-        assert get_safe_default("roe") is None
-        assert get_safe_default("debt_to_equity") is None

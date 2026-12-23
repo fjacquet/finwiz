@@ -157,8 +157,15 @@ class TestTechnicalScorer:
         score, details = scorer.calculate_technical_score(data)
         assert details["momentum_score"] == approx(0.4)
 
-    def test_safe_get_float_with_defaults(self, scorer):
-        """Test _safe_get_float with missing values."""
-        data = {}
-        result = scorer._safe_get_float(data, "missing_key", 123.45)
-        assert result == approx(123.45)
+    def test_no_signal_is_not_a_score(self, scorer):
+        """An empty record used to score 0.72: RSI 50 is the best RSI there is."""
+        with pytest.raises(ValueError, match="at least one observed signal"):
+            scorer.calculate_technical_score({"current_price": 100.0})
+
+    def test_missing_signals_are_left_out(self, scorer):
+        """Only RSI known: the score is the RSI score, not RSI blended with invented neutrals."""
+        score, details = scorer.calculate_technical_score({"rsi": 85.0, "current_price": 100.0, "moving_avg_50": 90.0})
+
+        assert score == approx(0.4)
+        assert details["excluded_components"] == ["trend", "momentum"]
+        assert details["trend_direction"] is None and details["macd_diff"] is None

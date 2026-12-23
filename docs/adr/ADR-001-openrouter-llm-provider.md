@@ -1,6 +1,6 @@
 # ADR-001: OpenRouter as Unified LLM Gateway
 
-- **Status:** Accepted
+- **Status:** Accepted; reached directly, without LiteLLM, since [ADR-017](ADR-017-direct-llm-call-instead-of-crewai.md) (2026-12-23)
 - **Date:** 2025-01-15
 - **Deciders:** FinWiz Core Team
 
@@ -43,6 +43,13 @@ Use OpenRouter as the unified LLM gateway via LiteLLM integration.
 
 - OpenRouter outage affects all crews simultaneously with no automatic failover.
 - Pricing markup on top of base model costs.
+
+## Update (2026-12-23)
+
+OpenRouter now carries every LLM call, research included, through one HTTP client.
+LiteLLM, `llm_config.py`, middle-out compression and the manager and planning models
+are gone. OpenRouter is therefore the single point of failure: an outage leaves
+holdings pending and fails the run gate. Research alone has a fallback (Perplexity).
 
 ## References
 

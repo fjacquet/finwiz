@@ -2,7 +2,7 @@
 Enhanced crypto analysis tool for investment thesis generation and risk assessment.
 
 Provides comprehensive crypto analysis with investment thesis generation,
-standardized risk assessment on 1-10 scale, and structured output for FinWiz crews.
+standardized risk assessment on 1-10 scale, and structured output for FinWiz.
 Enhanced with optional Perplexity Sonar integration for recent regulatory updates and adoption news.
 """
 
@@ -10,8 +10,8 @@ import asyncio
 from datetime import datetime
 from typing import Any
 
-from crewai.tools import BaseTool
 from crewai_custom_tools import EnhancedCryptoAnalysisTool as CentralEnhancedCryptoAnalysisTool
+from crewai_custom_tools.core.base_tool import BaseTool
 from crewai_custom_tools.core.results import parse_tool_result
 from pydantic import BaseModel
 

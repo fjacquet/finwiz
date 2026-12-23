@@ -12,12 +12,6 @@ import os
 
 os.environ.setdefault("FINWIZ_TEST_LOGS", "1")
 os.environ.setdefault("CREWAI_TOOLS_RATE_LIMIT_DISABLED", "1")
-# litellm's __init__ fetches a remote model-cost map on first import, which
-# pytest-socket blocks and litellm swallows into a WARNING rather than raising.
-# Any test that transitively imports crewai triggers it, so it is set here
-# rather than per-file. This is litellm's documented opt-out, not a widened
-# socket allow-list.
-os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
 from datetime import datetime
 from pathlib import Path
@@ -136,14 +130,14 @@ def _isolate_global_state(monkeypatch):
     destructive global mutation.
 
     A test that needs a specific value sets it AFTER this fixture runs (e.g.
-    ``monkeypatch.setenv("SERPER_API_KEY", "test-serper-key-32-characters-long")``),
+    ``monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")``),
     which wins.
     """
     import finwiz.config.features.flags as _flags
     import finwiz.config.manager as _cfg
     import finwiz.config.resilience_config as _res
     import finwiz.config.settings as _settings
-    import finwiz.infrastructure.monitoring.litellm_callback as _llm
+    import finwiz.infrastructure.monitoring.cost_monitor as _llm
 
     # Clear config-driving env vars. API-key names are sourced from the code (not
     # duplicated); FINWIZ_-prefixed vars are cleared by scanning so new ones are

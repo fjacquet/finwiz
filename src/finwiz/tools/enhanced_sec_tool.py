@@ -2,7 +2,7 @@
 Enhanced SEC tool for comprehensive 10-K insights extraction and risk assessment.
 
 Provides enhanced SEC filing analysis with standardized risk scoring,
-comprehensive section extraction, and structured output for FinWiz crews.
+comprehensive section extraction, and structured output for FinWiz.
 Enhanced with optional Perplexity Sonar integration for recent earnings and SEC filing insights.
 """
 
@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 import requests
-from crewai.tools import BaseTool
+from crewai_custom_tools.core.base_tool import BaseTool
 from pydantic import BaseModel
 
 from finwiz.config.features.flags import get_feature_flags

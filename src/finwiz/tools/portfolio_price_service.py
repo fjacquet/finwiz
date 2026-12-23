@@ -222,7 +222,11 @@ class PortfolioPriceService:
         return symbol in self._BARE_CRYPTO_TICKERS
 
     async def _get_stock_etf_price(self, symbol: str) -> PriceData | None:
-        """Get price for stocks/ETFs using Yahoo Finance with fallback."""
+        """Get price for stocks/ETFs using Yahoo Finance with fallback.
+
+        A quote without a known currency is not a price: labelling it USD once
+        valued pence and francs as dollars.
+        """
         for attempt in range(self.config.retry_attempts):
             try:
                 # Primary: Use Yahoo Finance ticker info tool
@@ -235,22 +239,24 @@ class PortfolioPriceService:
 
                 if isinstance(result, dict):
                     current_price = result.get("current_price")
-                    if current_price and current_price != "N/A":
+                    currency = result.get("currency")
+                    if current_price and current_price != "N/A" and currency and currency != "N/A":
                         return PriceData(
                             symbol=symbol,
                             price=float(current_price),
                             timestamp=datetime.now(),
                             source="yahoo_finance",
-                            currency=result.get("currency", "USD"),
+                            currency=currency,
                         )
 
                 # Fallback: Direct yfinance call
                 logger.debug(f"Yahoo Finance tool failed for {symbol}, trying direct yfinance")
                 ticker = yf.Ticker(symbol)
-                info = await asyncio.to_thread(ticker.info.get, "regularMarketPrice")
+                info = await asyncio.to_thread(lambda: ticker.info)
+                price, currency = info.get("regularMarketPrice"), info.get("currency")
 
-                if info and info > 0:
-                    return PriceData(symbol=symbol, price=float(info), timestamp=datetime.now(), source="yfinance_direct", currency="USD")
+                if price and price > 0 and currency:
+                    return PriceData(symbol=symbol, price=float(price), timestamp=datetime.now(), source="yfinance_direct", currency=currency)
 
                 # Second fallback: Try history data
                 logger.debug(f"Direct yfinance failed for {symbol}, trying history data")
@@ -258,13 +264,14 @@ class PortfolioPriceService:
 
                 if not hist.empty and "Close" in hist.columns:
                     latest_price = hist["Close"].iloc[-1]
-                    if latest_price > 0:
+                    currency = ticker.history_metadata.get("currency")
+                    if latest_price > 0 and currency:
                         return PriceData(
                             symbol=symbol,
                             price=float(latest_price),
                             timestamp=datetime.now(),
                             source="yfinance_history",
-                            currency="USD",
+                            currency=currency,
                         )
 
             except TimeoutError:

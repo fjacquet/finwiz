@@ -24,6 +24,16 @@ class TimeoutError(DataAcquisitionError):
     pass
 
 
+# Ratios, not percentages. Wide on purpose: buybacks push ROE and debt/equity far
+# above usual levels, and a pre-revenue company can lose many times its sales.
+_PLAUSIBLE: dict[str, tuple[float, float]] = {
+    "return_on_equity": (-5.0, 5.0),
+    "debt_to_equity": (0.0, 100.0),
+    "revenue_growth": (-0.95, 10.0),
+    "profit_margin": (-100.0, 1.0),
+}
+
+
 @dataclass
 class FundamentalData:
     """Standardized fundamental data structure."""
@@ -52,33 +62,20 @@ class FundamentalData:
         if not 0.0 <= self.confidence <= 1.0:
             raise InvalidDataError(f"Confidence must be between 0.0 and 1.0, got {self.confidence}")
 
-    def is_valid(self) -> bool:
-        """Check if the fundamental data passes validation rules."""
-        try:
-            # ROE validation: Must be between -1.0 and 2.0
-            if self.return_on_equity is not None:
-                if not -1.0 <= self.return_on_equity <= 2.0:
-                    return False
+    def discard_implausible(self) -> list[str]:
+        """Set each out-of-range metric to None and return its name.
 
-            # Debt/Equity validation: Must be >= 0 and < 10.0
-            if self.debt_to_equity is not None:
-                if not (self.debt_to_equity >= 0 and self.debt_to_equity < 10.0):
-                    return False
-
-            # Revenue Growth validation: Must be between -0.5 and 5.0
-            if self.revenue_growth is not None:
-                if not -0.5 <= self.revenue_growth <= 5.0:
-                    return False
-
-            # Profit Margin validation: Must be between -1.0 and 1.0
-            if self.profit_margin is not None:
-                if not -1.0 <= self.profit_margin <= 1.0:
-                    return False
-
-            return True
-
-        except (TypeError, ValueError):
-            return False
+        One bad field says nothing about the others: rejecting the whole record
+        threw away three good figures whenever ROE passed 200 % (Mastercard,
+        Colgate).
+        """
+        discarded = []
+        for name, (low, high) in _PLAUSIBLE.items():
+            value = getattr(self, name)
+            if value is not None and not low <= value <= high:
+                setattr(self, name, None)
+                discarded.append(name)
+        return discarded
 
     def get_available_fields(self) -> list[str]:
         """Get list of fields that have non-None values."""

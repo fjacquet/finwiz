@@ -78,38 +78,33 @@ class TestDataSourceOrchestrator:
     def test_should_initialize_with_adapters(self, orchestrator):
         """Test that orchestrator initializes with all adapters."""
         assert len(orchestrator.adapters) >= 1  # At least YFinance
-        assert orchestrator.fallback_adapter is not None
 
     def test_should_get_available_adapters(self, orchestrator):
         """Test getting list of available adapters."""
         available = orchestrator.get_available_adapters()
 
-        assert "IndustryAverages" in available  # Always available
         # Other adapters depend on API keys
 
     def test_should_get_adapter_info(self, orchestrator):
         """Test getting adapter information."""
         info = orchestrator.get_adapter_info()
 
-        # Currently only YFinance + IndustryAverages (fallback)
-        # TODO: Will be 6 adapters once all are migrated to async
-        assert len(info) >= 2  # At least YFinance + fallback
+        assert len(info) == len(orchestrator.adapters)
         assert all("name" in i for i in info)
         assert all("timeout_seconds" in i for i in info)
 
     @pytest.mark.asyncio
-    async def test_should_use_fallback_when_all_sources_fail(self, orchestrator, mocker):
-        """Test that industry averages are used when all sources fail."""
+    async def test_fields_stay_missing_when_all_sources_fail(self, orchestrator, mocker):
+        """No sector average stands in for a company's own figures (ADR-014)."""
         # Mock all adapters to fail
         for adapter in orchestrator.adapters:
             mocker.patch.object(adapter, "is_available", return_value=False)
 
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
         assert result.ticker == "AAPL"
-        assert result.used_fallback is True
-        assert "IndustryAverages" in result.sources_succeeded
-        assert result.is_complete()  # Fallback provides all fields
+        assert result.get_completeness_score() == 0.0
+        assert result.sources_succeeded == []
 
     @pytest.mark.asyncio
     async def test_should_track_data_lineage(self, orchestrator, mocker):
@@ -133,41 +128,13 @@ class TestDataSourceOrchestrator:
         for adapter in orchestrator.adapters[1:]:
             mocker.patch.object(adapter, "is_available", return_value=False)
 
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
         # Check lineage
         assert result.lineage.return_on_equity_source == "MockSource1"
         assert result.lineage.debt_to_equity_source == "MockSource1"
-        # Fallback should provide missing fields
-        assert result.lineage.revenue_growth_source == "IndustryAverages"
-        assert result.lineage.profit_margin_source == "IndustryAverages"
-
-    @pytest.mark.asyncio
-    async def test_should_reject_invalid_data(self, orchestrator, mocker):
-        """Test that invalid data is rejected and next source is tried."""
-        # Mock first adapter to return invalid data
-        invalid_data = FundamentalData(
-            ticker="AAPL",
-            source="InvalidSource",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            return_on_equity=5.0,  # Invalid: > 2.0
-        )
-
-        mock_adapter = orchestrator.adapters[0]
-        mocker.patch.object(mock_adapter, "is_available", return_value=True)
-        mocker.patch.object(mock_adapter, "get_fundamental_data", return_value=invalid_data)
-
-        # Mock other adapters to fail
-        for adapter in orchestrator.adapters[1:]:
-            mocker.patch.object(adapter, "is_available", return_value=False)
-
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
-
-        # Invalid source should be in failed list
-        assert mock_adapter.source_name in result.sources_failed
-        # Should use fallback
-        assert result.used_fallback is True
+        assert result.revenue_growth is None and result.lineage.revenue_growth_source is None
+        assert result.profit_margin is None and result.lineage.profit_margin_source is None
 
     @pytest.mark.asyncio
     async def test_should_handle_timeout_per_source(self, orchestrator, mocker):
@@ -181,7 +148,7 @@ class TestDataSourceOrchestrator:
         for adapter in orchestrator.adapters[1:]:
             mocker.patch.object(adapter, "is_available", return_value=False)
 
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
         # Timeout source should be in failed list
         assert mock_adapter.source_name in result.sources_failed
@@ -210,7 +177,6 @@ class TestDataSourceOrchestrator:
 
         # Should be complete from first source
         assert result.is_complete()
-        assert result.used_fallback is False
         # First adapter should have been called exactly once
         mock_get_data.assert_called_once()
 

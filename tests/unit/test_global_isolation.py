@@ -16,7 +16,7 @@ from finwiz.config.manager import ConfigurationError, ConfigurationManager
 
 def test_api_key_env_vars_are_isolated():
     # Real .env keys must never be visible inside tests.
-    for var in ("SERPER_API_KEY", "CHART_IMG_API_KEY", "KRAKEN_API_KEY"):
+    for var in ("OPENROUTER_API_KEY", "CHART_IMG_API_KEY", "KRAKEN_API_KEY"):
         assert os.getenv(var) is None, f"{var} leaked into the test environment"
 
 
@@ -31,7 +31,7 @@ def test_building_configuration_manager_sees_no_real_keys():
     mgr = ConfigurationManager()
     with pytest.raises(ConfigurationError) as exc:
         mgr.validate_api_keys()
-    assert "SERPER_API_KEY" in exc.value.missing_keys
+    assert "OPENROUTER_API_KEY" in exc.value.missing_keys
     assert mgr.api_keys == {}, "real .env keys leaked into ConfigurationManager.api_keys"
 
 
@@ -60,6 +60,6 @@ def test_feature_flags_singleton_is_reset():
 
 
 def test_token_monitor_singleton_is_reset():
-    import finwiz.infrastructure.monitoring.litellm_callback as llm
+    import finwiz.infrastructure.monitoring.cost_monitor as llm
 
     assert llm._token_monitor is None

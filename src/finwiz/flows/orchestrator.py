@@ -8,16 +8,15 @@ portfolio analysis workflow by delegating to focused orchestrator modules.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import Any
-
-from crewai.flow import Flow, start
 
 from finwiz.config.batch_prefetch_config import get_batch_prefetch_config
 from finwiz.config.resilience_config import get_resilience_config
 from finwiz.flow_state import FinwizState, FlowStateManager
 from finwiz.flows.orchestrator_registry import create_orchestrator
-from finwiz.infrastructure.monitoring.litellm_callback import enable_token_monitoring
+from finwiz.infrastructure.monitoring.cost_monitor import enable_token_monitoring
 from finwiz.infrastructure.resilience.retry import create_retry_decorator
 from finwiz.integration.accessor import CrewDataAccessor
 from finwiz.integration.availability import DataAvailabilityTracker
@@ -43,20 +42,14 @@ class OrchestratorDependencies:
     retry_decorator: Any
 
 
-class FinwizFlow(Flow[FinwizState]):
+class FinwizFlow:
     """Main flow coordinating portfolio analysis via orchestrator delegation."""
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, state: FinwizState | None = None) -> None:
         """Initialize the FinwizFlow instance with orchestrators."""
         enable_token_monitoring()
         logger.info("Token monitoring enabled for all LLM calls")
         logger.info("Initializing FinwizFlow with orchestrator delegation")
-
-        # crewai's Flow.__init__ (pydantic BaseModel.__init__) replaces
-        # self.__dict__ wholesale during validation, so any instance
-        # attributes assigned before this call are silently discarded.
-        # Must run first.
-        super().__init__(*args, **kwargs)
 
         self.deps = self._initialize_dependencies()
         logger.info("Orchestrator dependencies initialized")
@@ -74,11 +67,7 @@ class FinwizFlow(Flow[FinwizState]):
         except Exception as e:
             logger.debug(f"Cache metrics registration skipped: {e}")
 
-        if not hasattr(self, "state") or self.state is None:
-            self.state = self.deps.state_manager.create_initial_state()  # type: ignore[misc]
-            logger.info("Flow state initialized with session metadata")
-        else:
-            logger.info("Flow state already initialized by Flow framework")
+        self.state: FinwizState = state if state is not None else self.deps.state_manager.create_initial_state()
 
     def _initialize_dependencies(self) -> OrchestratorDependencies:
         """
@@ -183,7 +172,10 @@ class FinwizFlow(Flow[FinwizState]):
 
     # Flow methods - delegate to orchestrators
 
-    @start()
+    def kickoff(self) -> dict[str, Any]:
+        """Run the pipeline to its end. Results are on ``self.state``."""
+        return asyncio.run(self.run_sequential_workflow())
+
     async def run_sequential_workflow(self) -> dict[str, Any]:
         """
         Execute the complete workflow in sequential order.
@@ -213,6 +205,9 @@ class FinwizFlow(Flow[FinwizState]):
         logger.info("PHASE 2: Portfolio Review")
         logger.info("=" * 80)
         await self.validation_orch.check_portfolio()
+        if not self.state.portfolio_review_success:
+            # Nothing below means anything without a portfolio, and phase 3 is paid for.
+            raise RuntimeError(f"Portfolio review failed: {self.state.portfolio_review_error}")
 
         # Phase 3: Deep Analysis (analyzes the loaded holdings)
         # Always runs — no env-var gate. The orchestrator raises RuntimeError
@@ -321,7 +316,7 @@ class FinwizFlow(Flow[FinwizState]):
 
         # LLM cost summary (COST-01, COST-02)
         try:
-            from finwiz.infrastructure.monitoring.litellm_callback import get_token_monitor
+            from finwiz.infrastructure.monitoring.cost_monitor import get_token_monitor
 
             monitor = get_token_monitor()
             if monitor:
@@ -333,10 +328,3 @@ class FinwizFlow(Flow[FinwizState]):
                 self.state.llm_cost_summary = summary
         except Exception as e:
             logger.debug(f"LLM cost summary skipped: {e}")
-
-
-def plot() -> None:
-    """Initialize the FinWiz analysis flow and plot its structure."""
-    logger.info("Plotting FinWiz analysis flow structure")
-    flow = FinwizFlow()
-    flow.plot()

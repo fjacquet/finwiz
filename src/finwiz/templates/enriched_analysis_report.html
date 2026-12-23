@@ -726,6 +726,7 @@
         <div class="section">
             <h2>📋 Résumé Exécutif</h2>
             <div class="insight-box">
+                <p class="exec-headline"><strong>Grade {{ final_grade }} ({{ "%.2f"|format(final_score) }}) · {% if final_recommendation == 'BUY' %}✅{% elif final_recommendation == 'SELL' %}❌{% else %}⏸️{% endif %} {{ final_recommendation }} · Confiance {{ {'LOW': 'FAIBLE', 'MEDIUM': 'MOYENNE', 'HIGH': 'ÉLEVÉE'}.get(recommendation_confidence, 'MOYENNE') }}</strong></p>
                 {{ executive_summary | safe }}
             </div>
         </div>
@@ -800,6 +801,11 @@
                     <p class="metric-value">{{ "%.0f"|format(risk_score * 100) }}%</p>
                 </div>
             </div>
+
+            {% if missing_fields %}
+            <p class="missing-data"><strong>Données manquantes, non estimées et exclues de la note :</strong>
+                {% for field in missing_fields %}{{ METRIC_GLOSSARY.get(field, {'name': field|replace('_', ' ')}).name }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+            {% endif %}
 
             <h3>💰 Métriques Fondamentales</h3>
             <table>
@@ -1093,6 +1099,11 @@
             <h2>🎯 Analyse de Scénarios</h2>
 
             {% if investment_synthesis and (investment_synthesis.bull_case or investment_synthesis.base_case or investment_synthesis.bear_case) %}
+            {% if investment_synthesis.scenario_probabilities %}
+            <p class="scenario-source"><small>Pourcentages tirés des prix d'options à environ 3 mois : cours au-dessus de +20 % (haussier) ou au-dessous de −15 % (baissier). Ce sont des cotes de marché, pas une prévision.</small></p>
+            {% else %}
+            <p class="scenario-source"><small>Pas de pourcentages : aucune option cotée exploitable pour ce titre.</small></p>
+            {% endif %}
             <div class="scenario-grid">
                 <div class="scenario-card bull">
                     <h3>🚀 Scénario Haussier</h3>

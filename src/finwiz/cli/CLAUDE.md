@@ -5,8 +5,7 @@ Command-line interface utilities for configuring and launching FinWiz.
 ## Notes
 
 **There is no argument parsing here, despite the module name.** FinWiz does not
-use argparse; flow parameters travel through CrewAI's `inputs={...}` into
-`FinwizState`. See the root `CLAUDE.md` section "Parameterizing a flow run".
+use argparse: a run is configured by the environment. See the root `CLAUDE.md` section "Parameterizing a flow run".
 
 ## Entry Points
 

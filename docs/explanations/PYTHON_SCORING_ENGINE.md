@@ -31,20 +31,6 @@ class DeepAnalysisScorer:
         return 0.40 * fundamental + 0.30 * technical + 0.30 * risk
 ```
 
-### Portfolio Analyzer
-
-```python
-# src/finwiz/scoring/portfolio_deep_analyzer.py
-class PortfolioDeepAnalyzer:
-    """Concurrent portfolio analysis using Python scoring."""
-
-    def analyze_portfolio_holdings(self, portfolio: Portfolio) -> dict:
-        """Analyze all holdings concurrently with Python scoring."""
-        # Process holdings in parallel for maximum performance
-        # Export JSON files to proper output directories
-        # Update portfolio with analysis results
-```
-
 ### Report Generator
 
 ```python
@@ -71,6 +57,19 @@ The composite score combines three weighted components:
 ```
 Composite Score = (Fundamental × 0.40) + (Technical × 0.30) + (Risk × 0.30)
 ```
+
+#### Missing data
+
+A figure no source provides is left out, and the remaining weights are rescaled
+to 1 (`scoring/components.py`). This holds for company figures, ETF tracking
+error and size, crypto market data, and RSI, trend and MACD. The missing names
+appear in `data_quality.missing_fields`, on the holding's page and in the AI
+prompt. A holding without a price, volatility, beta (stocks) or fee (ETFs), or
+without any technical signal, is not graded.
+
+Limit: when equity is negative, Yahoo gives neither ROE nor debt/equity, so
+the fundamental score rests on growth and margin alone (30 % of its weights).
+Read such a grade with the missing-data line above it.
 
 #### Fundamental Score (40% weight)
 
@@ -183,21 +182,14 @@ def generate_recommendation(self, composite_score: float, grade: str) -> str:
 
 ### Flow Integration
 
-The Python scoring engine integrates with CrewAI Flow through convenience functions:
+The Python scoring engine integrates with the flow through convenience functions:
 
-`scoring/__init__.py` exports exactly three names: `DeepAnalysisScorer`,
-`PortfolioDeepAnalyzer` and `analyze_portfolio_with_python`.
+`scoring/__init__.py` exports one name: `DeepAnalysisScorer`.
 `generate_python_report` is not among them — it lives in
 `finwiz.reporting.python_report_generator`.
 
 ```python
-# src/finwiz/scoring/__init__.py
-def analyze_portfolio_with_python(holdings: list[HoldingDecision], session_id: str) -> dict:
-    """Convenience function for Flow integration."""
-    analyzer = PortfolioDeepAnalyzer()
-    return analyzer.analyze_portfolio_holdings(holdings)
-
-
+# src/finwiz/reporting/python_report_generator.py
 def generate_python_report(analysis_data: dict) -> str:
     """Convenience function for report generation."""
     generator = PythonReportGenerator()
@@ -208,8 +200,7 @@ def generate_python_report(analysis_data: dict) -> str:
 
 ```mermaid
 graph TB
-    A[Portfolio Data] --> B[PortfolioDeepAnalyzer]
-    B --> C[DeepAnalysisScorer]
+    A[Portfolio Data] --> C[DeepAnalysisScorer]
     C --> D[Composite Score Calculation]
     D --> E[Grade Assignment]
     E --> F[Recommendation Generation]
@@ -230,29 +221,11 @@ graph TB
 
 ### Performance Optimization
 
-#### Sequential Processing
+#### Where the parallelism is
 
-`analyze_portfolio_holdings` iterates holdings in a plain `for` loop. There is
-no ThreadPoolExecutor — `portfolio_deep_analyzer.py` never imports
-`concurrent.futures`, and nothing under `src/finwiz/scoring/` does. Scoring is
-pure Python arithmetic on already-collected data, so it is fast enough
-sequentially; the parallelism in this pipeline is at the deep-analysis
+Nothing under `src/finwiz/scoring/` uses threads. Scoring is pure Python
+arithmetic on already-collected data; the parallelism is at the deep-analysis
 orchestrator level, where each holding gets its own thread and event loop.
-
-```python
-def analyze_portfolio_holdings(self, holdings: list[HoldingDecision]) -> dict:
-    """Analyze holdings sequentially."""
-    results = {}
-    for holding in holdings:
-        try:
-            data = self._extract_holding_data(holding)
-            results[holding.ticker] = self._analyze_single_holding(data)
-        except Exception as e:
-            logger.error(f"Analysis failed for {holding.ticker}: {e}")
-            results[holding.ticker] = self._create_error_result(holding.ticker, str(e))
-
-    return results
-```
 
 #### Memory Management
 
@@ -299,12 +272,11 @@ def analyze_portfolio_holdings(self, holdings: list[HoldingDecision]) -> dict:
 ### ✅ Completed Components
 
 - **DeepAnalysisScorer**: Complete Python scoring engine
-- **PortfolioDeepAnalyzer**: Sequential portfolio analyzer
 - **PythonReportGenerator**: f-string HTML report generation
 - **Integration Functions**: Flow-compatible convenience functions
 - **Flow Integration**: `FinwizFlow` Phase 3 calls
   `deep_analysis_orch.analyze_and_update_portfolio()`, which drives the
-  deterministic collect/quantify stages. The AI crew runs only as the
+  deterministic collect/quantify stages. The LLM call runs only as the
   qualitative stage — the Python-first integration this document once listed as
   a gap has been closed.
 
@@ -474,7 +446,6 @@ The Python scoring engine supports three optimization modes:
 ```bash
 # Environment Variables
 RISK_ASSESSMENT_USE_MINI=true
-USE_MINIMAL_RISK_TOOLS=true
 DEEP_ANALYSIS_AI_SUMMARY=false
 ```
 
@@ -483,14 +454,13 @@ DEEP_ANALYSIS_AI_SUMMARY=false
 - **Execution Time**: 10-30 seconds per ticker
 - **LLM Calls**: 0 for calculations
 - **Cost**: \$0.00 per ticker
-- **Components**: Python scoring + gpt-4o-mini + minimal tools
+- **Components**: Python scoring + gpt-4o-mini
 
 ##### 2. Balanced Mode (Hybrid Approach)
 
 ```bash
 # Environment Variables
 RISK_ASSESSMENT_USE_MINI=true
-USE_MINIMAL_RISK_TOOLS=true
 DEEP_ANALYSIS_AI_SUMMARY=true
 ```
 
@@ -506,7 +476,6 @@ DEEP_ANALYSIS_AI_SUMMARY=true
 ```bash
 # Environment Variables
 RISK_ASSESSMENT_USE_MINI=false
-USE_MINIMAL_RISK_TOOLS=false
 DEEP_ANALYSIS_AI_SUMMARY=true
 ```
 
@@ -751,7 +720,7 @@ def test_should_produce_identical_results_for_same_input():
 ## Further Reading
 
 - Implementation Tasks - Detailed implementation plan
-- [Flow Architecture](ARCHITECTURE.md) - CrewAI Flow integration patterns
+- [Flow Architecture](ARCHITECTURE.md) - flow integration
 - [Validation Framework](design_principles.md) - Data quality assurance
 
 ---

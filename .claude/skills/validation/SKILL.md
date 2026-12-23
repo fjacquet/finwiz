@@ -325,20 +325,6 @@ When rejecting data/recommendations:
 
 ## Common Validation Patterns
 
-### CrewAI Output Validation
-
-```python
-@task
-def analysis_task(self) -> Task:
-    return Task(
-        description="Analyze stock with validation",
-        expected_output="Validated StockAnalysis object",
-        output_pydantic=StockAnalysis,  # Automatic validation
-        output_json=True,  # Machine-readable format
-        agent=self.analyst(),
-    )
-```
-
 ### Manual Validation
 
 ```python

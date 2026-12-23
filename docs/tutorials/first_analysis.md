@@ -17,7 +17,7 @@ This tutorial walks you through running your first investment analysis with FinW
 > **Note:** FinWiz has no single-ticker CLI mode. `main.py` accepts no
 > command-line arguments — it always runs the whole portfolio configured in
 > `data/stock.csv` / `data/etf.csv` / `data/crypto.csv` via
-> `crewai flow kickoff`. Every `--ticker`/`--asset-class` command shown
+> `uv run kickoff`. Every `--ticker`/`--asset-class` command shown
 > below in a previous version of this tutorial was silently ignored and
 > ran the full portfolio flow instead. To analyze "just AAPL," put AAPL
 > alone in `data/stock.csv` before running.
@@ -58,7 +58,7 @@ Open your terminal and navigate to the FinWiz directory:
 cd finwiz
 
 # Put AAPL in data/stock.csv (see the Prerequisites note above), then:
-crewai flow kickoff
+uv run kickoff
 ```
 
 **What happens next:**
@@ -235,14 +235,14 @@ were wrong (a 0.52 composite score is graded D by the code, not F):
 
 ### Enable Deep Analysis
 
-Per-asset-class analysis crews are controlled by feature flags (all default
+Per-asset-class analysis is controlled by feature flags (all default
 to `true`). For a stock ticker, that's `FF_STOCK_ANALYSIS` (see
 `FF_ETF_ANALYSIS` / `FF_CRYPTO_ANALYSIS` for the other asset classes):
 
 ```bash
 # Explicitly enable stock analysis (on by default)
 export FF_STOCK_ANALYSIS=true
-crewai flow kickoff
+uv run kickoff
 ```
 
 **Deep analysis includes:**
@@ -260,7 +260,7 @@ processes the whole portfolio at once. To compare AAPL, MSFT, and GOOGL,
 list all three in `data/stock.csv` and run once:
 
 ```bash
-crewai flow kickoff
+uv run kickoff
 ```
 
 ### ETF Analysis
@@ -269,7 +269,7 @@ Add SPY to `data/etf.csv` alongside your stock holdings — one run analyzes
 all asset classes together:
 
 ```bash
-crewai flow kickoff
+uv run kickoff
 ```
 
 **ETF analysis includes:**
@@ -312,11 +312,11 @@ crewai flow kickoff
 ```bash
 # Check the ticker spelling in your CSV — e.g. a typo like "APLE" in
 # data/stock.csv instead of "AAPL"
-crewai flow kickoff
+uv run kickoff
 # Error: Ticker APLE not found
 
 # Fix the spelling in data/stock.csv, then re-run
-crewai flow kickoff
+uv run kickoff
 ```
 
 ### API Rate Limit Errors

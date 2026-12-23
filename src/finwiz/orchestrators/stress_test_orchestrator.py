@@ -24,7 +24,7 @@ class StressTestOrchestrator:
         try:
             holdings = self._build_holdings_list()
             if not holdings:
-                logger.warning("No holdings available for stress testing")
+                logger.warning("No valued holding to stress: the CSV files carry no usable quantity")
                 return []
 
             logger.info(f"Running stress tests on {len(holdings)} holdings")
@@ -35,66 +35,36 @@ class StressTestOrchestrator:
             logger.error(f"Stress testing failed: {e}")
             return []
 
-    def _build_sector_lookup(self) -> dict[str, str]:
-        """Build ticker→sector mapping from portfolio_review holdings."""
-        sector_map: dict[str, str] = {}
-        portfolio_review = getattr(self.state, "portfolio_review", None)
-        if not isinstance(portfolio_review, dict):
-            return sector_map
-        for holding in portfolio_review.get("holdings", []):
-            if not isinstance(holding, dict):
-                continue
-            ticker = holding.get("ticker") or holding.get("symbol", "")
-            sector = holding.get("sector") or holding.get("gics_sector", "")
-            if ticker and sector:
-                sector_map[str(ticker)] = str(sector)
-        return sector_map
-
     def _build_holdings_list(self) -> list[dict[str, Any]]:
-        """Extract holdings from state with enrichment data.
+        """Every held, valued line with its real weight, beta and content.
 
-        Beta priority: batch enrichment > DeepAnalysisResult.risk_details > 1.0
-        Sector priority: batch enrichment > portfolio_review > "Unknown"
+        Watched lines (no quantity) and unpriced ones carry no weight and are left
+        out. A line whose analysis failed is still held, so it is still stressed.
         """
+        review = getattr(self.state, "portfolio_review", None) or {}
+        results = getattr(self.state, "deep_analysis_results", None) or {}
+        prefetched = getattr(self.state, "prefetched_data", None) or {}
+
         holdings: list[dict[str, Any]] = []
-
-        # Get deep analysis results for tickers
-        deep_results = getattr(self.state, "deep_analysis_results", {}) or {}
-        prefetched = getattr(self.state, "prefetched_data", {}) or {}
-        sector_lookup = self._build_sector_lookup()
-
-        # Count total for equal-weight fallback
-        total_count = len(deep_results) if deep_results else 0
-        equal_weight = 1.0 / total_count if total_count > 0 else 0.0
-
-        for ticker, result in deep_results.items():
-            # Get enrichment from prefetched data (batch prefetch path)
-            enrichment: dict[str, Any] = {}
-            if prefetched and ticker in prefetched:
-                enrichment = prefetched[ticker].get("enrichment", {})
-
-            # Beta: batch enrichment → scorer risk_details → 1.0
-            risk_details: dict[str, Any] = getattr(result, "risk_details", {}) or {}
-            beta = enrichment.get("beta") or risk_details.get("beta", 1.0) or 1.0
-
-            # Sector: batch enrichment → portfolio_review → "Unknown"
-            sector = enrichment.get("sector") or sector_lookup.get(ticker, "Unknown")
-
-            # Determine asset type from result or default
-            asset_type = "stock"
-            if hasattr(result, "asset_class"):
-                asset_type = result.asset_class
-            elif ticker.endswith("-USD") or ticker in ("BTC", "ETH", "SOL", "ADA"):
-                asset_type = "crypto"
-
+        for line in review.get("holdings", []):
+            if line.get("weight") is None:
+                continue
+            ticker = line["ticker"]
+            result = results.get(ticker)
+            enrichment = prefetched.get(ticker, {}).get("enrichment", {})
+            facts = getattr(getattr(result, "fact_pack", None), "details", None)
+            beta = enrichment.get("beta")
+            if beta is None:
+                beta = (getattr(result, "risk_details", None) or {}).get("beta")
             holdings.append(
                 {
                     "ticker": ticker,
-                    "weight": equal_weight,
-                    "asset_type": asset_type,
-                    "sector": sector,
-                    "beta": float(beta),
+                    "weight": line["weight"],
+                    "asset_type": line["asset_class"],
+                    "sector": enrichment.get("sector") or getattr(facts, "sector", None) or "Unknown",
+                    "beta": None if beta is None else float(beta),
+                    "asset_mix": getattr(facts, "asset_mix", None),
+                    "sector_weights": getattr(facts, "sector_weights", None),
                 }
             )
-
         return holdings

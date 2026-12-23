@@ -1,14 +1,16 @@
-"""One web-grounded, schema-constrained call to OpenRouter.
+"""One schema-constrained call to OpenRouter, web-grounded or not.
 
 OpenRouter exposes web search for any model through the ``web`` plugin and
 returns the exact cost of every request in ``usage.cost``. Combined with a
 strict ``json_schema`` response format this is a single HTTP call that does
 what a Perplexity Sonar call did, on the model the rest of FinWiz already runs
-(``google/gemini-3.8-flash``), for roughly a third of the price. No CrewAI
-``LLM`` wrapper: it would hide the citations and the cost (see memory rule
-"CrewAI only for reasoning").
+(``google/gemini-3.8-flash``), for roughly a third of the price.
 
-Failure policy mirrors the vendored Perplexity client so the retry wrapper can
+Two entry points share one request: :func:`openrouter_structured` for research,
+and :func:`openrouter_request` for callers that must tell an outage from an
+unusable reply (the qualify stage fails on the first and degrades on the second).
+
+Failure policy of :func:`openrouter_structured` mirrors the vendored Perplexity client so the retry wrapper can
 treat both providers alike: every HTTP, transport, JSON or Pydantic failure is
 logged at WARNING and returned as ``None``; only a missing API key raises,
 before any request is made, so a misconfiguration fails fast instead of
@@ -100,6 +102,19 @@ class ResearchResult[T: BaseModel]:
     cached_prompt_tokens: int = 0
 
 
+class OpenRouterUnavailable(RuntimeError):
+    """No reply to judge: transport error or a status other than 200."""
+
+
+@dataclass(frozen=True)
+class ModelOptions:
+    """Model settings. The defaults are those of the research calls."""
+
+    model: str | None = None
+    max_tokens: int = _MAX_TOKENS
+    reasoning_effort: str | None = None
+
+
 def _build_client(timeout: float) -> httpx.AsyncClient:
     """Test seam: unit tests return a client on an ``httpx.MockTransport``."""
     return httpx.AsyncClient(timeout=timeout)
@@ -154,16 +169,18 @@ def _extract_citations(annotations: list[dict[str, Any]]) -> tuple[Citation, ...
     return tuple(out)
 
 
-def _build_payload(*, prompt: str, schema: type[BaseModel], system: str, search: SearchOptions | None) -> dict[str, Any]:
+def _build_payload(*, prompt: str, schema: type[BaseModel], system: str, search: SearchOptions | None, options: ModelOptions) -> dict[str, Any]:
     user = prompt
     if search is not None and search.recency_hint in _RECENCY_SENTENCES:
         user = f"{prompt}\n\n{_RECENCY_SENTENCES[search.recency_hint]}"
     payload: dict[str, Any] = {
-        "model": os.getenv("RESEARCH_MODEL", _DEFAULT_MODEL),
+        "model": (options.model or os.getenv("RESEARCH_MODEL", _DEFAULT_MODEL)).removeprefix("openrouter/"),
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "response_format": {"type": "json_schema", "json_schema": {"name": schema.__name__, "strict": True, "schema": _json_schema_for(schema)}},
-        "max_tokens": _MAX_TOKENS,
+        "max_tokens": options.max_tokens,
     }
+    if options.reasoning_effort is not None:
+        payload["reasoning"] = {"effort": options.reasoning_effort}
     if search is not None:
         payload["plugins"] = [{"id": "web", "engine": search.engine, "max_results": search.max_results}]
     return payload
@@ -196,32 +213,59 @@ async def openrouter_structured[T: BaseModel](
     Raises:
         ValueError: when no API key is available (checked before any request).
     """
+    try:
+        return await openrouter_request(prompt=prompt, schema=schema, system=system, search=search, timeout=timeout, api_key=api_key)
+    except OpenRouterUnavailable as exc:
+        logger.warning(str(exc))
+        return None
+
+
+async def openrouter_request[T: BaseModel](
+    *,
+    prompt: str,
+    schema: type[T],
+    system: str,
+    search: SearchOptions | None = None,
+    options: ModelOptions = ModelOptions(),
+    timeout: float = 60.0,
+    api_key: str | None = None,
+) -> ResearchResult[T] | None:
+    """Like :func:`openrouter_structured`, but an outage raises.
+
+    Returns:
+        The validated reply, or ``None`` when a reply came and could not be used.
+
+    Raises:
+        OpenRouterUnavailable: on a transport error or a status other than 200.
+        ValueError: when no API key is available.
+    """
     key = api_key or os.getenv("OPENROUTER_API_KEY")
     if not key:
         raise ValueError("OPENROUTER_API_KEY is not set")
 
-    payload = _build_payload(prompt=prompt, schema=schema, system=system, search=search)
+    payload = _build_payload(prompt=prompt, schema=schema, system=system, search=search, options=options)
     headers = {**_HEADERS_STATIC, "Authorization": f"Bearer {key}"}
 
     try:
         async with _build_client(timeout) as client:
             response = await client.post(OPENROUTER_CHAT, headers=headers, json=payload)
     except httpx.HTTPError as exc:
-        logger.warning(f"OpenRouter call for {schema.__name__} failed in transport: {type(exc).__name__}")
-        return None
+        raise OpenRouterUnavailable(f"OpenRouter call for {schema.__name__} failed in transport: {type(exc).__name__}") from exc
 
     if response.status_code != 200:
-        logger.warning(f"OpenRouter call for {schema.__name__} returned HTTP {response.status_code}")
-        return None
+        raise OpenRouterUnavailable(f"OpenRouter call for {schema.__name__} returned HTTP {response.status_code}")
 
     try:
         body = response.json()
-        message = body["choices"][0]["message"]
+        choice = body["choices"][0]
+        message = choice["message"]
     except (ValueError, KeyError, IndexError, TypeError) as exc:
         # json.JSONDecodeError is a ValueError subclass.
         logger.warning(f"OpenRouter reply for {schema.__name__} did not validate: {type(exc).__name__}")
         return None
 
+    if choice.get("finish_reason") == "length":
+        logger.warning(f"OpenRouter reply for {schema.__name__} was cut at max_tokens={options.max_tokens}")
     content = message.get("content") or ""
     try:
         data = schema.model_validate_json(content)

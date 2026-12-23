@@ -82,6 +82,21 @@ base   = 1 − bull − bear
 - Black-Scholes assumes log-normal returns; fat tails (common in volatile stocks/crypto)
   may cause the options-implied probabilities to understate extreme scenarios.
 
+## Correction (2026-12-23)
+
+The method stays; what it was said to mean does not.
+
+- N(d₂) is a **risk-neutral** probability: it is what option prices imply once
+  risk is priced in. It is not a forecast, and it overstates falls compared with
+  what has usually happened. The report now says "cotes implicites, pas une
+  prévision" and gives the horizon.
+- **Options or nothing.** The chain above ended in the Python formula or the AI's
+  guess, drawn in the same bar. The code even preferred the AI's guess to the
+  formula, against this ADR. Both are gone: without usable options, no
+  percentage is shown.
+- Only an expiry 45 to 180 days away is used, so "about three months" is true.
+- `RISK_FREE_RATE` is a US rate. Yahoo lists options for US listings only.
+
 ## References
 
 - `src/finwiz/orchestrators/deep_analysis_data_collector.py` — `_collect_options_iv()`, `_interpolate_iv()`

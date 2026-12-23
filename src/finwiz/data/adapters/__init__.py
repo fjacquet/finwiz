@@ -13,7 +13,6 @@ from .eod_adapter import EODAdapter
 from .fear_greed_adapter import FearGreedAdapter
 from .finnhub_news_adapter import FinnhubNewsAdapter
 from .fred_adapter import FREDAdapter
-from .industry_averages import IndustryAveragesAdapter
 from .tiingo_adapter import TiingoAdapter
 from .yfinance_adapter import YFinanceAdapter
 
@@ -27,7 +26,6 @@ __all__ = [
     "FearGreedAdapter",
     "FinnhubNewsAdapter",
     "FundamentalData",
-    "IndustryAveragesAdapter",
     "InvalidDataError",
     "TiingoAdapter",
     "TimeoutError",

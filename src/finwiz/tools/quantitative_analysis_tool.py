@@ -1,5 +1,5 @@
 """
-Quantitative analysis tool for FinWiz crews.
+Quantitative analysis tool for FinWiz.
 
 This tool provides quantitative analysis capabilities including backtesting,
 technical analysis, and performance metrics calculation for integration
@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 import pandas as pd
-from crewai.tools import BaseTool
+from crewai_custom_tools.core.base_tool import BaseTool
 from pydantic import BaseModel
 
 from finwiz.quantitative.backtesting import get_backtesting_engine

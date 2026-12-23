@@ -19,7 +19,7 @@ Complete reference documentation for FinWiz's Pydantic schemas and data models u
 
 ## Overview
 
-FinWiz uses Pydantic v2 for data validation and serialization. All crew outputs, tool inputs/outputs, and configuration objects are defined using strict Pydantic models with comprehensive validation rules.
+FinWiz uses Pydantic v2 for data validation and serialization. All LLM replies, tool inputs/outputs, and configuration objects are defined using strict Pydantic models with comprehensive validation rules.
 
 ## Schema Categories
 
@@ -287,19 +287,6 @@ except ValidationError as e:
 
 ## Schema Usage Patterns
 
-### Crew Output Validation
-
-```python
-# In crew task configuration
-@task
-def analysis_task(self) -> Task:
-    return Task(
-        config=self.tasks_config["analysis_task"],
-        output_pydantic=TenKInsight,  # Automatic validation
-        output_json=True,
-    )
-```
-
 ### API Response Serialization
 
 ```python
@@ -327,7 +314,6 @@ def load_analysis_result(data: dict) -> TenKInsight:
 
 ## Related Documentation
 
-- **[Crews Reference](crews.md)** - How crews use schemas
 - **[Tools Reference](tools.md)** - Tool input/output schemas
 - **[API Reference](index.md)** - Complete API documentation
 

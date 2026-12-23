@@ -40,19 +40,6 @@ class TestAdapterFallbackScenarios:
         return adapter
 
     @pytest.mark.asyncio
-    async def test_all_adapters_unavailable_falls_to_industry_averages(self, orchestrator, mocker):
-        """When ALL adapters are unavailable, IndustryAverages is used."""
-        for adapter in orchestrator.adapters:
-            mocker.patch.object(adapter, "is_available", return_value=False)
-
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
-
-        assert result.used_fallback is True
-        assert "IndustryAverages" in result.sources_succeeded
-        assert result.is_complete()
-        assert result.confidence < 0.6
-
-    @pytest.mark.asyncio
     async def test_primary_adapter_raises_data_acquisition_error(self, orchestrator, mocker):
         """When primary adapter raises DataAcquisitionError, next adapter is tried."""
         adapter1 = self._make_mock_adapter(mocker, "FailSource")
@@ -107,61 +94,28 @@ class TestAdapterFallbackScenarios:
         assert any("timeout" in w.lower() for w in result.warnings)
 
     @pytest.mark.asyncio
-    async def test_primary_adapter_returns_invalid_data_rejected(self, orchestrator, mocker):
-        """When primary adapter returns invalid data, it is rejected."""
-        invalid_data = FundamentalData(
-            ticker="AAPL",
-            source="BadDataSource",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            return_on_equity=5.0,  # Invalid: > 2.0 threshold
-        )
-        adapter1 = self._make_mock_adapter(mocker, "BadDataSource")
-        adapter1.get_fundamental_data.return_value = invalid_data
+    async def test_implausible_field_is_filled_by_the_next_source_and_the_rest_kept(self, orchestrator, mocker):
+        """One bad field used to throw the whole record away."""
 
-        valid_data = FundamentalData(
-            ticker="AAPL",
-            source="GoodDataSource",
-            timestamp=datetime.now(),
-            confidence=0.9,
-            return_on_equity=0.25,
-            debt_to_equity=0.5,
-            revenue_growth=0.15,
-            profit_margin=0.20,
-        )
-        adapter2 = self._make_mock_adapter(mocker, "GoodDataSource")
-        adapter2.get_fundamental_data.return_value = valid_data
+        def record(source, **fields):
+            return FundamentalData(ticker="AAPL", source=source, timestamp=datetime.now(), confidence=0.9, **fields)
 
-        orchestrator.adapters = [adapter1, adapter2]
+        first = self._make_mock_adapter(mocker, "First")
+        first.get_fundamental_data.return_value = record("First", return_on_equity=6.0, debt_to_equity=0.5, revenue_growth=0.15, profit_margin=0.20)
+        second = self._make_mock_adapter(mocker, "Second")
+        second.get_fundamental_data.return_value = record("Second", return_on_equity=0.25, debt_to_equity=9.0)
+        orchestrator.adapters = [first, second]
 
         result = await orchestrator.get_fundamental_data("AAPL")
 
-        assert "BadDataSource" in result.sources_failed
-        assert result.return_on_equity == 0.25  # Uses second adapter's data
-        assert any("failed validation" in w.lower() or "validation" in w.lower() for w in result.warnings)
-
-    @pytest.mark.asyncio
-    async def test_all_adapters_fail_and_fallback_fails(self, orchestrator, mocker):
-        """When ALL adapters + fallback fail, result is partial with warnings."""
-        for adapter in orchestrator.adapters:
-            mocker.patch.object(adapter, "is_available", return_value=False)
-
-        mocker.patch.object(
-            orchestrator.fallback_adapter,
-            "get_fundamental_data",
-            new=mocker.AsyncMock(side_effect=Exception("IndustryAverages DB corrupted")),
-        )
-
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
-
-        # Should NOT raise; graceful degradation
-        assert result.is_complete() is False
-        assert any("Fallback failed" in w for w in result.warnings)
-        assert result.get_completeness_score() == 0.0
+        assert (result.return_on_equity, result.debt_to_equity) == (0.25, 0.5)
+        assert result.lineage.return_on_equity_source == "Second"
+        assert result.lineage.debt_to_equity_source == "First"
+        assert any("return_on_equity" in w for w in result.warnings)
 
     @pytest.mark.asyncio
     async def test_partial_data_degradation_with_lineage_tracking(self, orchestrator, mocker):
-        """Partial data from one adapter is filled by IndustryAverages with lineage."""
+        """A field no source has stays None, with no source claimed for it."""
         partial_data = FundamentalData(
             ticker="AAPL",
             source="PartialSource",
@@ -176,22 +130,20 @@ class TestAdapterFallbackScenarios:
 
         orchestrator.adapters = [adapter]
 
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
         # Data from mock adapter
         assert result.return_on_equity == 0.25
         assert result.debt_to_equity == 0.5
-        # Filled by IndustryAverages
-        assert result.revenue_growth is not None
-        assert result.profit_margin is not None
+        assert result.revenue_growth is None
+        assert result.profit_margin is None
         # Lineage tracking
         assert result.lineage.return_on_equity_source == "PartialSource"
-        assert result.lineage.revenue_growth_source == "IndustryAverages"
-        assert result.used_fallback is True
+        assert result.lineage.revenue_growth_source is None
 
     @pytest.mark.asyncio
     async def test_total_timeout_exceeded_graceful_degradation(self, mocker):
-        """When total timeout is exceeded, result still has data from fallback."""
+        """When total timeout is exceeded, the result is empty, not invented."""
         orchestrator = DataSourceOrchestrator(
             total_timeout=0.01,
             per_source_timeout=3.0,
@@ -216,11 +168,10 @@ class TestAdapterFallbackScenarios:
 
         orchestrator.adapters = [adapter]
 
-        result = await orchestrator.get_fundamental_data("AAPL", sector="Technology")
+        result = await orchestrator.get_fundamental_data("AAPL")
 
         assert any("timeout" in w.lower() for w in result.warnings)
-        # Fallback fills data after timeout
-        assert result.is_complete()
+        assert result.get_completeness_score() == 0.0
 
     @pytest.mark.asyncio
     async def test_first_source_complete_stops_waterfall(self, orchestrator, mocker):
@@ -246,4 +197,3 @@ class TestAdapterFallbackScenarios:
 
         assert adapter2.get_fundamental_data.call_count == 0
         assert result.is_complete()
-        assert result.used_fallback is False

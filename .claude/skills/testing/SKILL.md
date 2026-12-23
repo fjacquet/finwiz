@@ -114,72 +114,17 @@ def test_should_use_current_timestamp(mocker):
     assert "2025-03-10" in result.timestamp
 ```
 
-## CrewAI Testing Standards (CRITICAL)
+## Testing LLM Calls
 
-### The Problem with CrewAI Testing
+Never call a model in a unit test. Drive the real request code through
+`httpx.MockTransport` (see `tests/unit/analysis/test_qualitative_request.py`) and assert:
 
-**CRITICAL LESSON LEARNED**: Do not attempt to unit test full CrewAI crew execution. It leads to hanging tests and is impractical.
+- what is sent: model, reply cap, schema, no web search where none is wanted;
+- what each failure does: outage fails the stage, unusable answer degrades it;
+- that the cost is recorded.
 
-### The Solution: Test What Matters
-
-Focus unit tests on **testable business logic**, NOT framework execution:
-
-#### ✅ DO Test
-
-1. **Configuration loading** - Verify YAML files load correctly
-2. **Tool routing logic** - Test `get_tools_for_asset_class()` method logic
-3. **Input validation** - Test parameter validation (asset_class, ticker)
-4. **Method existence** - Verify required methods exist
-5. **File existence** - Verify configuration files exist
-
-#### ❌ DON'T Test
-
-1. **Crew execution** - Don't call `crew.kickoff()` in unit tests
-2. **Agent creation** - Don't instantiate agents with `@agent` decorator
-3. **Task execution** - Don't execute tasks with `@task` decorator
-4. **LLM calls** - Don't mock OpenAI/LLM responses
-5. **Full workflow** - Don't test end-to-end crew workflows
-
-### CrewAI Testing Examples
-
-#### ✅ GOOD - Tests configuration and logic
-
-```python
-def test_should_load_agent_configurations_from_yaml(self):
-    """Fast, focused test of configuration loading."""
-    import yaml
-    from pathlib import Path
-
-    config_path = Path("src/finwiz/crews/deep_analysis/config/agents.yaml")
-    with open(config_path) as f:
-        config = yaml.safe_load(f)
-
-    # Verify structure
-    assert "asset_analyst" in config
-    assert "role" in config["asset_analyst"]
-
-
-def test_should_validate_asset_class_parameter(self):
-    """Test validation logic without instantiating crew."""
-    valid_asset_classes = ["stock", "etf", "crypto"]
-
-    for asset_class in valid_asset_classes:
-        assert asset_class.lower() in ["stock", "etf", "crypto"]
-```
-
-#### ❌ BAD - Tries to test crew execution
-
-```python
-def test_crew_execution(self, mocker):
-    """This will hang or timeout!"""
-    crew = DeepAnalysisCrew()  # Hangs during initialization
-
-    # Mock everything (impractical)
-    mocker.patch.object(crew, "asset_analyst", return_value=mock_agent)
-
-    # This will still hang or be very slow
-    result = crew.kickoff(inputs={"ticker": "AAPL", "asset_class": "stock"})
-```
+Do not assert on the wording of an answer. Prompt files get structural tests only:
+static prefix, known placeholders.
 
 ## Test Data Generation
 
@@ -210,7 +155,6 @@ def test_portfolio_analysis():
 tests/
 ├── unit/               # Unit tests (fast, mocked)
 │   ├── tools/
-│   ├── crews/
 │   ├── schemas/
 │   └── utils/
 ├── integration/        # Integration tests (slow, real APIs)
@@ -281,7 +225,7 @@ Before committing tests:
 ❌ **Real API calls** - Mock all external dependencies
 ❌ **Shared state** - Each test should be independent
 ❌ **Long tests** - Keep unit tests fast (< 5 seconds)
-❌ **Testing CrewAI execution** - Test configuration and logic only
+❌ **Calling a model** - Mock the transport, test what is sent and what failures do
 ❌ **Unclear names** - Use descriptive test names
 ❌ **No assertions** - Every test must have assertions
 

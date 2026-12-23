@@ -132,50 +132,11 @@ class TestCalculateMissingTechnicalIndicators:
         assert result["macd"] == approx(2.5)
         assert result["moving_avg_50"] == approx(145.0)
 
-    def test_should_use_current_price_fallback_without_history(self):
-        """Test fallback to current price when no price history available."""
-        # Arrange
-        data = {
-            "current_price": 150.0,
-            # No indicators, no price history
-        }
+    @pytest.mark.parametrize("prices", [None, pd.Series([100.0, 101.0, 102.0])])
+    def test_indicators_stay_absent_without_enough_history(self, prices):
+        result = calculate_missing_technical_indicators({"current_price": 102.0}, prices)
 
-        # Act
-        result = calculate_missing_technical_indicators(data, price_history=None)
-
-        # Assert - uses current_price or neutral values
-        assert result["moving_avg_50"] == approx(150.0)  # Current price
-        assert result["moving_avg_200"] == approx(150.0)  # Current price
-        assert result["rsi"] == approx(50.0)  # Neutral
-        assert result["macd"] == approx(0.0)  # Neutral
-        assert result["macd_signal"] == approx(0.0)  # Neutral
-        assert "beta" not in result
-
-    def test_should_handle_insufficient_data_for_ma50(self):
-        """Test graceful handling when insufficient data for 50-day MA."""
-        # Arrange
-        short_prices = pd.Series([100, 101, 102, 103, 104])  # Only 5 days
-        current_price = 104.0
-        data = {"current_price": current_price}
-
-        # Act
-        result = calculate_missing_technical_indicators(data, short_prices)
-
-        # Assert - uses current_price fallback
-        assert result["moving_avg_50"] == current_price
-        assert result["moving_avg_200"] == current_price
-
-    def test_should_handle_insufficient_data_for_rsi(self):
-        """Test graceful handling when insufficient data for RSI."""
-        # Arrange
-        short_prices = pd.Series([100, 101, 102])  # Only 3 days, need 15+
-        data = {"current_price": 102.0}
-
-        # Act
-        result = calculate_missing_technical_indicators(data, short_prices)
-
-        # Assert - uses neutral RSI
-        assert result["rsi"] == approx(50.0)
+        assert not {"moving_avg_50", "moving_avg_200", "rsi", "macd", "macd_signal"} & result.keys()
 
     def test_should_skip_when_no_current_price(self, sample_prices):
         """Test that calculation is skipped when current_price is missing."""
@@ -444,8 +405,7 @@ class TestTechnicalIndicatorAccuracy:
         # MA50 uses last 50 values which are all 110
         assert result["moving_avg_50"] == approx(110.0)
 
-        # MA200 is not available (only 100 days), should use current_price
-        assert result["moving_avg_200"] == approx(110.0)
+        assert "moving_avg_200" not in result  # only 100 days
 
     def test_macd_signal_relationship(self):
         """Test that MACD and signal line have correct relationship."""

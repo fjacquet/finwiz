@@ -4,7 +4,7 @@ Every fixture here is producer output, not prose. The portfolio review goes
 through ``save_review_json`` and back exactly as the flow writes and reads it,
 discovery through ``DiscoveryOrchestrator.check_investment_discovery``, coverage
 through a real ``RunLedger``, freshness through ``summarize_fact_pack_freshness``,
-cost through a real ``TokenMonitorCallback``, and the state is a real
+cost through a real ``CostMonitor``, and the state is a real
 ``FinwizState``. Hand-invented shapes -- ``SimpleNamespace(holdings=...)``,
 ``{"opportunities": [...]}`` -- are what let a gate that could never pass survive
 seven reviews: the fixture asserted a contract the collector satisfied and the
@@ -32,9 +32,10 @@ from finwiz.analysis.run_gate import exit_code_for
 from finwiz.analysis.stages._ledger import RunLedger
 from finwiz.config.settings import RunGateSettings
 from finwiz.flow_state import FinwizState
-from finwiz.infrastructure.monitoring.litellm_callback import TokenMonitorCallback
+from finwiz.infrastructure.monitoring.cost_monitor import CostMonitor
 from finwiz.orchestrators.discovery_orchestrator import DiscoveryOrchestrator
 from finwiz.orchestrators.portfolio_review_orchestrator import save_review_json
+from finwiz.orchestrators.reporting_orchestrator import ReportingOrchestrator
 from finwiz.orchestrators.run_gate_orchestrator import (
     RunGateOrchestrator,
     cost_from,
@@ -121,8 +122,8 @@ def _freshness(fresh: int = 0, recent: int = 0, stale: int = 0, missing: int = 0
 
 def _cost(*, priced: bool = True, crew: str = "deep_analysis_stock") -> dict[str, Any]:
     """The dict ``_log_post_flow_summaries`` puts on state: a real monitor's own summary."""
-    monitor = TokenMonitorCallback()
-    monitor.record_usage(crew, SimpleNamespace(prompt_tokens=200, completion_tokens=100, successful_requests=3), model="openai/gpt-4o-mini" if priced else None)
+    monitor = CostMonitor()
+    monitor.record_usage(crew, SimpleNamespace(prompt_tokens=200, completion_tokens=100, successful_requests=3), cost_usd=0.01 if priced else None)
     return monitor.get_cost_summary()
 
 
@@ -157,6 +158,7 @@ def _state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, discovered: int =
     state.alternatives_count = 0
     state.portfolio_gap_profile = _gap_profile(underperformers=3)
     state.stress_test_count = 6
+    state.report_generation_success = True
     state.llm_cost_summary = _cost()
     _discover(state, tmp_path, discovered, monkeypatch)
     for key, value in overrides.items():
@@ -262,7 +264,7 @@ class TestCollectors:
         An unmeasured run is not proof of zero usage -- `log_cost_summary`'s own
         docstring says so -- and $0.00 over 0 calls must never read as fine.
         """
-        nothing_measured = TokenMonitorCallback().get_cost_summary()
+        nothing_measured = CostMonitor().get_cost_summary()
         assert nothing_measured == {"total_cost": 0.0, "call_count": 0, "per_crew": {}}
         assert cost_from(nothing_measured).available is False
 
@@ -292,7 +294,7 @@ class TestRun:
         assert (output / "run_ledger" / "run-abc.summary.json").exists()
 
         lines = [r.message for r in caplog.records if r.message.startswith("run gate: ")]
-        assert len(lines) == 9
+        assert len(lines) == 10
         assert lines[-1].startswith("run gate: verdict FAIL")
 
     def test_a_healthy_run_passes(self, tmp_path, monkeypatch, caplog) -> None:
@@ -363,6 +365,17 @@ class TestRun:
         assert state.gate_verdict == "ERROR"
         failures = [r for r in caplog.records if "run gate" in r.message.lower() and r.levelno >= logging.ERROR]
         assert failures and failures[0].exc_info is not None, "the gate's own failure must keep its traceback"
+
+    def test_a_report_crash_fails_the_run(self, tmp_path, monkeypatch, mocker) -> None:
+        """Driven through the real ReportingOrchestrator, which swallows the crash and leaves the old HTML in place."""
+        state = _healthy(tmp_path, monkeypatch)
+        mocker.patch.object(ReportingOrchestrator, "_generate_python_report", side_effect=OSError("disk full"))
+        ReportingOrchestrator(state).report()
+
+        summary = RunGateOrchestrator(state, output_dir=tmp_path / "output").run()
+
+        assert [c.name for c in summary.checks if not c.passed] == ["report"]
+        assert exit_code_for(state.gate_verdict) == 1
 
     def test_unavailable_inputs_still_produce_a_summary(self, tmp_path, monkeypatch) -> None:
         state = _state(tmp_path, monkeypatch, run_ledger=None, llm_cost_summary=None, fact_pack_freshness=None, portfolio_review=None)
@@ -435,7 +448,7 @@ class TestAWriteFailureDegradesTheArtifactNotTheVerdict:
         assert summary is not None and summary.verdict is Verdict.PASS
         assert state.gate_verdict == "PASS"
         assert exit_code_for(state.gate_verdict) == 0
-        assert len([r.message for r in caplog.records if r.message.startswith("run gate: ")]) == 9
+        assert len([r.message for r in caplog.records if r.message.startswith("run gate: ")]) == 10
         assert any(r.exc_info is not None for r in caplog.records if r.levelno >= logging.ERROR), "the write failure keeps its traceback"
 
     def test_the_summary_is_not_duplicated_onto_state(self, tmp_path, monkeypatch) -> None:

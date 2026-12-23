@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
 from finwiz.analysis.stages._ledger import RunLedger
 from finwiz.analysis.stages._resilience import StageContext
 from finwiz.analysis.stages.emit import _emit_pending, _pending_enriched, emit
@@ -105,6 +106,7 @@ def test_pending_enriched_does_not_fabricate_a_hold(tmp_path: Path) -> None:
         ticker="AAPL",
         run_id="r1",
         ledger=RunLedger(run_id="r1", artifact_dir=tmp_path),
+        extras={"analysis_ctx": AnalysisContext(ticker="AAPL", asset_class="stock")},
     )
     enriched = _pending_enriched(ctx, reason="no cache and Perplexity fetch failed")
 
@@ -120,6 +122,16 @@ def test_pending_enriched_does_not_fabricate_a_hold(tmp_path: Path) -> None:
     assert enriched.quantitative is None
     assert enriched.qualitative is None
     assert "no cache and Perplexity fetch failed" in enriched.investment_rationale
+
+
+def test_a_failed_etf_stays_an_etf_and_keeps_its_reason(tmp_path: Path) -> None:
+    """ "unknown" made the report drop the result and its reason; the schema default filed the JSON under stock/."""
+    extras = {"analysis_ctx": AnalysisContext(ticker="VWCE.DE", asset_class="etf", company_name="World ETF")}
+    ctx = StageContext(ticker="VWCE.DE", run_id="r1", ledger=RunLedger(run_id="r1", artifact_dir=tmp_path), extras=extras)
+
+    assert _emit_pending(ctx, reason="Missing critical fields: expense_ratio").asset_class == "etf"
+    enriched = _pending_enriched(ctx, reason="x")
+    assert (enriched.asset_class, enriched.company_name) == ("etf", "World ETF")
 
 
 def test_enriched_analysis_defaults_are_a_refusal_not_a_hold() -> None:

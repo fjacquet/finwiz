@@ -2,13 +2,13 @@
 layout: home
 title: Home
 nav_order: 1
-description: "FinWiz - AI-powered financial analysis platform with CrewAI. Comprehensive analysis of stocks, ETFs, and cryptocurrencies with autonomous AI agents."
+description: "FinWiz - AI-powered financial analysis platform. Comprehensive analysis of stocks, ETFs, and cryptocurrencies with autonomous AI agents."
 permalink: /
 ---
 
 # FinWiz Documentation
 
-Welcome to the FinWiz documentation! FinWiz is a sophisticated AI-powered financial analysis platform built with CrewAI, leveraging autonomous AI agents to perform comprehensive analysis of stocks, ETFs, cryptocurrencies, and portfolios.
+Welcome to the FinWiz documentation! FinWiz is a sophisticated AI-powered financial analysis platform, leveraging autonomous AI agents to perform comprehensive analysis of stocks, ETFs, cryptocurrencies, and portfolios.
 
 ## What is FinWiz?
 
@@ -33,7 +33,7 @@ New to FinWiz? Start here:
 2. **[Developer Guide](development/DEVELOPER_GUIDE.md)** - Architecture and development
    - System architecture overview
    - Code organization and patterns
-   - Creating custom crews
+   - Adding an LLM call
    - Testing and deployment
 
 3. **[Operations Guide](how-to/OPERATIONS_GUIDE.md)** - Running FinWiz in production
@@ -141,7 +141,7 @@ High-performance portfolio analysis with concurrent execution:
 
 ```bash
 BATCH_PREFETCH_ENABLED=true
-DEEP_ANALYSIS_BATCH_SIZE=5  # Concurrent crews
+DEEP_ANALYSIS_BATCH_SIZE=5  # Holdings analysed at once
 BATCH_PREFETCH_MIN_HOLDINGS=10
 ```
 
@@ -149,7 +149,7 @@ BATCH_PREFETCH_MIN_HOLDINGS=10
 
 - 66 holdings: 5.5-11 hours → 20-40 minutes (10-20x speedup)
 - Data pre-fetch: 2-5 seconds (Yahoo Finance)
-- Concurrent execution: 5 crews in parallel (configurable)
+- Concurrent execution: 5 holdings in parallel (configurable)
 
 ### Portfolio Management
 
@@ -228,7 +228,7 @@ Professional-grade quantitative analysis framework:
 
 - [Architecture Overview](development/DEVELOPER_GUIDE.md#architecture-overview)
 - [Development Setup](development/DEVELOPER_GUIDE.md#development-setup)
-- [Creating Custom Crews](development/DEVELOPER_GUIDE.md#creating-custom-crews)
+- [Adding an LLM Call](development/DEVELOPER_GUIDE.md#adding-an-llm-call)
 - [Testing Guide](development/DEVELOPER_GUIDE.md#testing)
 - [Contributing](development/DEVELOPER_GUIDE.md#contributing)
 
@@ -264,9 +264,9 @@ Professional-grade quantitative analysis framework:
 
 ```mermaid
 flowchart TD
-    A["Flow Orchestrator<br/>(CrewAI Flow - Pydantic State)"]
+    A["Flow Orchestrator<br/>(plain class - Pydantic state)"]
     A --> B["Orchestrators (Business Logic)<br/>• Portfolio Review<br/>• Rebalancing<br/>• Decisions"]
-    A --> C["Crews (AI) (Analysis)<br/>• Stock Crew<br/>• ETF Crew<br/>• Crypto Crew<br/>• Deep Analysis<br/>• Discovery"]
+    A --> C["LLM calls<br/>• Qualitative analysis<br/>• Web research"]
     B --> D["Scoring Engine (Python)<br/>• Deep Analysis<br/>• Portfolio<br/>• Risk"]
     C --> E["Tools<br/>• Quantitative<br/>• Sentiment<br/>• Technical<br/>• Data Access"]
     D --> F["Reporting (Jinja2)<br/>• HTML Reports<br/>• Templates<br/>• Formatters"]
@@ -277,15 +277,14 @@ flowchart TD
 
 1. **AI Minimalism**: Use Python for deterministic tasks, AI only for reasoning
 2. **Pydantic-First**: All outputs validated with strict schemas
-3. **File-Based Data Passing**: Pass file paths (not data) between crews
-4. **Concurrent Execution**: SME crews run in parallel for maximum performance
+3. **File-Based Data Passing**: Pass file paths (not data) between phases
+4. **Concurrent Execution**: Holdings are analysed in parallel for maximum performance
 5. **Clean Separation**: Analysis (AI) vs presentation (Python templates)
 
 ## Version Information
 
 - **Current Version**: 5.12.0
 - **Python Version**: 3.13
-- **CrewAI Version**: 1.15.12+
 - **Documentation Updated**: 2026-08-16
 
 ## License

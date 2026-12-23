@@ -10,8 +10,6 @@ Configuration management — environment settings, feature flags, LLM config, an
 | `settings.py` | `get_settings()` | Cached settings singleton |
 | `features/flags.py` | `is_feature_enabled()` | Check feature flag status |
 | `features/definitions.py` | `create_default_flags()` | All flag definitions |
-| `llm/llm_config.py` | `get_configured_llm()` | Get LLM for general use |
-| `llm/llm_config.py` | `get_llm_for_crew()` | Get LLM configured for crew execution |
 | `performance/performance_config.py` | `get_performance_config_manager()` | Manager holding the active `OptimizationMode` |
 | `performance/performance_config.py` | `is_maximum_speed_mode()` / `is_balanced_mode()` / `is_baseline_mode()` | Mode predicates |
 | `performance/performance_config.py` | `get_batch_size()` | Batch size for the active mode |
@@ -19,8 +17,7 @@ Configuration management — environment settings, feature flags, LLM config, an
 ## Environment Variables
 
 ```bash
-OPENAI_API_KEY=...           # Required
-SERPER_API_KEY=...           # Required
+OPENROUTER_API_KEY=...       # Required
 ANTHROPIC_API_KEY=...        # Optional
 BATCH_PREFETCH_ENABLED=true
 DEEP_ANALYSIS_BATCH_SIZE=5

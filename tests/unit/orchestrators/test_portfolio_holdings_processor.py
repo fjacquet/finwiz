@@ -13,6 +13,7 @@ from pytest import approx
 
 from finwiz.orchestrators.portfolio_holdings_processor import (
     PortfolioHoldingsProcessor,
+    PortfolioInputError,
     RawHolding,
 )
 
@@ -146,17 +147,6 @@ class TestPortfolioHoldingsProcessor:
         assert len(stock_holdings) == 2
         assert len(etf_holdings) == 1
         assert len(crypto_holdings) == 1
-
-    def test_should_handle_missing_csv_file(self, processor, tmp_path):
-        """Test handling of missing CSV file."""
-        # Arrange
-        missing_file = tmp_path / "missing.csv"
-
-        # Act
-        holdings = processor.load_all_holdings(stock_csv=missing_file)
-
-        # Assert
-        assert len(holdings) == 0
 
     def test_should_skip_empty_rows(self, processor, tmp_path):
         """Test that empty rows are skipped."""
@@ -531,20 +521,55 @@ class TestPortfolioHoldingsProcessor:
         assert "validated stock" in rationale
         assert "pending deep analysis" in rationale
 
-    def test_should_handle_csv_read_error(self, processor, tmp_path, mocker):
-        """Test handling of CSV read errors."""
-        # Arrange
-        csv_file = tmp_path / "corrupt.csv"
-        csv_file.write_text("invalid,csv,data\n", encoding="utf-8")
 
-        # Mock open to raise an exception
-        mocker.patch("builtins.open", side_effect=Exception("Read error"))
+HEADER = "Name,Ticker,Currency,Active,Quantity\n"
 
-        # Act
-        holdings = processor.load_all_holdings(stock_csv=csv_file)
 
-        # Assert
-        assert len(holdings) == 0
+class TestUnreadableInputStopsTheRun:
+    """A portfolio that is not fully read must never be analysed as if it were."""
+
+    def _load(self, tmp_path, content: str | bytes):
+        path = tmp_path / "stock.csv"
+        path.write_bytes(content if isinstance(content, bytes) else content.encode())
+        return PortfolioHoldingsProcessor().load_all_holdings(stock_csv=path)
+
+    def test_missing_file(self, tmp_path):
+        with pytest.raises(PortfolioInputError, match="missing.csv"):
+            PortfolioHoldingsProcessor().load_all_holdings(stock_csv=tmp_path / "missing.csv")
+
+    def test_bad_byte_after_a_good_row(self, tmp_path):
+        with pytest.raises(PortfolioInputError, match="stock.csv"):
+            self._load(tmp_path, HEADER.encode() + b"Apple,AAPL,USD,true,1\nSoci\xe9t\xe9,GLE.PA,EUR,true,2\n")
+
+    @pytest.mark.parametrize("content", ["", "Name;Ticker;Currency;Active;Quantity\nApple;AAPL;USD;true;1\n"])
+    def test_no_ticker_column(self, tmp_path, content):
+        with pytest.raises(PortfolioInputError, match="stock.csv.*Ticker"):
+            self._load(tmp_path, content)
+
+    def test_every_bad_quantity_is_listed_at_once(self, tmp_path):
+        with pytest.raises(PortfolioInputError) as error:
+            self._load(tmp_path, HEADER + "Apple,AAPL,USD,true,1'000\nMicrosoft,MSFT,USD,true,3\nNestle,NESN.SW,CHF,true,abc\n")
+        message = str(error.value)
+        assert "line 2 (AAPL)" in message and "line 4 (NESN.SW)" in message
+        assert "MSFT" not in message
+
+    @pytest.mark.parametrize("quantity", ["inf", "-inf", "nan", "1 000", '"1,5"'])
+    def test_quantity_that_is_not_a_finite_number(self, tmp_path, quantity):
+        with pytest.raises(PortfolioInputError, match="line 2"):
+            self._load(tmp_path, HEADER + f"Apple,AAPL,USD,true,{quantity}\n")
+
+    def test_unquoted_decimal_comma_is_not_read_as_a_whole_number(self, tmp_path):
+        with pytest.raises(PortfolioInputError, match="line 2"):
+            self._load(tmp_path, HEADER + "Apple,AAPL,USD,true,1,5\n")
+
+    def test_header_only_file_means_nothing_owned(self, tmp_path):
+        assert self._load(tmp_path, HEADER) == []
+
+    def test_trailing_comma_is_harmless(self, tmp_path):
+        assert self._load(tmp_path, HEADER + "Apple,AAPL,USD,true,2,\n")[0].quantity == 2.0
+
+    def test_inactive_row_is_not_checked(self, tmp_path):
+        assert self._load(tmp_path, HEADER + "Apple,AAPL,USD,false,abc\n") == []
 
 
 class TestQuantityIngestion:
@@ -573,17 +598,6 @@ class TestQuantityIngestion:
 
         assert holdings[0].quantity is None
 
-    def test_garbage_quantity_is_none(self, tmp_path):
-        from finwiz.orchestrators.portfolio_holdings_processor import PortfolioHoldingsProcessor
-
-        csv = tmp_path / "stock.csv"
-        csv.write_text("Name,Ticker,Currency,Active,Quantity\nApple,Yahoo:AAPL,USD,true,abc\n")
-        processor = PortfolioHoldingsProcessor()
-
-        holdings = processor._read_csv_holdings(csv, "stock")
-
-        assert holdings[0].quantity is None
-
     def test_missing_quantity_column_is_none(self, tmp_path):
         from finwiz.orchestrators.portfolio_holdings_processor import PortfolioHoldingsProcessor
 
@@ -606,18 +620,6 @@ class TestQuantityIngestion:
 
         assert holdings[0].quantity == 0.25
         assert holdings[0].ticker == "BTC-USD"  # crypto normalization still applies
-
-    def test_non_finite_quantity_is_none(self, tmp_path):
-        from finwiz.orchestrators.portfolio_holdings_processor import PortfolioHoldingsProcessor
-
-        for bad in ("inf", "-inf", "nan"):
-            csv = tmp_path / "stock.csv"
-            csv.write_text(f"Name,Ticker,Currency,Active,Quantity\nApple,Yahoo:AAPL,USD,true,{bad}\n")
-            processor = PortfolioHoldingsProcessor()
-
-            holdings = processor._read_csv_holdings(csv, "stock")
-
-            assert holdings[0].quantity is None, f"{bad!r} should parse to None"
 
 
 def test_repeated_yahoo_symbol_does_not_shift_quantity_or_active_flag(tmp_path):

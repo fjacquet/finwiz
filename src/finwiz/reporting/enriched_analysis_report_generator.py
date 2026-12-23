@@ -163,6 +163,7 @@ class EnrichedAnalysisReportGenerator:
         template_vars["fundamental_metrics"] = quant.get("fundamental_metrics", {})
         template_vars["technical_indicators"] = quant.get("technical_indicators", {})
         template_vars["risk_metrics"] = quant.get("risk_metrics", {})
+        template_vars["missing_fields"] = (quant.get("data_quality") or {}).get("missing_fields") or []
 
         template_vars["sec_insights"] = qual.get("sec_insights") or {}
         template_vars["fundamental_context"] = qual.get("fundamental_context") or {}

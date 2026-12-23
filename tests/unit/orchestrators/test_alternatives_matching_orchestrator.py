@@ -279,7 +279,7 @@ class TestAlternativesMatchingOrchestrator:
         from finwiz.analysis.stages.emit import _emit_pending
 
         mocker.patch.dict(os.environ, {"PORTFOLIO_ENABLE_ALTERNATIVES": "true"})
-        pending = _emit_pending(SimpleNamespace(ticker="PEND")).model_dump()
+        pending = _emit_pending(SimpleNamespace(ticker="PEND", extras={})).model_dump()
 
         with caplog.at_level("DEBUG"):
             result = orchestrator.match_alternatives_for_holdings([pending], {})

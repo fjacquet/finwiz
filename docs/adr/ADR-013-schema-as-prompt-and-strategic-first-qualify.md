@@ -48,3 +48,9 @@ fact pack.
 - A change to a schema description changes the prompt; the description test
   is the review gate.
 - `force_json_object` is gone; provider JSON mode is CrewAI's `json_schema`.
+
+## Update (2026-12-23)
+
+Points 1 and 5 worked around CrewAI and are moot (ADR-017): the schema is sent once
+because the request is ours. The prompt is `analysis/prompts/qualitative.yaml`.
+Points 2 to 4 stand.

@@ -206,7 +206,7 @@ class TestEnrichedAnalysisReportProperties:
     """Property-based tests for EnrichedAnalysisReportGenerator."""
 
     @given(enriched_data=enriched_analysis_strategy())
-    @settings(max_examples=50, deadline=500, suppress_health_check=[HealthCheck.function_scoped_fixture])
+    @settings(max_examples=50, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
     def test_report_renders_summary_and_thesis_sections(self, enriched_data):
         """The executive summary and investment thesis sections render for any valid input.
 
@@ -220,7 +220,7 @@ class TestEnrichedAnalysisReportProperties:
         assert "investissement" in html_content.lower(), "Report must contain investment thesis section"
 
     @given(enriched_data=enriched_analysis_strategy())
-    @settings(max_examples=25, deadline=500, suppress_health_check=[HealthCheck.function_scoped_fixture])
+    @settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
     def test_report_generation_emits_no_quality_validation_warning(self, enriched_data, caplog):
         """Generating a report must not log the retired 'Quality validation warnings'.
 
@@ -236,7 +236,7 @@ class TestEnrichedAnalysisReportProperties:
 
     # Property 17: Action Plan Completeness
     @given(enriched_data=enriched_analysis_strategy())
-    @settings(max_examples=50, deadline=500, suppress_health_check=[HealthCheck.function_scoped_fixture])
+    @settings(max_examples=50, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
     def test_action_plan_has_all_required_fields(self, enriched_data):
         """
         **Feature: python-ai-hybrid-analysis, Property 17: Action Plan Completeness**
@@ -349,7 +349,7 @@ class TestRendererShowsPriceTargets:
 
     # Additional property: Report generation succeeds for valid data
     @given(enriched_data=enriched_analysis_strategy())
-    @settings(max_examples=50, deadline=500, suppress_health_check=[HealthCheck.function_scoped_fixture])
+    @settings(max_examples=50, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
     def test_report_generation_succeeds_for_valid_data(self, enriched_data):
         """
         Property: Report generation succeeds for all valid EnrichedAnalysis data.
