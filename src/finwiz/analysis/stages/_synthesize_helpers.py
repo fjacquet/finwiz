@@ -6,7 +6,11 @@ from finwiz.schemas.hybrid_analysis import QualitativeInsights, QuantitativeAnal
 
 
 def _generate_executive_summary(quant: QuantitativeAnalysis, qual: QualitativeInsights) -> str:
-    """Render the executive summary as a short HTML headline + 3-5 bullets.
+    """Render the executive summary as 3-5 HTML bullets.
+
+    No grade and no decision here: the strategic rating and the ranking change
+    both after this runs. The template writes the headline from ``final_*``, so
+    one page cannot show two verdicts.
 
     The output is consumed by templates via ``{{ executive_summary | safe }}``. Long
     qualitative content (industry analysis, competitive positioning, full thesis)
@@ -14,16 +18,6 @@ def _generate_executive_summary(quant: QuantitativeAnalysis, qual: QualitativeIn
     short and structured, not a wall of prose.
     """
     from html import escape
-
-    rec = quant.preliminary_recommendation
-    rec_emoji = "✅" if rec == "BUY" else ("❌" if rec == "SELL" else "⏸️")
-    conf_map = {"LOW": "FAIBLE", "MEDIUM": "MOYENNE", "HIGH": "ÉLEVÉE"}
-    confidence = conf_map.get(
-        qual.investment_synthesis.recommendation_confidence if qual.investment_synthesis else "MEDIUM",
-        "MOYENNE",
-    )
-
-    headline = f'<p class="exec-headline"><strong>Grade {escape(quant.grade)} ({quant.composite_score:.2f}) · {rec_emoji} {escape(rec)} · Confiance {confidence}</strong></p>'
 
     bullets: list[str] = []
 
@@ -79,7 +73,7 @@ def _generate_executive_summary(quant: QuantitativeAnalysis, qual: QualitativeIn
             bullets.append(f"Thèse : {first_sentence}.")
 
     bullets_html = '<ul class="exec-bullets">' + "".join(f"<li>{escape(b)}</li>" for b in bullets) + "</ul>"
-    return headline + bullets_html
+    return bullets_html
 
 
 def _get_investment_rationale(qual: QualitativeInsights) -> str:

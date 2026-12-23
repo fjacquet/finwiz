@@ -16,7 +16,7 @@ from finwiz.analysis._helpers import _build_crew_inputs
 from finwiz.analysis.deep_analysis_pipeline import AnalysisContext
 from finwiz.analysis.stages._qualify_fallbacks import _create_python_qualitative
 from finwiz.analysis.stages.quantify import calculate_quantitative
-from finwiz.analysis.stages.synthesize import synthesize_enriched_analysis
+from finwiz.analysis.stages.synthesize import _apply_strategic_recompute, synthesize_enriched_analysis
 from finwiz.data.data_source_orchestrator import OrchestrationResult
 from finwiz.orchestrators.deep_analysis_data_collector import DeepAnalysisDataCollector
 from finwiz.reporting.enriched_analysis_report_generator import generate_enriched_analysis_report
@@ -75,3 +75,22 @@ def test_the_prompt_names_the_missing_figures(analysed):
     assert "never estimate" in prompt
     assert "roe, debt_to_equity" in prompt
     assert "roe=" not in prompt
+
+
+def test_headline_and_verdict_agree_after_the_grade_changes(analysed):
+    """The strategic rating changes the grade after the summary is written; the page once showed "D, HOLD" above "F, SELL"."""
+    ctx, _, result, quant = analysed
+    qual = _create_python_qualitative(ctx, quant).model_copy(update={"strategic_analysis": SimpleNamespace(composite_strategic_score=0.0)})
+    enriched = synthesize_enriched_analysis(ctx, quant, _create_python_qualitative(ctx, quant))
+    enriched = enriched.model_copy(update={"qualitative": qual})
+    _apply_strategic_recompute(result, enriched)
+    enriched.qualitative = _create_python_qualitative(ctx, quant)
+
+    html = generate_enriched_analysis_report(enriched)
+
+    assert enriched.final_grade != quant.grade
+    headline = html.split('class="exec-headline"')[1].split("</p>")[0]
+    verdict = html.split('class="recommendation-box')[2 if html.count('class="recommendation-box') > 1 else 1].split("</div>")[0]
+    for shown in (headline, verdict):
+        assert f"Grade {enriched.final_grade}" in shown
+        assert enriched.final_recommendation in shown

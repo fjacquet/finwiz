@@ -281,8 +281,26 @@ def test_allocation_blocks_missing_prices_and_escapes_untrusted_text() -> None:
     html = decision_page(review, inputs)
     # The page carries exactly one script of its own; an injected name stays escaped.
     assert "79.00 €" in html and "&lt;script&gt;" in html and html.count("<script>") == 1
-    review.holdings[0].eur_value = None
+    review.holdings[0].quantity, review.holdings[0].eur_value = 5, None
     assert "Simulation suspendue" in decision_page(review, inputs)
+
+
+def test_a_watched_line_does_not_suspend_the_contribution() -> None:
+    """No Quantity in the CSV means watched: outside allocation, and outside the valuation counts."""
+    from finwiz.reporting.sections.decision_summary import decision_page
+    from finwiz.schemas.decisions import DecisionInputs, Mandate
+
+    review = _review()
+    watched = review.holdings[-1]
+    watched.quantity = watched.eur_value = watched.weight = None
+    held = review.holdings[:-1]
+    mandate = Mandate(contribution_eur=100, reserve_eur=20, fee_eur=1, targets={"A": 1}, sleeves={h.ticker: "A" for h in held})
+
+    html = decision_page(review, DecisionInputs(mandate=mandate))
+
+    assert "Simulation suspendue" not in html and "79.00 €" in html
+    assert f"{len(held)}/{len(held)} valorisées (1 surveillée sans quantité, à part)" in html
+    assert "Valeurs exclues" not in html
 
 
 def test_four_instruments_reconcile_in_both_reports(tmp_path) -> None:
@@ -295,8 +313,7 @@ def test_four_instruments_reconcile_in_both_reports(tmp_path) -> None:
         )
     review.holdings[1].grade = "N/A"
     for h in (review.holdings[1], review.holdings[3]):
-        h.eur_value = None
-        h.weight = None
+        h.quantity, h.eur_value, h.weight = 1, None, None
     review.total_value_eur = 7000
     generator = PythonReportGenerator(str(tmp_path))
     generator.generate_family_financial_plan(review)

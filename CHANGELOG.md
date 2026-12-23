@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A holdings CSV that is missing, unreadable, without a `Ticker` column, or that holds an unreadable quantity (`1'000`, `1,5`) now stops the run with the file and every bad line named (exit 2), before any paid call. It used to shrink the portfolio silently. If you own no crypto, keep a file with only its header.
+- A holding's page shows one verdict. Its headline was written before the strategic rating and the ranking changed the grade, so it could read « D, HOLD » above « F, SELL ».
+- A failed analysis keeps its asset class, so its specific reason reaches the report and a failed ETF is no longer filed under `output/stock/`.
+- Decision page: watched lines (no `Quantity`) no longer suspend the contribution simulation, and are counted apart from positions.
 - A price from a Yahoo fallback keeps the quote's own currency instead of being labelled USD. A quote without a known currency is no longer a price.
 - The run gate has a ninth check, `report`: a run whose report was not written now FAILs (exit 1). `make gate` on an older `run_summary.json` reports it as `not measured` and FAILs.
 

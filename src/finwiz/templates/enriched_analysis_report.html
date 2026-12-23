@@ -726,6 +726,7 @@
         <div class="section">
             <h2>📋 Résumé Exécutif</h2>
             <div class="insight-box">
+                <p class="exec-headline"><strong>Grade {{ final_grade }} ({{ "%.2f"|format(final_score) }}) · {% if final_recommendation == 'BUY' %}✅{% elif final_recommendation == 'SELL' %}❌{% else %}⏸️{% endif %} {{ final_recommendation }} · Confiance {{ {'LOW': 'FAIBLE', 'MEDIUM': 'MOYENNE', 'HIGH': 'ÉLEVÉE'}.get(recommendation_confidence, 'MOYENNE') }}</strong></p>
                 {{ executive_summary | safe }}
             </div>
         </div>

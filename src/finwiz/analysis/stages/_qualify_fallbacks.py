@@ -108,7 +108,7 @@ def _create_python_qualitative(ctx: AnalysisContext, quant: QuantitativeAnalysis
 
     investment_thesis = (
         f"Analyse quantitative complète pour {ticker} ({ctx.asset_class}). "
-        f"Note finale: {grade} avec score composite {score:.2f}. "
+        f"Note quantitative, avant pondération stratégique et classement: {grade} avec score composite {score:.2f}. "
         f"Recommandation Python: {rec}. "
         f"Score fondamental: {fund_score_str} - ROE {roe}, ratio dette {debt_ratio}, croissance {revenue_growth}. "
         f"Score technique: {tech_score:.2f} - RSI {rsi}, MACD {macd}. "

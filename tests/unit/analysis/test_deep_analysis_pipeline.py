@@ -434,7 +434,6 @@ class TestSynthesizeEnrichedAnalysis:
         )
 
         assert len(enriched.executive_summary) > 0
-        assert "A" in enriched.executive_summary  # Grade should be mentioned
 
 
 class TestAnalyzeHolding:
@@ -696,18 +695,11 @@ class TestResultToQuantitative:
 class TestGenerateExecutiveSummary:
     """Tests for _generate_executive_summary helper."""
 
-    def test_includes_grade_and_score(self, mock_quantitative_analysis, mock_qualitative_insights):
-        """Test that summary includes grade and score."""
+    def test_carries_no_verdict(self, mock_quantitative_analysis, mock_qualitative_insights):
+        """The grade can still change after this runs; the template prints the final one."""
         summary = _generate_executive_summary(mock_quantitative_analysis, mock_qualitative_insights)
 
-        assert "A" in summary
-        assert "0.82" in summary
-
-    def test_includes_recommendation(self, mock_quantitative_analysis, mock_qualitative_insights):
-        """Test that summary includes recommendation."""
-        summary = _generate_executive_summary(mock_quantitative_analysis, mock_qualitative_insights)
-
-        assert "BUY" in summary or "recommendation" in summary.lower()
+        assert "Grade" not in summary and "BUY" not in summary
 
     def test_risk_bullet_reads_risk_score_as_percent(self, mock_quantitative_analysis, mock_qualitative_insights):
         """risk_score 0.80 (0-1, higher = safer) renders as "Solidité face au risque 80%"."""

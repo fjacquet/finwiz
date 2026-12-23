@@ -70,7 +70,7 @@ def _emit_pending(ctx: StageContext, reason: str | None = None) -> DeepAnalysisR
         pending_rationale = "Analyse en attente — ne pas décider sur ce holding"
     return DeepAnalysisResult.model_construct(
         ticker=ctx.ticker,
-        asset_class="unknown",
+        asset_class=getattr(ctx.extras.get("analysis_ctx"), "asset_class", "unknown"),  # the report drops a result whose class does not match its holding
         crew_name="pipeline",
         composite_score=0.0,
         grade="N/A",
@@ -110,8 +110,12 @@ def _pending_enriched(ctx: StageContext, reason: str | None = None) -> EnrichedA
     the pipeline had just refused to analyse. A reader of that file saw a
     confident middling hold where the truth was "we don't know".
     """
+    analysis_ctx = ctx.extras["analysis_ctx"]
     return EnrichedAnalysis(
         ticker=ctx.ticker,
+        # Decides the output folder: the schema default filed a failed ETF under stock/.
+        asset_class=analysis_ctx.asset_class,
+        company_name=analysis_ctx.company_name,
         quantitative=None,
         qualitative=None,
         final_grade="N/A",
