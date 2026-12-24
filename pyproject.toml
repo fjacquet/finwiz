@@ -1,6 +1,6 @@
 [project]
 name = "finwiz"
-version = "6.1.0"
+version = "6.2.0"
 description = "Portfolio analysis: Python scores, one LLM call per holding for the qualitative part"
 authors = [{ name = "Frederic Jacquet", email = "fred.jacquet@gmail.com" }]
 license = "MIT"
