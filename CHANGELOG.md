@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.0] - 2026-12-24
+
 ### Added
 
 - Claude Code skill `check-run`: finds out why a run logged errors or left a symbol without a grade. Its script shows what Yahoo has for a symbol (quote, history, ratios, accounts, fees) and its other listings.
