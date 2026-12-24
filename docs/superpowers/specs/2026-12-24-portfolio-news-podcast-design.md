@@ -72,7 +72,7 @@ Table `positions`, columns `name`, `ticker`, `type` (`stock`, `etf`, `crypto`),
 | Situation | Result |
 | --- | --- |
 | No notable news | Short email, no podcast |
-| Audio fails | Email without podcast |
+| Audio fails, or the email with the audio is refused | Email without podcast |
 | Some feeds fail | Normal edition that names the positions not covered |
 | All feeds or the model fail | No edition; the existing error workflow is triggered |
 
@@ -115,7 +115,7 @@ reply is refused before any email is sent.
 ## Part 4: cleaning `daily-news`
 
 One Data Table delete node after `Save History`, run once per execution, removing rows
-whose `digest_date` is more than 30 days old. A CSV copy and a dry run come first.
+whose `digest_date` is more than 30 days old. A CSV copy comes first, and the rows to delete are counted in it.
 
 ## Checks
 

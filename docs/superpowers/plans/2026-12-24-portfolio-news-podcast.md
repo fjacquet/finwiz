@@ -29,22 +29,23 @@
 
 ### Task 1: positions table
 
-- [ ] Create `positions` and `portfolio_news_history` (`digest_date`, `title`, `url`).
-- [ ] Insert the rows of the three CSV files, `Yahoo:` prefix removed.
-- [ ] Check: row count and rows with a quantity match the CSV files.
+- [x] Create `positions` and `portfolio_news_history` (`digest_date`, `title`, `url`).
+- [x] Insert the rows of the three CSV files, `Yahoo:` prefix removed.
+- [x] Check: row count and rows with a quantity match the CSV files.
 
 ### Task 2: podcast workflow
 
-- [ ] Write the code nodes as files, run them with Node on live feeds: articles are
+- [x] Write the code nodes as files, run them with Node on live feeds: articles are
       under 36 hours old, a failed feed is listed, invalid references are dropped.
-- [ ] Create the workflow, unpublished. Manual run with each digest model.
-- [ ] Check: email received by the investor only, audio attached, history saved.
-- [ ] Publish after the investor has picked the model.
+- [x] Create the workflow, unpublished. Manual run with each digest model.
+- [x] Check: email received by the investor only, audio attached, history saved.
+- [x] Publish after the investor has picked the model.
 
 ### Task 3: `daily-news` purge
 
-- [ ] Save a CSV copy, add the delete node with dry run, run it, compare the row count.
-- [ ] Turn dry run off and publish.
+- [x] Save a CSV copy, add the delete node, count the matching rows in the copy (no dry run:
+      running `daily-news` emails other people).
+- [x] Publish; the first scheduled run deletes the rows.
 
 ### Task 4: FinWiz sync
 
@@ -55,8 +56,8 @@
 **Produces:** `sync_positions(data_dir: Path = DATA_DIR) -> None`, called by `kickoff`
 after `initialize_environment()`. Raises `PortfolioInputError` on refused or bad data.
 
-- [ ] Failing tests: good sync, unchanged table, unreachable, 401, empty table, bad row
+- [x] Failing tests: good sync, unchanged table, unreachable, 401, empty table, bad row
       (nothing written), skip when `PORTFOLIO_STOCK_CSV` is set or `POSITIONS_URL` is not.
-- [ ] Implement, run the tests, then the full checks.
-- [ ] Create the webhook workflow with header authentication; publish it only once the
+- [x] Implement, run the tests, then the full checks.
+- [x] Create the webhook workflow with header authentication; publish it only once the
       investor has created its credential. Test no token, wrong token, right token.
