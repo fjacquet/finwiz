@@ -48,7 +48,7 @@ def test_table_replaces_the_files_the_loader_reads(data_dir, answer):
         ("World", "IWDA.AS", "etf", "EUR", None),
         ("Bitcoin", "BTC-USD", "crypto", "USD", None),
     ]
-    assert get.call_args.kwargs["headers"] == {"X-Positions-Token": "secret"}
+    assert get.call_args.kwargs["headers"] == {"X-API-Key": "secret"}
     assert "PREV" in (data_dir / "stock.csv.bak").read_text(encoding="utf-8")
 
 

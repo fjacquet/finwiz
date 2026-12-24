@@ -102,7 +102,7 @@ as `.csv.bak`.
 | `quantity` | blank for a watched value |
 | `search` | the news query of the daily podcast; FinWiz ignores it |
 
-- The webhook returns every row as a JSON list and checks the `X-Positions-Token` header.
+- The webhook returns every row as a JSON list and checks the `X-API-Key` header.
 - n8n unreachable: the run continues on the local files and logs their dates.
 - Request refused, empty table, missing ticker or unknown type: nothing is written and
   the run stops with exit code 2.

@@ -39,7 +39,7 @@ def sync_positions(data_dir: Path = DATA_DIR) -> None:
     paths = {name: data_dir / f"{name}.csv" for name in _ASSET_CLASSES}
 
     try:
-        response = httpx.get(url, headers={"X-Positions-Token": os.getenv("POSITIONS_TOKEN", "")}, timeout=15.0)
+        response = httpx.get(url, headers={"X-API-Key": os.getenv("POSITIONS_TOKEN", "")}, timeout=15.0)
         if response.is_server_error:
             response.raise_for_status()
     except httpx.HTTPError as e:
