@@ -82,16 +82,17 @@ Prices per million tokens, read from OpenRouter on 2026-12-24.
 
 | Role | Model | Input | Output |
 | --- | --- | --- | --- |
-| Digest | `mistralai/mistral-5-flash` | $0.08 | $0.24 |
-| Digest fallback | `google/gemini-3.8-flash` | $0.83 | $4.13 |
+| Digest | `google/gemini-3.8-flash` | $0.83 | $4.13 |
+| Digest fallback | `mistralai/mistral-5-flash` | $0.08 | $0.24 |
 | Podcast script | `google/gemini-3.8-flash` | $0.83 | $4.13 |
 
-This is the current `daily-news` setup. The investor compared both models on it on
-2026-12-18: same tool calls, no invented links, about 11 times cheaper with Mistral.
-Explaining financial news is a different task, so the first manual run writes the
-digest with both models from the same articles, and the investor picks. Other models
-are tried only if neither is good enough. The voice model is unchanged and is called
-through Google, not OpenRouter.
+Both models wrote the digest from the same articles on 2026-12-24. Gemini was shorter,
+clearer and four times faster, for about $0.50 more per month, so it is the default here
+even though `daily-news` uses Mistral. The voice model is unchanged and is called through
+Google, not OpenRouter.
+
+At most 20 topics. The script develops the first 8 and gives the others one sentence
+each, which keeps the audio around 7 minutes.
 
 Output limit 32,000 tokens; low reasoning effort for the script. An empty or truncated
 reply is refused before any email is sent.
