@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Claude Code skill `check-run`: finds out why a run logged errors or left a symbol without a grade. Its script shows what Yahoo has for a symbol (quote, history, ratios, accounts, fees) and its other listings.
+
 ### Changed
 
 - The report shows the publication date beside each news headline, in the portfolio section and on both pages of a holding.
