@@ -18,7 +18,7 @@ class NewsArticle(BaseModel):
     source: str = Field(..., min_length=1, description="Source identifier (e.g. 'finnhub', 'gnews', 'rss')")
     published_at: datetime = Field(..., description="Publication timestamp")
     summary: str = Field("", max_length=2000, description="Article summary or snippet")
-    ticker: str = Field(..., min_length=1, max_length=10, description="Related ticker symbol")
+    ticker: str = Field(..., min_length=1, max_length=15, description="Related ticker symbol")
     sentiment_score: float | None = Field(None, ge=-1.0, le=1.0, description="Sentiment score: -1 (bearish) to +1 (bullish)")
     sentiment_label: Literal["bullish", "bearish", "neutral"] | None = Field(None, description="Human-readable sentiment label")
     source_reliability: float = Field(1.0, ge=0.0, le=1.0, description="Source reliability weight for weighted averaging")
@@ -35,7 +35,7 @@ class NewsSentimentResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    ticker: str = Field(..., min_length=1, max_length=10, description="Ticker symbol")
+    ticker: str = Field(..., min_length=1, max_length=15, description="Ticker symbol")
     articles: list[NewsArticle] = Field(default_factory=list, description="Collected articles")
     aggregate_sentiment: float = Field(0.0, ge=-1.0, le=1.0, description="Simple average sentiment")
     weighted_sentiment: float = Field(0.0, ge=-1.0, le=1.0, description="Reliability-weighted sentiment")
@@ -58,7 +58,7 @@ class SentimentScore(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    ticker: str = Field(..., min_length=1, max_length=10, description="Ticker symbol")
+    ticker: str = Field(..., min_length=1, max_length=15, description="Ticker symbol")
     score: float | None = Field(None, ge=-1.0, le=1.0, description="Aggregate sentiment score (-1 bearish to +1 bullish). None = no news data.")
     confidence: float | None = Field(None, ge=0.0, le=1.0, description="Confidence in the sentiment score. None = no news data.")
     article_count: int = Field(0, ge=0, description="Number of articles used in scoring")

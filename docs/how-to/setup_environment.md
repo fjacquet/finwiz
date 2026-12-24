@@ -380,7 +380,7 @@ FINWIZ_INTEGRATION_LOG_LEVEL=INFO
 | `FF_PORTFOLIO_REBALANCING`      | `true`   | Portfolio rebalancing (experimental, percentage rollout)|
 | `FF_STRICT_VALIDATION`          | `true`   | Strict Pydantic validation (percentage rollout)         |
 | `FF_MONITORING`                 | `true`   | Performance monitoring and metrics collection           |
-| `FF_FINNHUB_NEWS`               | `false`  | Finnhub news sentiment (circuit breaker)                |
+| `FF_FINNHUB_NEWS`               | `false`  | News sentiment, last 7 days: Finnhub, Google News, Yahoo RSS |
 | `FF_FRED_MACRO`                 | `false`  | FRED macroeconomic data (circuit breaker)               |
 | `FF_FEAR_GREED`                 | `false`  | CNN Fear & Greed index (circuit breaker)                |
 | `FF_SENTIMENT_SCORING`          | `false`  | Sentiment scoring overlay on composite score            |

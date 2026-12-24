@@ -42,6 +42,12 @@ def _sentiment_to_label(score: float) -> Literal["bullish", "bearish", "neutral"
     return "neutral"
 
 
+def _fresh(articles: list[NewsArticle], days: int) -> list[NewsArticle]:
+    """Keep the articles published within the last ``days`` days."""
+    cutoff = datetime.now(tz=UTC) - timedelta(days=days)
+    return [a for a in articles if a.published_at >= cutoff]
+
+
 class FinnhubNewsAdapter:
     """News adapter with waterfall fallback: Finnhub -> gnews -> RSS.
 
@@ -58,7 +64,7 @@ class FinnhubNewsAdapter:
         return True
 
     def get_news_sentiment(self, ticker: str, days: int = 7) -> NewsSentimentResult:
-        """Get news with waterfall: Finnhub -> gnews -> RSS."""
+        """Get the news of the last ``days`` days with waterfall: Finnhub -> gnews -> RSS."""
         articles: list[NewsArticle] = []
 
         # Level 1: Finnhub (has pre-computed sentiment)
@@ -66,21 +72,22 @@ class FinnhubNewsAdapter:
         # picks up the slack), so they log at DEBUG, not WARNING.
         if self.finnhub_key:
             try:
-                articles.extend(self._fetch_finnhub(ticker, days))
+                articles.extend(_fresh(self._fetch_finnhub(ticker, days), days))
             except Exception as e:
                 logger.debug(f"Finnhub failed for {ticker}: {e}")
 
         # Level 2: gnews (needs VADER sentiment)
         if len(articles) < _MIN_FINNHUB_ARTICLES and self.gnews_key:
             try:
-                articles.extend(self._fetch_gnews(ticker, days))
+                articles.extend(_fresh(self._fetch_gnews(ticker, days), days))
             except Exception as e:
                 logger.debug(f"gnews failed for {ticker}: {e}")
 
         # Level 3: RSS (needs VADER sentiment)
         if len(articles) < _MIN_TOTAL_ARTICLES:
             try:
-                articles.extend(self._fetch_rss(ticker))
+                # The feed has no date limit: some tickers only have months-old entries
+                articles.extend(_fresh(self._fetch_rss(ticker), days)[:10])
             except Exception as e:
                 logger.debug(f"RSS failed for {ticker}: {e}")
 
@@ -114,7 +121,8 @@ class FinnhubNewsAdapter:
         for item in news or []:
             title = item.get("headline", "")
             summary = item.get("summary", "")
-            if not title:
+            published_ts = item.get("datetime", 0)
+            if not title or not published_ts:
                 continue
 
             # Finnhub sentiment: mspr field (normalized -1 to +1 in API response)
@@ -124,15 +132,12 @@ class FinnhubNewsAdapter:
                 sentiment_score = max(-1.0, min(1.0, float(item["sentiment"])))
                 sentiment_label = _sentiment_to_label(sentiment_score)
 
-            published_ts = item.get("datetime", 0)
-            published_at = datetime.fromtimestamp(published_ts, tz=UTC) if published_ts else datetime.now(tz=UTC)
-
             articles.append(
                 NewsArticle(
                     title=title[:500],
                     url=item.get("url", f"{FINNHUB_BASE}/news/{ticker}"),
                     source="finnhub",
-                    published_at=published_at,
+                    published_at=datetime.fromtimestamp(published_ts, tz=UTC),
                     summary=summary[:2000],
                     ticker=ticker,
                     sentiment_score=sentiment_score,
@@ -165,7 +170,7 @@ class FinnhubNewsAdapter:
             try:
                 published_at = datetime.strptime(published_str, "%a, %d %b %Y %H:%M:%S %Z").replace(tzinfo=UTC)
             except (ValueError, TypeError):
-                published_at = datetime.now(tz=UTC)
+                continue  # no readable date: cannot be called recent
 
             summary = item.get("description", "")
             articles.append(
@@ -190,7 +195,7 @@ class FinnhubNewsAdapter:
         feed = feedparser.parse(feed_url)
 
         articles: list[NewsArticle] = []
-        for entry in feed.entries[:10]:
+        for entry in feed.entries:
             title = entry.get("title", "")
             if not title:
                 continue
@@ -202,7 +207,7 @@ class FinnhubNewsAdapter:
 
                 published_at = parsedate_to_datetime(published_str).replace(tzinfo=UTC)
             except (ValueError, TypeError):
-                published_at = datetime.now(tz=UTC)
+                continue  # no readable date: cannot be called recent
 
             articles.append(
                 NewsArticle(

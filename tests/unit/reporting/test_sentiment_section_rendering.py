@@ -67,6 +67,11 @@ class TestSentimentSectionRendersWithData:
         assert "Resultats trimestriels solides" in html
         assert "<details><summary>Titres Recents (2)</summary>" in html
 
+    def test_headline_shows_its_date(self):
+        headline = {"title": "T", "source": "rss", "sentiment_label": "neutral", "published": "22.12.2026"}
+        html = generate_sentiment_section({"AAPL": {"score": 0.1, "article_count": 1, "top_headlines": [headline]}})
+        assert "(rss, 22.12.2026)" in html
+
     def test_contains_confidence(self):
         html = generate_sentiment_section(SAMPLE_SENTIMENT)
         assert "82%" in html

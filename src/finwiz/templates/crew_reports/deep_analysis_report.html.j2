@@ -333,7 +333,7 @@
         {% for headline in sentiment_data.top_headlines %}
         <li style="padding: 6px 0; border-bottom: 1px solid #e2e8f0;">
             <strong>{{ headline.title }}</strong>
-            <span style="color: #64748b; font-size: 0.85em;">({{ headline.source }})</span>
+            <span style="color: #64748b; font-size: 0.85em;">({{ headline.source }}{% if headline.published %}, {{ headline.published }}{% endif %})</span>
         </li>
         {% endfor %}
     </ul>

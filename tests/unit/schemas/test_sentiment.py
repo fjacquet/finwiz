@@ -5,7 +5,8 @@ from datetime import datetime
 import pytest
 from pydantic import ValidationError
 
-from finwiz.schemas.sentiment import NewsArticle, NewsSentimentResult
+from finwiz.schemas.perplexity import PerplexitySearchRequest, SonarSearchResult
+from finwiz.schemas.sentiment import NewsArticle, NewsSentimentResult, SentimentScore
 
 
 class TestNewsArticle:
@@ -147,3 +148,12 @@ class TestNewsSentimentResult:
             source_breakdown={"finnhub": 3, "gnews": 2, "rss": 1},
         )
         assert r.source_breakdown["finnhub"] == 3
+
+
+def test_tickers_up_to_fifteen_characters_are_accepted():
+    """ISIN-style Yahoo symbols (12 characters plus an exchange suffix) are real holdings."""
+    ticker = "IE00B4L5Y983.SG"
+    assert NewsSentimentResult(ticker=ticker).ticker == ticker
+    assert SentimentScore(ticker=ticker).ticker == ticker
+    assert SonarSearchResult(query="q", ticker=ticker, asset_type="etf").ticker == ticker
+    assert PerplexitySearchRequest(query="q", ticker=ticker, asset_type="etf").ticker == ticker

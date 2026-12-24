@@ -1085,7 +1085,7 @@
                 {% for headline in sentiment_data.top_headlines %}
                 <li>
                     <span class="headline-title">{{ headline.title }}</span>
-                    <span class="headline-source">({{ headline.source }})</span>
+                    <span class="headline-source">({{ headline.source }}{% if headline.published %}, {{ headline.published }}{% endif %})</span>
                     <span class="badge badge-{{ headline.sentiment_label }}">{{ headline.sentiment_label }}</span>
                 </li>
                 {% endfor %}

@@ -6,7 +6,7 @@ and consistent methodology for stocks, ETFs, and cryptocurrencies.
 """
 
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from crewai_custom_tools.core.base_tool import BaseTool
@@ -18,6 +18,15 @@ from finwiz.tools.logger import get_logger
 from finwiz.validation.url import get_url_validator
 
 logger = get_logger(__name__)
+
+
+def _parse_date(value: str | None) -> datetime | None:
+    """Read an ISO date as UTC, or return None: a missing date is never guessed."""
+    try:
+        parsed = datetime.fromisoformat(value or "")
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 class StandardizedSentimentAnalysisTool(BaseTool):
@@ -126,6 +135,7 @@ class StandardizedSentimentAnalysisTool(BaseTool):
     def _get_financial_news(self, symbol: str, max_count: int, days_back: int) -> list[dict[str, Any]]:
         """Get financial news from real sources, not fake data."""
         articles = []
+        cutoff = datetime.now(tz=UTC) - timedelta(days=days_back)
 
         try:
             # Try to use Perplexity Sonar integration for real news
@@ -150,13 +160,16 @@ class StandardizedSentimentAnalysisTool(BaseTool):
 
                             # Convert Sonar articles to standardized format
                             for sonar_article in sonar_result.results:
+                                published = _parse_date(sonar_article.published_date)
+                                if published and published < cutoff:
+                                    continue
                                 # Validate URL before including article
                                 if self.url_validator.is_valid_url(sonar_article.url, f"Perplexity article {symbol}"):
                                     articles.append(
                                         {
                                             "headline": sonar_article.title,
                                             "url": sonar_article.url,
-                                            "date": datetime.now() - timedelta(days=1),  # Approximate date
+                                            "date": published,  # None when the search gave no date
                                             "source": sonar_article.publisher or "Perplexity",
                                             "content": sonar_article.summary,
                                         }
@@ -184,11 +197,14 @@ class StandardizedSentimentAnalysisTool(BaseTool):
                     news_data = {}
 
                 for item in (news_data or {}).get("news", [])[:max_count]:
+                    published = _parse_date(item.get("published_date"))
+                    if published is None or published < cutoff:
+                        continue
                     articles.append(
                         {
                             "headline": item.get("title", ""),
                             "url": item.get("link", ""),
-                            "date": datetime.now() - timedelta(days=1),  # Yahoo item dates are unreliable
+                            "date": published,
                             "source": "Yahoo Finance",
                             "content": "",
                         }
@@ -211,6 +227,7 @@ class StandardizedSentimentAnalysisTool(BaseTool):
     def _get_crypto_news(self, symbol: str, max_count: int, days_back: int) -> list[dict[str, Any]]:
         """Get cryptocurrency news from real sources, not fake data."""
         articles = []
+        cutoff = datetime.now(tz=UTC) - timedelta(days=days_back)
 
         try:
             # Try to use Perplexity Sonar integration for crypto news
@@ -235,11 +252,14 @@ class StandardizedSentimentAnalysisTool(BaseTool):
 
                             # Convert Sonar articles to standardized format
                             for sonar_article in sonar_result.results:
+                                published = _parse_date(sonar_article.published_date)
+                                if published and published < cutoff:
+                                    continue
                                 articles.append(
                                     {
                                         "headline": sonar_article.title,
                                         "url": sonar_article.url,
-                                        "date": datetime.now() - timedelta(days=1),  # Approximate date
+                                        "date": published,  # None when the search gave no date
                                         "source": sonar_article.publisher or "Perplexity",
                                         "content": sonar_article.summary,
                                     }

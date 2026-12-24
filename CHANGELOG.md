@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The report shows the publication date beside each news headline, in the portfolio section and on both pages of a holding.
+
+### Fixed
+
+- News in the sentiment section is at most seven days old, whatever its source. The Yahoo feed had no limit and served articles up to a year old for quiet tickers; an article without a readable date was treated as published right now. Both are now left out, so a holding may be listed under « Sans actualités » where it used to show old headlines.
+- `StandardizedSentimentAnalysisTool` no longer dates every article "yesterday". It keeps the source's date, leaves out articles older than `days_back`, and says nothing when a web search gives no date.
+- News for symbols longer than 10 characters (an ISIN plus an exchange suffix) is no longer rejected.
+
 ## [6.1.0] - 2026-12-24
 
 ### Added

@@ -1,8 +1,21 @@
 """Unit tests for FinnhubNewsAdapter with waterfall fallback."""
 
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 from types import SimpleNamespace
 
+import pytest
+
 from finwiz.data.adapters.finnhub_news_adapter import FinnhubNewsAdapter
+
+
+def _days_ago(days: float) -> datetime:
+    return datetime.now(tz=UTC) - timedelta(days=days)
+
+
+def _rfc822(days: float) -> str:
+    """Date as Yahoo RSS and Google News write it."""
+    return format_datetime(_days_ago(days), usegmt=True)
 
 
 class TestFinnhubNewsAdapter:
@@ -20,7 +33,7 @@ class TestFinnhubNewsAdapter:
         mock_client_cls = mocker.patch("finnhub.Client")
         mock_client = mock_client_cls.return_value
         mock_client.company_news.return_value = [
-            {"headline": f"Article {i}", "url": f"https://example.com/{i}", "summary": f"Summary {i}", "datetime": 1700000000 + i, "sentiment": 0.5} for i in range(6)
+            {"headline": f"Article {i}", "url": f"https://example.com/{i}", "summary": f"Summary {i}", "datetime": _days_ago(1).timestamp() + i, "sentiment": 0.5} for i in range(6)
         ]
 
         result = adapter.get_news_sentiment("AAPL")
@@ -38,7 +51,7 @@ class TestFinnhubNewsAdapter:
         mock_feedparser = mocker.patch("feedparser.parse")
         mock_feedparser.return_value = SimpleNamespace(
             entries=[
-                {"title": "Apple stock update", "link": "https://example.com/rss/1", "summary": "Latest news", "published": "Mon, 15 Jan 2026 10:00:00 GMT"},
+                {"title": "Apple stock update", "link": "https://example.com/rss/1", "summary": "Latest news", "published": _rfc822(1)},
             ]
         )
 
@@ -58,9 +71,7 @@ class TestFinnhubNewsAdapter:
         adapter.gnews_key = None
 
         mock_feedparser = mocker.patch("feedparser.parse")
-        mock_feedparser.return_value = SimpleNamespace(
-            entries=[{"title": "Test article", "link": "https://test.com", "summary": "Good news", "published": "Mon, 15 Jan 2026 10:00:00 GMT"}]
-        )
+        mock_feedparser.return_value = SimpleNamespace(entries=[{"title": "Test article", "link": "https://test.com", "summary": "Good news", "published": _rfc822(1)}])
 
         mock_vader_cls = mocker.patch("vaderSentiment.vaderSentiment.SentimentIntensityAnalyzer")
         mock_vader = mock_vader_cls.return_value
@@ -80,14 +91,14 @@ class TestFinnhubNewsAdapter:
         mock_client_cls = mocker.patch("finnhub.Client")
         mock_client = mock_client_cls.return_value
         mock_client.company_news.return_value = [
-            {"headline": "Article 1", "url": "https://a.com", "summary": "S1", "datetime": 1700000000, "sentiment": 0.5},
-            {"headline": "Article 2", "url": "https://b.com", "summary": "S2", "datetime": 1700000001, "sentiment": 0.3},
+            {"headline": "Article 1", "url": "https://a.com", "summary": "S1", "datetime": _days_ago(1).timestamp(), "sentiment": 0.5},
+            {"headline": "Article 2", "url": "https://b.com", "summary": "S2", "datetime": _days_ago(1).timestamp(), "sentiment": 0.3},
         ]
 
         mock_gnews_cls = mocker.patch("gnews.GNews")
         mock_gnews = mock_gnews_cls.return_value
         mock_gnews.get_news.return_value = [
-            {"title": "gnews Article", "url": "https://c.com", "description": "Extra news", "published date": "Mon, 15 Jan 2026 10:00:00 GMT"},
+            {"title": "gnews Article", "url": "https://c.com", "description": "Extra news", "published date": _rfc822(1)},
         ]
 
         mock_vader_cls = mocker.patch("vaderSentiment.vaderSentiment.SentimentIntensityAnalyzer")
@@ -110,9 +121,7 @@ class TestFinnhubNewsAdapter:
         mock_client.company_news.side_effect = ConnectionError("API down")
 
         mock_feedparser = mocker.patch("feedparser.parse")
-        mock_feedparser.return_value = SimpleNamespace(
-            entries=[{"title": "RSS fallback article", "link": "https://rss.com", "summary": "backup", "published": "Mon, 15 Jan 2026 10:00:00 GMT"}]
-        )
+        mock_feedparser.return_value = SimpleNamespace(entries=[{"title": "RSS fallback article", "link": "https://rss.com", "summary": "backup", "published": _rfc822(1)}])
 
         mock_vader_cls = mocker.patch("vaderSentiment.vaderSentiment.SentimentIntensityAnalyzer")
         mock_vader_cls.return_value.polarity_scores.return_value = {"compound": 0.0, "pos": 0.0, "neg": 0.0, "neu": 1.0}
@@ -144,9 +153,7 @@ class TestFinnhubNewsAdapter:
         adapter.gnews_key = None
 
         mock_feedparser = mocker.patch("feedparser.parse")
-        mock_feedparser.return_value = SimpleNamespace(
-            entries=[{"title": "RSS article", "link": "https://test.com", "summary": "News", "published": "Mon, 15 Jan 2026 10:00:00 GMT"}]
-        )
+        mock_feedparser.return_value = SimpleNamespace(entries=[{"title": "RSS article", "link": "https://test.com", "summary": "News", "published": _rfc822(1)}])
         mock_vader_cls = mocker.patch("vaderSentiment.vaderSentiment.SentimentIntensityAnalyzer")
         mock_vader_cls.return_value.polarity_scores.return_value = {"compound": 0.0, "pos": 0.0, "neg": 0.0, "neu": 1.0}
 
@@ -154,3 +161,68 @@ class TestFinnhubNewsAdapter:
         for article in result.articles:
             assert article.source_reliability > 0
             assert article.source_reliability <= 1.0
+
+
+class TestNewsFreshness:
+    """Only articles dated within the window count; an undated article is not fresh."""
+
+    @pytest.fixture
+    def adapter(self, mocker):
+        adapter = FinnhubNewsAdapter()
+        adapter.finnhub_key = None
+        adapter.gnews_key = None
+        mocker.patch("feedparser.parse", return_value=SimpleNamespace(entries=[]))
+        return adapter
+
+    def _rss(self, mocker, *entries):
+        mocker.patch(
+            "feedparser.parse",
+            return_value=SimpleNamespace(entries=[{"title": title, "link": "https://x.com", "summary": "", "published": published} for title, published in entries]),
+        )
+
+    def test_rss_drops_old_and_undated_articles(self, mocker, adapter):
+        self._rss(mocker, ("Fresh dividend announced", _rfc822(2)), ("Ancient merger rumour", _rfc822(22)), ("Undated opinion", ""), ("Garbled timestamp", "yesterday"))
+
+        result = adapter.get_news_sentiment("SPY")
+
+        assert [a.title for a in result.articles] == ["Fresh dividend announced"]
+        assert result.article_count == 1
+
+    def test_rss_looks_past_ten_old_entries_for_a_fresh_one(self, mocker, adapter):
+        self._rss(mocker, *[(f"Old{i} story{i}", _rfc822(30)) for i in range(10)], ("Fresh dividend announced", _rfc822(1)))
+
+        assert [a.title for a in adapter.get_news_sentiment("AAPL").articles] == ["Fresh dividend announced"]
+
+    def test_finnhub_drops_undated_articles(self, mocker, adapter):
+        adapter.finnhub_key = "test"
+        mocker.patch("finnhub.Client").return_value.company_news.return_value = [
+            {"headline": "Dated", "url": "https://a.com", "summary": "", "datetime": _days_ago(1).timestamp()},
+            {"headline": "Undated", "url": "https://b.com", "summary": "", "datetime": 0},
+        ]
+
+        assert [a.title for a in adapter.get_news_sentiment("AAPL").articles] == ["Dated"]
+
+    def test_gnews_drops_undated_and_old_articles(self, mocker, adapter):
+        adapter.gnews_key = "test"
+        mocker.patch("gnews.GNews").return_value.get_news.return_value = [
+            {"title": "Fresh", "url": "https://a.com", "description": "", "published date": _rfc822(1)},
+            {"title": "Undated", "url": "https://b.com", "description": "", "published date": ""},
+            {"title": "Old", "url": "https://c.com", "description": "", "published date": _rfc822(9)},
+        ]
+
+        assert [a.title for a in adapter.get_news_sentiment("AAPL").articles] == ["Fresh"]
+
+    def test_old_articles_do_not_stop_the_waterfall(self, mocker, adapter):
+        """Five stale articles are not enough news: the next source is still asked."""
+        adapter.gnews_key = "test"
+        mocker.patch("gnews.GNews").return_value.get_news.return_value = [
+            {"title": f"Old{i} story{i}", "url": "https://c.com", "description": "", "published date": _rfc822(20)} for i in range(5)
+        ]
+        self._rss(mocker, ("Fresh dividend announced", _rfc822(1)))
+
+        assert adapter.get_news_sentiment("AAPL").source_breakdown == {"rss": 1}
+
+    def test_long_isin_ticker_keeps_its_news(self, mocker, adapter):
+        self._rss(mocker, ("Fresh dividend announced", _rfc822(1)))
+
+        assert adapter.get_news_sentiment("IE00B4L5Y983.SG").article_count == 1
