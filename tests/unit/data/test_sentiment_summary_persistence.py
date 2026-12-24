@@ -6,12 +6,14 @@ and that FinwizState.macro_snapshot is set during analysis.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 
 from finwiz.analysis._helpers import _build_sentiment_summary
 from finwiz.flow_state_models import FinwizState
+from finwiz.schemas.sentiment import NewsArticle, NewsSentimentResult
 
 
 class TestBuildSentimentSummary:
@@ -49,6 +51,16 @@ class TestBuildSentimentSummary:
         assert result["neutral_count"] == 2
         assert result["confidence"] == pytest.approx(0.8)  # min(1.0, 8/10)
         assert len(result["top_headlines"]) == 5  # Limited to 5
+
+    def test_headlines_keep_their_publication_date(self):
+        """The date survives both shapes the news arrives in: model object and plain dict."""
+        article = NewsArticle(title="T", url="https://x.com", source="rss", published_at=datetime(2026, 12, 22, 9, tzinfo=UTC), ticker="AAPL")
+        news = NewsSentimentResult(ticker="AAPL", articles=[article], article_count=1)
+
+        for shape in (news, news.model_dump(), news.model_dump(mode="json")):
+            summary = _build_sentiment_summary({"news_sentiment": shape})
+            assert summary is not None
+            assert summary["top_headlines"][0]["published"] == "22.12.2026"
 
     def test_sentiment_summary_none_when_no_news(self):
         """When news_sentiment is None, sentiment_summary is None."""

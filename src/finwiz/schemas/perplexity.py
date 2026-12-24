@@ -68,7 +68,7 @@ class SonarSearchResult(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, validate_assignment=True)
 
     query: str = Field(..., min_length=1, max_length=500, description="Original search query")
-    ticker: str = Field(..., pattern=r"^[A-Z0-9.-]{1,10}$", description="Asset ticker symbol")
+    ticker: str = Field(..., pattern=r"^[A-Z0-9.-]{1,15}$", description="Asset ticker symbol")
     asset_type: Literal["stock", "etf", "crypto"] = Field(..., description="Asset type")
     analysis_type: Literal["sentiment", "technical", "fundamental", "general"] = Field("general", description="Type of analysis performed")
     results: list[SonarArticle] = Field(default_factory=list, description="Search results")
@@ -92,7 +92,7 @@ class PerplexitySearchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     query: str = Field(..., min_length=1, max_length=500, description="Search query")
-    ticker: str = Field(..., pattern=r"^[A-Z0-9.-]{1,10}$", description="Asset ticker symbol")
+    ticker: str = Field(..., pattern=r"^[A-Z0-9.-]{1,15}$", description="Asset ticker symbol")
     asset_type: Literal["stock", "etf", "crypto"] = Field(..., description="Asset type")
     analysis_type: Literal["sentiment", "technical", "fundamental", "general"] = Field("general", description="Type of analysis to perform")
     max_results: int = Field(10, ge=1, le=50, description="Maximum results to return")

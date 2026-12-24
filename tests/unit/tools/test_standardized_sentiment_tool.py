@@ -5,12 +5,13 @@ Tests the standardized sentiment analysis capabilities including weighted scorin
 trending topics extraction, and consistent methodology across asset classes.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from crewai_custom_tools.core.results import err, ok
 from pytest import approx
 
+from finwiz.schemas.perplexity import SonarArticle, SonarSearchResult
 from finwiz.tools.standardized_sentiment_tool import (
     StandardizedSentimentAnalysisTool,
     StandardizedSentimentInput,
@@ -368,15 +369,16 @@ class TestYahooFinanceNewsBranch:
         return StandardizedSentimentAnalysisTool()
 
     def test_should_map_yahoo_finance_news_items_to_articles(self, mocker, tool):
-        """A successful Yahoo Finance envelope surfaces one mapped article."""
+        """A successful Yahoo Finance envelope surfaces one mapped article, with Yahoo's own date."""
         # Arrange
+        published = datetime.now(tz=UTC).replace(microsecond=0) - timedelta(days=3)
         mocker.patch("finwiz.config.features.flags.FeatureFlags.is_enabled", return_value=False)
         mocker.patch(
             "crewai_custom_tools.tools.finance.yfinance_news.YahooFinanceNewsTool._run",
             return_value=ok(
                 {
                     "ticker": "AAPL",
-                    "news": [{"title": "T1", "publisher": "P", "link": "http://x", "published_date": "2026-07-14"}],
+                    "news": [{"title": "T1", "publisher": "P", "link": "http://x", "published_date": published.strftime("%Y-%m-%dT%H:%M:%SZ")}],
                 }
             ),
         )
@@ -389,6 +391,23 @@ class TestYahooFinanceNewsBranch:
         assert articles[0]["headline"] == "T1"
         assert articles[0]["url"] == "http://x"
         assert articles[0]["source"] == "Yahoo Finance"
+        assert articles[0]["date"] == published
+
+    def test_should_drop_old_and_undated_yahoo_items(self, mocker, tool):
+        """Neither an item older than days_back nor one without a readable date is recent news."""
+        mocker.patch("finwiz.config.features.flags.FeatureFlags.is_enabled", return_value=False)
+        old = (datetime.now(tz=UTC) - timedelta(days=45)).isoformat()
+        mocker.patch(
+            "crewai_custom_tools.tools.finance.yfinance_news.YahooFinanceNewsTool._run",
+            return_value=ok(
+                {
+                    "ticker": "AAPL",
+                    "news": [{"title": "Old", "link": "http://x", "published_date": old}, {"title": "Undated", "link": "http://y", "published_date": "Unknown date"}],
+                }
+            ),
+        )
+
+        assert tool._get_financial_news(symbol="AAPL", max_count=10, days_back=30) == []
 
     def test_should_return_no_articles_when_yahoo_returns_error_envelope(self, mocker, tool):
         """An error envelope from the Yahoo Finance tool yields no articles and raises nothing."""
@@ -490,3 +509,20 @@ class TestOneNewsSearchPerHolding:
 
         assert [a["headline"] for a in articles] == ["H"]
         perplexity.search_financial_news.assert_not_called()
+
+    @pytest.mark.parametrize("source", ["_get_financial_news", "_get_crypto_news"])
+    def test_web_articles_carry_no_invented_date(self, mocker, perplexity, source):
+        """Web research rarely gives a date: it stays unknown, and a known old article is dropped."""
+        recent = datetime.now(tz=UTC) - timedelta(days=2)
+        found = [
+            SonarArticle(title="Undated", url="https://example.com/a"),
+            SonarArticle(title="Recent", url="https://example.com/b", published_date=recent.isoformat()),
+            SonarArticle(title="Old", url="https://example.com/c", published_date=(recent - timedelta(days=60)).isoformat()),
+        ]
+        perplexity.search_sentiment_news = mocker.AsyncMock(return_value=SonarSearchResult(query="q", ticker="AAPL", asset_type="stock", results=found, success=True))
+        tool = StandardizedSentimentAnalysisTool()
+        tool.url_validator = mocker.Mock(is_valid_url=mocker.Mock(return_value=True))
+
+        articles = getattr(tool, source)("AAPL", 10, 30)
+
+        assert [(a["headline"], a["date"]) for a in articles] == [("Undated", None), ("Recent", recent)]

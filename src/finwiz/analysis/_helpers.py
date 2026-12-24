@@ -30,6 +30,14 @@ ASSET_FOCUS: dict[str, str] = {
 }
 
 
+def _format_published(value: datetime | str | None) -> str:
+    """Publication date as shown in the report (``22.12.2026``); empty when the article has none."""
+    if not value:
+        return ""
+    published = datetime.fromisoformat(value) if isinstance(value, str) else value
+    return f"{published:%d.%m.%Y}"
+
+
 def _build_sentiment_summary(raw_data: dict[str, Any]) -> dict[str, Any] | None:
     """Build sentiment summary dict from raw_data for enriched JSON persistence.
 
@@ -76,6 +84,7 @@ def _build_sentiment_summary(raw_data: dict[str, Any]) -> dict[str, Any] | None:
                         "title": article.get("title", ""),
                         "source": article.get("source", ""),
                         "sentiment_label": article.get("sentiment_label", "neutral"),
+                        "published": _format_published(article.get("published_at")),
                     }
                 )
             else:
@@ -84,6 +93,7 @@ def _build_sentiment_summary(raw_data: dict[str, Any]) -> dict[str, Any] | None:
                         "title": getattr(article, "title", ""),
                         "source": getattr(article, "source", ""),
                         "sentiment_label": getattr(article, "sentiment_label", "neutral") or "neutral",
+                        "published": _format_published(getattr(article, "published_at", None)),
                     }
                 )
 

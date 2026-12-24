@@ -33,7 +33,7 @@ def _headlines_cell(top_headlines: Any) -> str:
     items: list[str] = []
     for hl in top_headlines[:3]:
         title = escape(str(hl.get("title", "")))
-        source = escape(str(hl.get("source", "")))
+        source = escape(", ".join(filter(None, (str(hl.get("source", "")), hl.get("published")))))
         hl_label = escape(str(hl.get("sentiment_label", "")))
         items.append(f'<li><small>{title} <em>({source})</em> <span class="badge badge-hold">{hl_label}</span></small></li>')
     return f"<td><details><summary>Titres Recents ({len(items)})</summary><ul>{''.join(items)}</ul></details></td>"
@@ -81,7 +81,7 @@ def generate_sentiment_section(holdings_sentiment: dict[str, dict] | None) -> st
     Args:
         holdings_sentiment: Dict mapping ticker -> sentiment data with keys:
             score, confidence, article_count, bullish_count, bearish_count,
-            neutral_count, top_headlines (list of dicts with title, source, sentiment_label).
+            neutral_count, top_headlines (list of dicts with title, source, sentiment_label, published).
 
     Returns:
         HTML string for the sentiment section, or "" if no data.

@@ -296,3 +296,19 @@ class TestDeepAnalysisSentimentRendering:
         assert "Score de Sentiment" in html
         assert "Confiance" in html
         assert "Articles Analyses" in html
+
+
+def test_both_holding_pages_date_their_headlines() -> None:
+    """A dated headline shows its date; one from an older saved run, without a date, still renders."""
+    headlines = [
+        {"title": "Dated", "source": "rss", "sentiment_label": "neutral", "published": "22.12.2026"},
+        {"title": "Legacy", "source": "gnews", "sentiment_label": "neutral"},
+    ]
+    data = {**SAMPLE_SENTIMENT_DATA, "top_headlines": headlines}
+    pages = (
+        EnrichedAnalysisReportGenerator().generate_report(_make_enriched_data(data)),
+        DeepAnalysisReportGenerator().generate_report(_make_deep_analysis_data(data)),
+    )
+    for html in pages:
+        assert "(rss, 22.12.2026)" in html
+        assert "(gnews)" in html
