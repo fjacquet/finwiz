@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-24
+
 ### Added
 
 - `POSITIONS_URL` and `POSITIONS_TOKEN`: FinWiz can read its holdings from an n8n Data Table, the one that also feeds the daily portfolio podcast, instead of three CSV files edited by hand. See the operations guide.
