@@ -114,6 +114,8 @@ Testing conventions and gotchas live in `tests/CLAUDE.md`.
 ```bash
 OPENROUTER_API_KEY=...          # Required: every LLM call
 # Optional: PERPLEXITY_API_KEY (research fallback), SERPER_API_KEY, ALPHA_VANTAGE_API_KEY, etc.
+# POSITIONS_URL + POSITIONS_TOKEN: holdings come from an n8n table; kickoff overwrites
+#   data/*.csv from it (orchestrators/positions_sync.py). Skipped if a PORTFOLIO_*_CSV is set.
 # Research providers, research cache and FF_PERPLEXITY_RESEARCH: see src/finwiz/analysis/CLAUDE.md
 # Feature flags are all FF_-prefixed, e.g. FF_PERPLEXITY_RESEARCH
 #   (full registry: config/features/definitions.py)

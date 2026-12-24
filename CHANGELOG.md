@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `POSITIONS_URL` and `POSITIONS_TOKEN`: FinWiz can read its holdings from an n8n Data Table, the one that also feeds the daily portfolio podcast, instead of three CSV files edited by hand. See the operations guide.
+
 ### Fixed
 
 - A connection that goes silent (Google News, Yahoo RSS, FRED, Fear & Greed) is given up after 15 seconds or less per attempt. These calls had no limit, so a Mac that slept for three minutes left two holdings blocked for 15 minutes and then ungraded.

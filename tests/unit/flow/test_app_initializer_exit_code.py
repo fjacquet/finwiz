@@ -13,6 +13,7 @@ import pytest
 
 from finwiz.core import app_initializer
 from finwiz.flows.orchestrator import FinwizFlow
+from finwiz.orchestrators.portfolio_holdings_processor import PortfolioInputError
 
 
 def _gate_flow(verdict: str | None) -> type[FinwizFlow]:
@@ -30,6 +31,7 @@ def _gate_flow(verdict: str | None) -> type[FinwizFlow]:
 def quiet_startup(mocker):
     mocker.patch.object(app_initializer, "initialize_configuration")
     mocker.patch.object(app_initializer, "initialize_environment")
+    mocker.patch.object(app_initializer, "sync_positions")
     mocker.patch.object(app_initializer.logging, "shutdown")
     return mocker.patch.object(app_initializer.os, "_exit")
 
@@ -62,6 +64,15 @@ class TestAnUnjudgedRunIsExitTwo:
 
         app_initializer.kickoff()
 
+        quiet_startup.assert_called_once_with(2)
+
+    def test_an_unusable_positions_table_stops_before_the_flow(self, mocker, quiet_startup) -> None:
+        mocker.patch.object(app_initializer, "sync_positions", side_effect=PortfolioInputError("Positions table is empty"))
+        flow = mocker.patch.object(app_initializer, "FinwizFlow")
+
+        app_initializer.kickoff()
+
+        flow.assert_not_called()
         quiet_startup.assert_called_once_with(2)
 
     def test_the_crash_keeps_its_traceback(self, mocker, quiet_startup, caplog) -> None:

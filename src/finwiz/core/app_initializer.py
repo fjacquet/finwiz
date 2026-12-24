@@ -17,6 +17,7 @@ from finwiz.cli.argument_parser import (
 )
 from finwiz.flow_state import FinwizState
 from finwiz.flows.orchestrator import FinwizFlow
+from finwiz.orchestrators.positions_sync import sync_positions
 from finwiz.schemas.run_summary import Verdict
 from finwiz.tools.logger import get_logger, setup_logging
 
@@ -48,6 +49,8 @@ def kickoff() -> None:
 
         # Step 3: Initialize environment
         initialize_environment()
+
+        sync_positions()
 
         # Step 4: Create and start the flow
         logger.info("Creating FinWiz flow")

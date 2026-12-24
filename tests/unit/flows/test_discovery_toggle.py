@@ -42,6 +42,7 @@ class TestAppInitializerDoesNotForwardKillSwitch:
         """The kill switch was removed, so flow.kickoff() takes no inputs."""
         mocker.patch("finwiz.core.app_initializer.initialize_configuration")
         mocker.patch("finwiz.core.app_initializer.initialize_environment")
+        mocker.patch("finwiz.core.app_initializer.sync_positions")
         mocker.patch("finwiz.core.app_initializer.logging.shutdown")
         mocker.patch("finwiz.core.app_initializer.os._exit")
         flow_cls_mock = mocker.patch("finwiz.core.app_initializer.FinwizFlow")

@@ -1,6 +1,6 @@
 # Portfolio news podcast and shared positions table: design
 
-Date: 2026-12-24. Status: awaiting approval.
+Date: 2026-12-24. Status: approved 2026-12-24.
 
 ## Intent
 
@@ -43,19 +43,20 @@ quantities go to a third party) and Google Sheets (private access is heavier to 
 ## Part 1: the positions table
 
 Table `positions`, columns `name`, `ticker`, `type` (`stock`, `etf`, `crypto`),
-`currency`, `active`, `quantity`, `theme`.
+`currency`, `active`, `quantity`, `search`.
 
 - `quantity` is text. Blank means watched, not owned, as in today's CSV files.
-- `theme` is for ETFs: the index or sector to follow, such as `semiconductors`.
-- The first import is a CSV file generated from the three current files. Themes are
-  proposed from the fund names and corrected by the investor. The file stays local.
+- `search` is the news query. Stocks: an unambiguous name (`Shell plc`, not `shell`). ETFs: the
+  index or sector to follow (`semiconductor stocks`). ETFs may share one.
+- The first import is a CSV file generated from the three current files. Searches are
+  proposed from the names and corrected by the investor. The file stays local.
 
 ## Part 2: the podcast workflow
 
 1. **Trigger** at 06:45, after `daily-news` (06:15).
-2. **Positions.** Keep active rows with a quantity, then drop the quantity column.
+2. **Positions.** Keep active rows with a quantity above zero, then drop the quantity column.
 3. **Collect** the last 36 hours, without a model. Stocks: Yahoo Finance RSS by ticker
-   and Google News RSS by company name. ETFs: Google News RSS once per distinct theme.
+   and Google News RSS by search. ETFs: Google News RSS once per distinct search.
    A failing feed is recorded and does not stop the others.
 4. **Prepare.** Remove duplicates, number each article, load 7 days of history.
 5. **Write**, in one model call with a JSON schema and no agent. Each item has a title,
@@ -105,8 +106,8 @@ reply is refused before any email is sent.
   Everything downstream is unchanged.
 - The sync is skipped when any `PORTFOLIO_*_CSV` variable is set, so cheap test runs
   never overwrite the real files.
-- n8n unreachable: keep the current files and log a warning with their date.
-- Table empty, or a row with an unknown type or no ticker: write nothing and stop the
+- n8n unreachable (network error or 5xx): keep the current files and log a warning with their date.
+- Request refused (4xx, such as a wrong token), table empty, or a row with an unknown type or no ticker: write nothing and stop the
   run, naming the row. Quantity checks stay in the existing loader.
 - The previous three files are kept as `.bak` before being replaced.
 
@@ -122,7 +123,7 @@ whose `digest_date` is more than 30 days old. A CSV copy and a dry run come firs
 - Round trip: the exported table gives the same holdings as the current CSV files.
 - Podcast: one manual run to the investor only, before the schedule is enabled.
 - Coverage: count the articles per owned position on that run, and adjust the feeds
-  or themes of positions that have none.
+  or searches of positions that have none.
 
 ## Delivery
 
