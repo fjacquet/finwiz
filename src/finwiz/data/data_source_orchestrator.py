@@ -16,7 +16,7 @@ from finwiz.data.adapters.base_adapter import (
 )
 from finwiz.data.adapters.eod_adapter import EODAdapter
 from finwiz.data.adapters.tiingo_adapter import TiingoAdapter
-from finwiz.data.adapters.yfinance_adapter import YFinanceAdapter
+from finwiz.data.adapters.yfinance_adapter import YFinanceAdapter, YFinanceStatementsAdapter
 from finwiz.tools.logger import get_logger
 
 
@@ -90,6 +90,7 @@ class DataSourceOrchestrator:
     1. YFinance (primary, fast, free)
     2. Alpha Vantage (fallback, good fundamentals)
     3. Tiingo/EOD (international stocks)
+    4. Ratios computed from Yahoo's annual accounts
 
     A field no source provides stays None (ADR-014). It is never filled with a
     sector average: downstream, an average is indistinguishable from a measurement.
@@ -126,6 +127,7 @@ class DataSourceOrchestrator:
             AlphaVantageAdapter(timeout_seconds=per_source_timeout),
             TiingoAdapter(timeout_seconds=per_source_timeout),
             EODAdapter(timeout_seconds=per_source_timeout),
+            YFinanceStatementsAdapter(timeout_seconds=per_source_timeout),
         ]
 
     async def get_fundamental_data(

@@ -14,7 +14,7 @@ from .fear_greed_adapter import FearGreedAdapter
 from .finnhub_news_adapter import FinnhubNewsAdapter
 from .fred_adapter import FREDAdapter
 from .tiingo_adapter import TiingoAdapter
-from .yfinance_adapter import YFinanceAdapter
+from .yfinance_adapter import YFinanceAdapter, YFinanceStatementsAdapter
 
 __all__ = [
     "AlphaVantageAdapter",
@@ -30,4 +30,5 @@ __all__ = [
     "TiingoAdapter",
     "TimeoutError",
     "YFinanceAdapter",
+    "YFinanceStatementsAdapter",
 ]

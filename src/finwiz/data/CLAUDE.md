@@ -40,6 +40,9 @@ one thread per holding. See ADR-014.
 
 4. EOD Historical Data (API KEY required)
    └── Global exchanges, splits, dividends
+
+5. Yahoo Finance annual accounts (FREE, LAST)
+   └── Ratios computed from the latest accounts, for a company no source has a ratio for
 ```
 
 ## Notes
@@ -82,6 +85,9 @@ one fills only the fields still missing. An implausible value is discarded field
 by field (`FundamentalData.discard_implausible()`); the rest of the record is kept.
 The Yahoo backup in `DeepAnalysisDataCollector._collect_stock_data()`, used when the
 orchestrator itself raises, applies the same check.
+
+`YFinanceStatementsAdapter` divides published figures; it does not estimate. It refuses accounts older than
+18 months and gives no equity ratio when equity is negative. Its lineage name is `YFinance annual accounts`.
 
 A field no source provides stays `None`. It is never replaced by a sector
 average: once it is a number, an average cannot be told apart from a
