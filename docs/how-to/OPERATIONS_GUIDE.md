@@ -81,7 +81,33 @@ RISK_ASSESSMENT_USE_MINI=true    # Use gpt-4o-mini for risk assessment (faster, 
 # Portfolio Configuration
 PORTFOLIO_ETF_CSV=data/etf.csv
 PORTFOLIO_STOCK_CSV=data/stock.csv
+
+# Positions table shared with n8n (optional, replaces the three CSV files)
+POSITIONS_URL=https://your-n8n/webhook/positions
+POSITIONS_TOKEN=...
 ```
+
+### Shared positions table
+
+With `POSITIONS_URL` set, `uv run kickoff` first reads the n8n Data Table `positions`
+and rewrites `data/stock.csv`, `data/etf.csv` and `data/crypto.csv`. Edit the table, not
+the files: the next run replaces them. The previous version of a changed file is kept
+as `.csv.bak`.
+
+| Column | Content |
+| --- | --- |
+| `name`, `ticker`, `currency` | as in the CSV files |
+| `type` | `stock`, `etf` or `crypto` |
+| `active` | off to ignore the row |
+| `quantity` | blank for a watched value |
+| `search` | the news query of the daily podcast; FinWiz ignores it |
+
+- The webhook returns every row as a JSON list and checks the `X-API-Key` header.
+- n8n unreachable: the run continues on the local files and logs their dates.
+- Request refused, empty table, missing ticker or unknown type: nothing is written and
+  the run stops with exit code 2.
+- The table is not read when a `PORTFOLIO_*_CSV` variable is set. Remove those lines
+  from `.env` to use it.
 
 ### Deployment Environments
 
