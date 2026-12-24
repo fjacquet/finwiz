@@ -1,7 +1,7 @@
 """Async wrapper for YFinance adapter."""
 
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 try:
@@ -135,3 +135,63 @@ class YFinanceAdapter(BaseDataAdapter):
         except (ValueError, TypeError):
             warnings.append(f"{field_name} invalid format")
             return None
+
+
+# Annual accounts come out a few months after year end, so a healthy company's latest can be over a year old.
+_MAX_ACCOUNTS_AGE = timedelta(days=550)
+
+
+class YFinanceStatementsAdapter(YFinanceAdapter):
+    """Ratios computed from the annual accounts, for companies Yahoo gives no ready-made ratio for.
+
+    Some large European companies have five years of accounts there and not one ratio.
+    Asked last, because a trailing twelve-month ratio from any source is more recent.
+    """
+
+    @property
+    def source_name(self) -> str:
+        """Return the name of this data source."""
+        return "yfinance_statements"
+
+    def _fetch_yfinance_data(self, ticker: str) -> dict:
+        """Fetch the latest annual figures, and the previous year's revenue (blocking call)."""
+        stock = yf.Ticker(ticker)
+        income, balance = stock.income_stmt, stock.balance_sheet
+        for statement in (income, balance):
+            if statement.empty or datetime.now() - statement.columns[0] > _MAX_ACCOUNTS_AGE:
+                raise DataAcquisitionError(f"No recent annual accounts for {ticker}")
+
+        def figure(statement: Any, line: str, year: int = 0) -> float | None:
+            if line not in statement.index or year >= statement.shape[1]:
+                return None
+            value = float(statement.loc[line].iloc[year])
+            return None if value != value else value  # NaN is the only value unequal to itself
+
+        return {
+            "net_income": figure(income, "Net Income"),
+            "revenue": figure(income, "Total Revenue"),
+            "previous_revenue": figure(income, "Total Revenue", 1),
+            "equity": figure(balance, "Stockholders Equity"),
+            "debt": figure(balance, "Total Debt"),
+        }
+
+    def _parse_yfinance_data(self, ticker: str, data: dict) -> FundamentalData:
+        """Compute the four ratios; one whose figures are missing stays None."""
+
+        def ratio(numerator: str, denominator: str) -> float | None:
+            # A negative base flips the sign: a loss over negative equity would read as a good return.
+            top, bottom = data[numerator], data[denominator]
+            return top / bottom if top is not None and bottom is not None and bottom > 0 else None
+
+        growth = ratio("revenue", "previous_revenue")
+        return FundamentalData(
+            ticker=ticker,
+            source="YFinance annual accounts",
+            timestamp=datetime.now(),
+            confidence=1.0,
+            return_on_equity=ratio("net_income", "equity"),
+            debt_to_equity=ratio("debt", "equity"),
+            revenue_growth=growth - 1 if growth is not None else None,
+            profit_margin=ratio("net_income", "revenue"),
+            raw_data=data,
+        )
