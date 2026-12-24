@@ -82,20 +82,25 @@ Prices per million tokens, read from OpenRouter on 2026-12-24.
 | Role | Model | Input | Output |
 | --- | --- | --- | --- |
 | Digest and script | `google/gemini-3.8-flash` | $0.83 | $4.13 |
-| Fallback | `mistralai/mistral-5-flash` | $0.08 | $0.24 |
+| Fallback | `anthropic/claude-haiku-5.5` | $0.10 | $0.50 |
+| Challenger for the digest | `mistralai/mistral-5-flash` | $0.08 | $0.24 |
 | Challenger for the digest | `anthropic/claude-sonnet-5.6` | $2.00 | $10.00 |
 | Challenger for the digest | `google/gemini-4-neon` | $3.00 | $15.00 |
 
 Gemini already writes the `daily-news` script and is the FinWiz research default.
-Before the first real edition, the four models write a digest from the same articles.
+Before the first real edition, Gemini 3.8 Flash and the three challengers write a digest from the same articles.
 The investor picks; Gemini stays unless another is clearly better. The voice model is
 unchanged and is called through Google, not OpenRouter.
+
+The default and the fallback follow the investor's own n8n policy for long texts,
+with a 32,000-token output limit and low reasoning effort for the script. An empty
+or truncated reply is refused before any email is sent.
 
 ## Part 3: FinWiz reads the table
 
 - A second small n8n workflow returns the table as JSON from a webhook protected by a
-  header token. The response includes quantities, so it is served over HTTPS or on the
-  local network only.
+  header token. The response includes quantities, so it is served over HTTPS only.
+  The public API is not used: its key is refused on Data Tables.
 - At the start of `kickoff`, when `POSITIONS_URL` is set, FinWiz reads it with
   `POSITIONS_TOKEN` and rewrites `data/stock.csv`, `data/etf.csv` and `data/crypto.csv`.
   Everything downstream is unchanged.
@@ -123,8 +128,10 @@ whose `digest_date` is more than 30 days old. A CSV copy and a dry run come firs
 ## Delivery
 
 Order: table, podcast, `daily-news` purge, FinWiz sync. The podcast does not depend on
-the sync. Workflows are delivered as importable JSON without credentials, email
-addresses or positions; the investor imports them and selects the credentials.
+the sync. The workflows are built and validated against the live n8n instance through
+its MCP server, following the investor's `n8n-expert` skill, then published. Importable
+JSON is the fallback. Nothing committed here contains credentials, email addresses,
+instance addresses or positions.
 
 ## Left to the builder
 
@@ -132,5 +139,7 @@ Node layout, prompt wording, the duplicate threshold and the HTML style.
 
 ## To confirm while building
 
-- The installed n8n version supports the Data Table operations used here.
-- The machine that runs FinWiz can reach n8n.
+- The Data Table delete and dry-run options on the live instance.
+- The webhook's header-token check, tested with a missing and a wrong token.
+- Node versions, since the instance follows a rolling pre-release channel and n8n v3
+  is near. No unverified community node is used, because v3 disables them by default.
