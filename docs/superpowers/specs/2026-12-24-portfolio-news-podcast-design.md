@@ -81,20 +81,19 @@ Prices per million tokens, read from OpenRouter on 2026-12-24.
 
 | Role | Model | Input | Output |
 | --- | --- | --- | --- |
-| Digest and script | `google/gemini-3.8-flash` | $0.83 | $4.13 |
-| Fallback | `anthropic/claude-haiku-5.5` | $0.10 | $0.50 |
-| Challenger for the digest | `mistralai/mistral-5-flash` | $0.08 | $0.24 |
-| Challenger for the digest | `anthropic/claude-sonnet-5.6` | $2.00 | $10.00 |
-| Challenger for the digest | `google/gemini-4-neon` | $3.00 | $15.00 |
+| Digest | `mistralai/mistral-5-flash` | $0.08 | $0.24 |
+| Digest fallback | `google/gemini-3.8-flash` | $0.83 | $4.13 |
+| Podcast script | `google/gemini-3.8-flash` | $0.83 | $4.13 |
 
-Gemini already writes the `daily-news` script and is the FinWiz research default.
-Before the first real edition, Gemini 3.8 Flash and the three challengers write a digest from the same articles.
-The investor picks; Gemini stays unless another is clearly better. The voice model is
-unchanged and is called through Google, not OpenRouter.
+This is the current `daily-news` setup. The investor compared both models on it on
+2026-12-18: same tool calls, no invented links, about 11 times cheaper with Mistral.
+Explaining financial news is a different task, so the first manual run writes the
+digest with both models from the same articles, and the investor picks. Other models
+are tried only if neither is good enough. The voice model is unchanged and is called
+through Google, not OpenRouter.
 
-The default and the fallback follow the investor's own n8n policy for long texts,
-with a 32,000-token output limit and low reasoning effort for the script. An empty
-or truncated reply is refused before any email is sent.
+Output limit 32,000 tokens; low reasoning effort for the script. An empty or truncated
+reply is refused before any email is sent.
 
 ## Part 3: FinWiz reads the table
 
@@ -139,7 +138,6 @@ Node layout, prompt wording, the duplicate threshold and the HTML style.
 
 ## To confirm while building
 
-- The Data Table delete and dry-run options on the live instance.
 - The webhook's header-token check, tested with a missing and a wrong token.
 - Node versions, since the instance follows a rolling pre-release channel and n8n v3
   is near. No unverified community node is used, because v3 disables them by default.
