@@ -32,7 +32,7 @@ dependencies = [
     "pyyaml>=6.0.3",
     "requests>=2.32.5",
     # Installed without its [crewai] extra (ADR-017).
-    "crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@v0.33.0",
+    "crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@v0.33.2",
 ]
 
 [project.scripts]
@@ -385,7 +385,7 @@ dev = [
     "mypy>=2.4.0",
     "bandit>=1.9.4",
     "cyclonedx-bom>=8.0.1",
-    "pip-audit>=2.9.0",
+    "pip-audit>=2.10.1",
     "pytest-asyncio>=1.5.0",
     "pytest-mock>=3.17.0",
     "pytest-timeout>=2.4.0",
@@ -428,32 +428,4 @@ required-version = ">=0.14.0"
 # certifi/filelock/setuptools/uv/virtualenv are transitive but exempted so
 # their security patches (Dependabot, Oct 2026) are not held back a week.
 exclude-newer = "P7D"
-exclude-newer-package = { types-pyyaml = "P0D", mkdocs-material = "P0D", ruff = "P0D", hypothesis = "P0D", python-dotenv = "P0D", yfinance = "P0D", ta-lib = "P0D", backtrader = "P0D", quantlib = "P0D", numpy = "P0D", scipy = "P0D", pandas = "P0D", beautifulsoup4 = "P0D", nest-asyncio = "P0D", empyrical-reloaded = "P0D", finnhub-python = "P0D", fredapi = "P0D", vaderSentiment = "P0D", feedparser = "P0D", gnews = "P0D", fear-and-greed = "P0D", aiohttp = "P0D", httpx = "P0D", jinja2 = "P0D", python-dateutil = "P0D", tenacity = "P0D", gitpython = "P0D", certifi = "P0D", filelock = "P0D", setuptools = "P0D", uv = "P0D", virtualenv = "P0D", cyclonedx-bom = "P0D" }
-
-# Security floors for transitive dependencies (Dependabot). These packages are
-# pulled in indirectly; constraint-dependencies
-# raise their minimum resolved version without adding them as direct deps.
-constraint-dependencies = [
-    # GitPython 6 GHSA advisories (unguarded option forwarding / injection
-    # enabling RCE and arbitrary file read/write), fixed in 3.1.58. Pulled in
-    # transitively via mkdocs-git-revision-date-localized-plugin.
-    "gitpython>=3.1.58",
-]
-
-# Dependency overrides: unlike constraint-dependencies (which intersects with
-# existing requirements), these REPLACE a package's requirement wherever it
-# appears in the graph. Needed when a transitive requirement's own upper bound
-# blocks a security fix rather than merely allowing an old floor.
-# - cyclonedx-python-lib: pip-audit 2.9.0 pins "cyclonedx-python-lib>=5,<10",
-#   which caps cyclonedx-python-lib at 9.1.0. That version's "validation"
-#   extra requires "lxml<6", blocking the fix for GHSA-vfmq-68hx-4jfw
-#   (CVE-2026-41066, lxml XXE via iterparse()/ETCompatXMLParser()). Overriding
-#   lets the resolver pick cyclonedx-python-lib>=11 (still satisfies
-#   cyclonedx-bom's >=8,<12 and pip-audit's own >=5 floor), which allows
-#   lxml<7 and unblocks the lxml 6.1.0+ security fix.
-override-dependencies = [
-    "cyclonedx-python-lib[validation]>=11,<12",
-    "filelock>=4.2.1,<5",  # safety (dev) caps filelock<4; 4.2.1 fixes GHSA-v4x8-3wr5-3wq8,
-                           # GHSA-9vhv-jxww-xfm5, GHSA-567q-5qvw-pf92. Dependents use FileLock, SoftFileLock,
-                           # BaseFileLock, Timeout only. Drop once safety allows filelock>=4.2.1.
-]
+exclude-newer-package = { types-pyyaml = "P0D", mkdocs-material = "P0D", ruff = "P0D", hypothesis = "P0D", python-dotenv = "P0D", yfinance = "P0D", ta-lib = "P0D", backtrader = "P0D", numpy = "P0D", scipy = "P0D", pandas = "P0D", beautifulsoup4 = "P0D", empyrical-reloaded = "P0D", finnhub-python = "P0D", fredapi = "P0D", vaderSentiment = "P0D", feedparser = "P0D", gnews = "P0D", fear-and-greed = "P0D", aiohttp = "P0D", httpx = "P0D", jinja2 = "P0D", python-dateutil = "P0D", tenacity = "P0D", gitpython = "P0D", certifi = "P0D", filelock = "P0D", setuptools = "P0D", uv = "P0D", virtualenv = "P0D", cyclonedx-bom = "P0D" }
