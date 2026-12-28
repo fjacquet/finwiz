@@ -29,7 +29,7 @@ dependencies = [
     "tenacity>=9.2.1",
     "pydantic>=2.12.0",
     "pydantic-settings>=2.11.0",
-    "pyyaml>=6.0.3",
+    "pyyaml>=6.0.5",
     "requests>=2.32.5",
     # Installed without its [crewai] extra (ADR-017).
     "crewai-custom-tools @ git+https://github.com/fjacquet/crewai-custom-tools.git@v0.33.2",
