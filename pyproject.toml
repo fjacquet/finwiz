@@ -409,7 +409,7 @@ docs = [
     "mkdocs-awesome-pages-plugin>=2.10.1",
     "mkdocs-mermaid2-plugin>=1.2.3",
     "mkdocs-git-revision-date-localized-plugin>=1.8.0",
-    "pymdown-extensions>=13.1.2",
+    "pymdown-extensions>=14.0.1",
     "pre-commit>=4.6.2",
 ]
 
